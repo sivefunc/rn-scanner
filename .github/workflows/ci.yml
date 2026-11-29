@@ -30,8 +30,9 @@ jobs:
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
       - run: find cpp -name '*.hpp' -o -name '*.cpp' | xargs clang-format --dry-run -Werror
-  # The core compiled to WebAssembly: the C++ suite and the TypeScript wrapper tests run on it.
-  # Independent of `js`, which skips the web tests when the build is missing.
+  # The core compiled to WebAssembly: the C++ suite, the TypeScript wrapper tests and the
+  # end-to-end model test run on it. Independent of `js`, which skips those when the build or the
+  # model is missing.
   wasm:
     runs-on: ubuntu-latest
     steps:
@@ -47,3 +48,15 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ninja-build
       - run: bun run wasm:build
       - run: bun run wasm:test
+      # End to end with the DocAligner model. The model file is a release asset, cached by the
+      # manifest (which holds its sha256); the fetch script checks the hash either way.
+      - run: bun install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: packages/models/docaligner-fastvit-t8/*.onnx
+          key: model-${{ hashFiles('packages/models/docaligner-fastvit-t8/manifest.json') }}
+      - run: bun run fetch
+        working-directory: packages/models/docaligner-fastvit-t8
+      - run: bun test packages/rn-scanner/src/e2e.test.ts
+        env:
+          REQUIRE_MODEL: '1'
