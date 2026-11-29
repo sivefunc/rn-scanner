@@ -3,11 +3,11 @@
 // from notebook-on-desk.png, the exact pixels the web pipeline decoded from the JPEG: JPEG
 // decoders differ enough to move a corner by more than the tolerance.
 
-import { Asset } from 'expo-asset'
 import { useEffect, useState } from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Images } from 'react-native-nitro-image'
-import { type DetectionResult, loadDetector, type Point, parseManifest } from 'rn-scanner'
+import { type FrameResult, loadDetector, type Point, parseManifest } from 'rn-scanner'
+import { assetPath } from './assets'
 
 const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp32.onnx')
 const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
@@ -22,15 +22,8 @@ interface Outcome {
   coreVersion: string
   loadMs: number
   /** First detection (includes warm-up) and a second one. */
-  runs: DetectionResult[]
+  runs: FrameResult[]
   maxDiff: number
-}
-
-/** Copies a bundled asset to a file (expo-asset) and returns its absolute path. */
-async function assetPath(module: number): Promise<string> {
-  const [asset] = await Asset.loadAsync(module)
-  if (!asset?.localUri) throw new Error('the asset has no local file')
-  return decodeURIComponent(asset.localUri.replace(/^file:\/\//, ''))
 }
 
 async function runSelfTest(): Promise<Outcome> {
@@ -71,7 +64,7 @@ export function SelfTestScreen() {
   if (error) return <Text style={[styles.verdict, styles.fail]}>FAIL: {error}</Text>
   if (!outcome) return <Text style={styles.verdict}>Running…</Text>
 
-  const last = outcome.runs[outcome.runs.length - 1] as DetectionResult
+  const last = outcome.runs[outcome.runs.length - 1] as FrameResult
   const pass = !last.error && outcome.maxDiff <= TOLERANCE
   return (
     <ScrollView contentContainerStyle={styles.container}>
@@ -102,6 +95,16 @@ export function SelfTestScreen() {
         found {String(last.found)}, confidence {last.confidence.toFixed(4)}
       </Text>
       <Text style={styles.line}>peaks {last.peaks.map((p) => p.toFixed(4)).join(', ')}</Text>
+      <Text style={styles.line}>
+        image {last.frame.width}×{last.frame.height}; coverage{' '}
+        {last.metrics?.coverage.toFixed(3) ?? '-'}, max angle deviation{' '}
+        {last.metrics?.maxAngleDevDeg.toFixed(1) ?? '-'}°, touches edge{' '}
+        {String(last.metrics?.touchesEdge ?? '-')}
+      </Text>
+      <Text style={styles.line}>
+        brightness {last.photo.brightness.toFixed(3)}, glare {last.photo.glare.toFixed(4)},
+        sharpness {last.photo.sharpness.toFixed(1)}
+      </Text>
       <Text style={styles.line}>model load {ms(outcome.loadMs)}</Text>
       {outcome.runs.map((r, i) => (
         <Text key={String(i)} style={styles.line}>
