@@ -42,7 +42,7 @@ export interface ModelManifest {
   readonly id: string
   /** Version of the manifest and file pair. */
   readonly version: string
-  /** File name of the model, relative to the manifest. */
+  /** File name of the model, in the manifest's folder: a plain name, no path. */
   readonly file: string
   /** SHA-256 of the model file, 64 lowercase hex digits. */
   readonly sha256: string
@@ -99,6 +99,18 @@ export function parseManifest(json: unknown): ModelManifest {
     throw new ManifestError('output.shape', 'must be [4, height, width]')
   }
 
+  const file = string(root.file, 'file')
+  // It is joined to the manifest's folder, so it must not lead out of it.
+  if (/[/\\]/.test(file) || file === '.' || file === '..') {
+    throw new ManifestError('file', 'must be a file name without a path')
+  }
+  const scale = number(input.scale, 'input.scale')
+  if (!(scale > 0)) throw new ManifestError('input.scale', 'must be positive')
+  const pad = number(input.pad, 'input.pad')
+  if (!Number.isInteger(pad) || pad < 0 || pad > 255) {
+    throw new ManifestError('input.pad', 'must be an integer from 0 to 255')
+  }
+
   const threshold = number(decoder.threshold, 'decoder.threshold')
   if (threshold < 0 || threshold > 1) {
     throw new ManifestError('decoder.threshold', 'must be between 0 and 1')
@@ -107,7 +119,7 @@ export function parseManifest(json: unknown): ModelManifest {
   return {
     id: string(root.id, 'id'),
     version: string(root.version, 'version'),
-    file: string(root.file, 'file'),
+    file,
     sha256,
     format: oneOf(root.format, 'format', ['onnx']),
     license: {
@@ -122,11 +134,11 @@ export function parseManifest(json: unknown): ModelManifest {
       height: size(input.height, 'input.height'),
       layout: oneOf(input.layout, 'input.layout', ['NCHW', 'NHWC']),
       channels: oneOf(input.channels, 'input.channels', ['RGB', 'BGR']),
-      scale: number(input.scale, 'input.scale'),
+      scale,
       mean: triple(input.mean, 'input.mean'),
       std,
       resize: oneOf(input.resize, 'input.resize', ['stretch', 'letterbox']),
-      pad: number(input.pad, 'input.pad'),
+      pad,
       crop: oneOf(input.crop, 'input.crop', ['full', 'visible-preview']),
     },
     output: {
