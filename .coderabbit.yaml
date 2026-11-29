@@ -3,6 +3,15 @@ language: en-US
 reviews:
   profile: assertive
   request_changes_workflow: true
+  # Stacked PRs target feature branches, not only main.
+  auto_review:
+    base_branches: ['.*']
+  # Vendored agent skills and lockfiles are not ours to review.
+  path_filters:
+    - '!.claude/skills/**'
+    - '!.agents/skills/**'
+    - '!bun.lock'
+    - '!skills-lock.json'
   path_instructions:
     - path: 'cpp/core/**'
       instructions: |
