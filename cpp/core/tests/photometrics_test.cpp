@@ -160,3 +160,17 @@ TEST_CASE("measureLuma clamps a region far outside the plane before converting i
     CHECK(all.brightness == doctest::Approx(90.f / 255.f));
   }
 }
+
+TEST_CASE("measureLuma of an empty region is all zeros") {
+  // Away from a pixel border, rounding the bounds outward would sample one column or row.
+  const auto px = scene(16, 16, [](int, int) { return 255; });
+  for (Rotation rot : {Rotation::R0, Rotation::R90, Rotation::R180, Rotation::R270}) {
+    for (const Rect r : {Rect{0.1f, 0.1f, 0.f, 0.5f}, Rect{0.1f, 0.1f, 0.5f, 0.f},
+                         Rect{0.1f, 0.1f, 0.f, 0.f}, Rect{0.5f, 0.5f, -0.2f, 0.3f}}) {
+      const Photometrics m = measureLuma(plane(px, 16), 16, 16, rot, r);
+      CHECK(m.brightness == 0.f);
+      CHECK(m.glare == 0.f);
+      CHECK(m.sharpness == 0.f);
+    }
+  }
+}

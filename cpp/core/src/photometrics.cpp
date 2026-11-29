@@ -24,6 +24,9 @@ Photometrics measureLuma(const Plane& y, int width, int height, Rotation rot, Re
       !std::isfinite(region.h)) {
     return none;
   }
+  // An empty region measures nothing. Checked before the rounding below, which would widen
+  // {x, y, 0, h} to the one pixel column at x.
+  if (region.w <= 0.f || region.h <= 0.f) return none;
 
   // The region in the stored plane, normalized: the inverse of the turn by `rot`, as in
   // preprocess. Doubles, so no sum of finite floats overflows.
