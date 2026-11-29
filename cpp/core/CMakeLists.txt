@@ -1,4 +1,5 @@
-cmake_minimum_required(VERSION 3.20)
+# 3.21 for PROJECT_IS_TOP_LEVEL, which turns the tests and -Werror on only for a standalone build.
+cmake_minimum_required(VERSION 3.21)
 project(rnscanner_core LANGUAGES CXX)
 
 option(RNSCANNER_BUILD_TESTS "Build the unit tests (needs network access on first configure)"
