@@ -23,6 +23,7 @@
     "specs": "nitrogen"
   },
   "peerDependencies": {
+    "react": "*",
     "react-native": "*",
     "react-native-nitro-image": "^0.15.0",
     "react-native-nitro-modules": ">=0.37.2",
@@ -34,9 +35,11 @@
     }
   },
   "devDependencies": {
+    "@types/react": "19.3.3",
     "jpeg-js": "0.4.4",
     "nitrogen": "0.37.2",
     "onnxruntime-web": "1.31.1",
+    "react": "19.3.0",
     "react-native": "0.88.1",
     "react-native-nitro-image": "0.15.2",
     "react-native-nitro-modules": "0.37.2",

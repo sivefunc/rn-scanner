@@ -4,5 +4,12 @@ export type {
   DetectionResult,
   DetectionTimings,
   DocumentDetector,
+  FrameInfo,
+  FrameResult,
 } from './specs/DocumentDetector.nitro'
-export type { Point, Quad } from './types'
+export type { Photometrics, Point, Quad, QuadMetrics, Rect } from './types'
+export {
+  type DocumentDetectorState,
+  type UseDocumentDetectorOptions,
+  useDocumentDetector,
+} from './useDocumentDetector'

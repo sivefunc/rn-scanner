@@ -5,5 +5,5 @@
   },
   "include": ["src"],
   // Checked with React Native's types through apps/example (see the root tsconfig.json).
-  "exclude": ["src/index.ts", "src/detector.ts", "src/specs"]
+  "exclude": ["src/index.ts", "src/detector.ts", "src/useDocumentDetector.ts", "src/specs"]
 }

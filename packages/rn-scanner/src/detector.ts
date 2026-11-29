@@ -2,9 +2,9 @@
 
 import { NitroModules } from 'react-native-nitro-modules'
 import { type ModelManifest, parseManifest } from './manifest'
-import type { DocumentDetector } from './specs/DocumentDetector.nitro'
+import type { DetectorModel, DocumentDetector } from './specs/DocumentDetector.nitro'
 
-/** Options of `loadDetector`. */
+/** Options of `loadDetector` and `useDocumentDetector`. */
 export interface DetectorOptions {
   /** Threads ONNX Runtime uses inside one operator (intra-op), at least 1. Default 2. */
   readonly threads?: number
@@ -13,6 +13,28 @@ export interface DetectorOptions {
 /** Creates a native document detector with no model. Each call returns a new instance. */
 export function createDocumentDetector(): DocumentDetector {
   return NitroModules.createHybridObject<DocumentDetector>('DocumentDetector')
+}
+
+/**
+ * What the native detector needs from a model manifest, validated again with `parseManifest`.
+ *
+ * @throws ManifestError for an invalid manifest.
+ */
+export function detectorModel(
+  manifest: ModelManifest,
+  options: DetectorOptions = {},
+): DetectorModel {
+  const { input, output, decoder } = parseManifest(manifest)
+  return {
+    input,
+    inputName: input.name,
+    outputName: output.name,
+    outputHeight: output.shape[1],
+    outputWidth: output.shape[2],
+    threshold: decoder.threshold,
+    threads: options.threads ?? 2,
+    cropToVisibleRegion: input.crop === 'visible-preview',
+  }
 }
 
 /**
@@ -28,19 +50,8 @@ export async function loadDetector(
   modelPath: string,
   options: DetectorOptions = {},
 ): Promise<DocumentDetector> {
-  const { input, output, decoder } = parseManifest(manifest)
+  const model = detectorModel(manifest, options)
   const detector = createDocumentDetector()
-  await detector.configure(
-    {
-      input,
-      inputName: input.name,
-      outputName: output.name,
-      outputHeight: output.shape[1],
-      outputWidth: output.shape[2],
-      threshold: decoder.threshold,
-      threads: options.threads ?? 2,
-    },
-    modelPath,
-  )
+  await detector.configure(model, modelPath)
   return detector
 }

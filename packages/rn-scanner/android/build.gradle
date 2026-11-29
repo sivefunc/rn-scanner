@@ -96,6 +96,7 @@ dependencies {
   implementation "com.facebook.react:react-native:+"
   implementation project(":react-native-nitro-modules")
   implementation project(":react-native-nitro-image")
+  implementation project(":react-native-vision-camera")
   // Packages libonnxruntime.so into the app. An app that also uses onnxruntime-react-native
   // resolves the same coordinate to one version, so there is one copy of the library.
   implementation "com.microsoft.onnxruntime:onnxruntime-android:${ortVersion}"

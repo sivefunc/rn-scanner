@@ -15,17 +15,24 @@
 
 // Forward declaration of `DetectorModel` to properly resolve imports.
 namespace margelo::nitro::rnscanner { struct DetectorModel; }
-// Forward declaration of `DetectionResult` to properly resolve imports.
-namespace margelo::nitro::rnscanner { struct DetectionResult; }
+// Forward declaration of `FrameResult` to properly resolve imports.
+namespace margelo::nitro::rnscanner { struct FrameResult; }
 // Forward declaration of `HybridImageSpec` to properly resolve imports.
 namespace margelo::nitro::image { class HybridImageSpec; }
+// Forward declaration of `HybridFrameSpec` to properly resolve imports.
+namespace margelo::nitro::camera { class HybridFrameSpec; }
+// Forward declaration of `Rect` to properly resolve imports.
+namespace margelo::nitro::rnscanner { struct Rect; }
 
 #include <string>
 #include <NitroModules/Promise.hpp>
 #include "DetectorModel.hpp"
-#include "DetectionResult.hpp"
+#include "FrameResult.hpp"
 #include <memory>
 #include <NitroImage/HybridImageSpec.hpp>
+#include <VisionCamera/HybridFrameSpec.hpp>
+#include <functional>
+#include "Rect.hpp"
 
 namespace margelo::nitro::rnscanner {
 
@@ -59,7 +66,10 @@ namespace margelo::nitro::rnscanner {
     public:
       // Methods
       virtual std::shared_ptr<Promise<void>> configure(const DetectorModel& model, const std::string& modelPath) = 0;
-      virtual std::shared_ptr<Promise<DetectionResult>> detectImage(const std::shared_ptr<margelo::nitro::image::HybridImageSpec>& image) = 0;
+      virtual std::shared_ptr<Promise<FrameResult>> detectImage(const std::shared_ptr<margelo::nitro::image::HybridImageSpec>& image) = 0;
+      virtual bool enqueue(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) = 0;
+      virtual void setOnResult(const std::function<void(const FrameResult& /* result */)>& onResult) = 0;
+      virtual void setVisibleRegion(const Rect& region) = 0;
       virtual void release() = 0;
 
     protected:

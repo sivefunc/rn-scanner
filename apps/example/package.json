@@ -15,6 +15,9 @@
     "react-native": "0.88.1",
     "react-native-nitro-image": "0.15.2",
     "react-native-nitro-modules": "0.37.2",
+    "react-native-vision-camera": "5.2.5",
+    "react-native-vision-camera-worklets": "5.2.5",
+    "react-native-worklets": "0.13.0",
     "rn-scanner": "workspace:*",
     "rn-scanner-model-docaligner-fastvit-t8": "workspace:*"
   },
