@@ -38,8 +38,11 @@ Everything in AGENTS.md, plus:
   C++. Camera screens set `orientationSource="interface"`.
 - VisionCamera hook options are module constants or `useMemo` (identity changes rebuild the
   camera session).
-- ONNX Runtime: one Maven coordinate `com.microsoft.onnxruntime:onnxruntime-android` and one pod
-  `onnxruntime-c`, exact versions pinned, never a second copy of the library. Android `.so` files
+- ONNX Runtime **1.31.1 on every platform** (maintainer decision, 2026-11-29; the newest release
+  published on all three registries): web `onnxruntime-web` 1.31.1 (npm), Android
+  `com.microsoft.onnxruntime:onnxruntime-android` 1.31.1 (Maven Central), iOS the
+  `onnxruntime.xcframework` inside the official NuGet package `Microsoft.ML.OnnxRuntime` 1.31.1
+  (the `onnxruntime-c` pod host is broken). Never a second copy of the library. Android `.so` files
   16 KB aligned (`-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON`), checked in CI.
 - Parity: native results on the plan 1 fixture photo must equal the web e2e results within
   1e-3 (normalized) per corner.
@@ -138,8 +141,7 @@ HybridObject<{ ios: 'c++'; android: 'c++' }> { readonly coreVersion: string }` (
   `.onnx` with `expo-asset` (Metro `assetExts` gets `onnx`); the library itself has no asset
   dependency.
 
-- [ ] **Step 1:** Pin the Android ORT version: the same release as `onnxruntime-web` (1.31.1) if
-      Maven has it, else the closest published; record why in the PR. Gradle `extractOrt` task +
+- [ ] **Step 1:** Pin `onnxruntime-android` 1.31.1 (same as `onnxruntime-web`). Gradle `extractOrt` task +
       CMake `find_library(... NO_CMAKE_FIND_ROOT_PATH)`; make sure `libonnxruntime.so` is packaged in
       the APK (check with `unzip -l`).
 - [ ] **Step 2:** `OrtSession`: CPU EP, `GraphOptimizationLevel::ORT_ENABLE_ALL`, intra-op threads
@@ -306,14 +308,17 @@ HybridObject<{ ios: 'c++'; android: 'c++' }> { readonly coreVersion: string }` (
 
 **Files:**
 
-- Create: `packages/rn-scanner/RnScanner.podspec` (deps `VisionCamera`, `NitroImage`,
-  `onnxruntime-c` pinned), iOS bits of the example.
+- Create: `packages/rn-scanner/RnScanner.podspec` (deps `VisionCamera`, `NitroImage`; ONNX Runtime
+  1.31.1 as a vendored `onnxruntime.xcframework`), iOS bits of the example.
 
-- [ ] **Step 1: Availability check first.** `curl -sI` the `onnxruntime-c` pod archive URL and
-      check the GitHub repo. If the download still fails, **stop and ask the maintainer**, with the
-      options: build ORT for iOS from a trusted source copy, another runtime for the same `.onnx` on
-      iOS, or Apple Vision only on iOS (breaks parity). Do not pick one alone.
-- [ ] **Step 2:** If available: pod pinned, podspec builds the module, the example runs on the iOS
+- [ ] **Step 1: Get ONNX Runtime 1.31.1 for iOS from NuGet.** At `pod install`, the podspec downloads
+      `https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.31.1/microsoft.ml.onnxruntime.1.31.1.nupkg`,
+      checks its sha256 (pinned in the podspec), extracts `runtimes/ios/native/onnxruntime.xcframework.zip`
+      and vendors the framework; cached between installs; nothing committed. Note: CocoaPods does not
+      run `prepare_command` for local (`:path`) pods, so the download runs from the podspec's Ruby or an
+      npm `postinstall`; pick one and say why. If NuGet is unreachable, **stop and ask the maintainer**
+      (fallback: the same file as a release asset of this repo, with its sha256 and ORT's MIT license).
+- [ ] **Step 2:** The podspec builds the module, the example runs on the iOS
       simulator with the replay screen (no camera there) and the self-test parity check passes.
 - [ ] **Step 3:** Device check on an iPhone if one is available; otherwise say so in the PR.
 - [ ] **Step 4:** Commit, PR, merge.
