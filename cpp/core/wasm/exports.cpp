@@ -9,7 +9,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <vector>
 
 #include "rnscanner/decode.hpp"
 #include "rnscanner/geometry.hpp"
@@ -33,10 +32,6 @@ ImageView rgbaView(const uint8_t* rgba, int width, int height) {
   v.planes[0] = {rgba, width * 4, 4};
   return v;
 }
-
-// Luma plane of the last measureLuma call. It only grows, so once it fits the frame size the
-// per-frame path does not allocate.
-std::vector<uint8_t> lumaBuffer;
 
 }  // namespace
 
@@ -75,11 +70,11 @@ EMSCRIPTEN_KEEPALIVE void rns_preprocess_rgba(const uint8_t* rgba, int width, in
   transformOut[3] = t.ty;
 }
 
-/// decodeHeatmaps(). Writes 13 floats to `out`: the quad (8), confidence, then the 4 peaks.
-/// Returns 1 when found.
+/// decodeHeatmaps() with the transform sx, sy, tx, ty. Writes 13 floats to `out`: the quad (8),
+/// confidence, then the 4 peaks. Returns 1 when found.
 EMSCRIPTEN_KEEPALIVE int rns_decode_heatmaps(const float* data, int h, int w, float threshold,
-                                             float* out) {
-  const Detection d = decodeHeatmaps(data, h, w, threshold);
+                                             float sx, float sy, float tx, float ty, float* out) {
+  const Detection d = decodeHeatmaps(data, h, w, threshold, {sx, sy, tx, ty});
   for (int i = 0; i < 4; ++i) {
     out[2 * i] = d.quad.p[i].x;
     out[2 * i + 1] = d.quad.p[i].y;
@@ -89,11 +84,11 @@ EMSCRIPTEN_KEEPALIVE int rns_decode_heatmaps(const float* data, int h, int w, fl
   return d.found ? 1 : 0;
 }
 
-/// measureQuad() of the quad in `quad` (8 floats). Writes coverage and maxAngleDevDeg to `out`;
-/// returns touchesEdge as 0 or 1.
+/// measureQuad() of the quad in `quad` (8 floats) against the bounds bx, by, bw, bh. Writes
+/// coverage and maxAngleDevDeg to `out`; returns touchesEdge as 0 or 1.
 EMSCRIPTEN_KEEPALIVE int rns_measure_quad(const float* quad, float aspect, float edgeMargin,
-                                          float* out) {
-  const QuadMetrics m = measureQuad(readQuad(quad), aspect, edgeMargin);
+                                          float bx, float by, float bw, float bh, float* out) {
+  const QuadMetrics m = measureQuad(readQuad(quad), aspect, edgeMargin, {bx, by, bw, bh});
   out[0] = m.coverage;
   out[1] = m.maxAngleDevDeg;
   return m.touchesEdge ? 1 : 0;
@@ -101,18 +96,20 @@ EMSCRIPTEN_KEEPALIVE int rns_measure_quad(const float* quad, float aspect, float
 
 /// measureLuma() of a `width` by `height` RGBA image. The image is first converted to BT.601
 /// luma, the same integer weights as the Gray enhancement, because measureLuma reads a luma
-/// plane (what native camera frames provide). Writes brightness, glare and sharpness to `out`.
+/// plane (what native camera frames provide). `luma` is caller-owned scratch of `width * height`
+/// bytes for that plane, so this per-frame call does not allocate. Writes brightness, glare and
+/// sharpness to `out`.
 EMSCRIPTEN_KEEPALIVE void rns_measure_luma(const uint8_t* rgba, int width, int height, float rx,
-                                           float ry, float rw, float rh, float* out) {
+                                           float ry, float rw, float rh, uint8_t* luma,
+                                           float* out) {
   Photometrics p{0.f, 0.f, 0.f};
-  if (rgba != nullptr && width > 0 && height > 0) {
+  if (rgba != nullptr && luma != nullptr && width > 0 && height > 0) {
     const size_t n = static_cast<size_t>(width) * static_cast<size_t>(height);
-    if (lumaBuffer.size() < n) lumaBuffer.resize(n);
     for (size_t i = 0; i < n; ++i) {
       const uint8_t* px = rgba + 4 * i;
-      lumaBuffer[i] = static_cast<uint8_t>((77 * px[0] + 150 * px[1] + 29 * px[2] + 128) >> 8);
+      luma[i] = static_cast<uint8_t>((77 * px[0] + 150 * px[1] + 29 * px[2] + 128) >> 8);
     }
-    p = measureLuma({lumaBuffer.data(), width, 1}, width, height, {rx, ry, rw, rh});
+    p = measureLuma({luma, width, 1}, width, height, Rotation::R0, {rx, ry, rw, rh});
   }
   out[0] = p.brightness;
   out[1] = p.glare;

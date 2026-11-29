@@ -17,32 +17,64 @@ inline int sampleAt(const Plane& p, int col, int row) {
 
 }  // namespace
 
-Photometrics measureLuma(const Plane& y, int width, int height, Rect region) {
+Photometrics measureLuma(const Plane& y, int width, int height, Rotation rot, Rect region) {
   const Photometrics none{0.f, 0.f, 0.f};
   if (y.data == nullptr || width <= 0 || height <= 0) return none;
   if (!std::isfinite(region.x) || !std::isfinite(region.y) || !std::isfinite(region.w) ||
       !std::isfinite(region.h)) {
     return none;
   }
+  // An empty region measures nothing. Checked before the rounding below, which would widen
+  // {x, y, 0, h} to the one pixel column at x.
+  if (region.w <= 0.f || region.h <= 0.f) return none;
 
-  // Pixel bounds [x0, x1) by [y0, y1) of the region, clamped to the plane.
-  const int x0 = std::clamp(static_cast<int>(std::floor(region.x * width)), 0, width);
-  const int x1 = std::clamp(static_cast<int>(std::ceil((region.x + region.w) * width)), 0, width);
-  const int y0 = std::clamp(static_cast<int>(std::floor(region.y * height)), 0, height);
-  const int y1 = std::clamp(static_cast<int>(std::ceil((region.y + region.h) * height)), 0, height);
+  // The region in the stored plane, normalized: the inverse of the turn by `rot`, as in
+  // preprocess. Doubles, so no sum of finite floats overflows.
+  const double ux = region.x, uy = region.y, uw = region.w, uh = region.h;
+  double sx = ux, sy = uy, sw = uw, sh = uh;
+  switch (rot) {
+    case Rotation::R0:
+      break;
+    case Rotation::R90:
+      sx = uy, sy = 1.0 - (ux + uw), sw = uh, sh = uw;
+      break;
+    case Rotation::R180:
+      sx = 1.0 - (ux + uw), sy = 1.0 - (uy + uh);
+      break;
+    case Rotation::R270:
+      sx = 1.0 - (uy + uh), sy = ux, sw = uh, sh = uw;
+      break;
+  }
+
+  // Pixel bounds [x0, x1) by [y0, y1) of the region, clamped to the plane before the conversion
+  // to int (a float outside the int range does not convert).
+  const auto bound = [](double v, int size) {
+    return static_cast<int>(std::clamp(v, 0.0, static_cast<double>(size)));
+  };
+  const int x0 = bound(std::floor(sx * width), width);
+  const int x1 = bound(std::ceil((sx + sw) * width), width);
+  const int y0 = bound(std::floor(sy * height), height);
+  const int y1 = bound(std::ceil((sy + sh) * height), height);
   const int rw = x1 - x0;
   const int rh = y1 - y0;
   if (rw <= 0 || rh <= 0) return none;
 
-  const int step = std::max(1, rw / kGridCells);
-  const int nx = (rw - 1) / step + 1;
-  const int ny = (rh - 1) / step + 1;
+  // At most kGridCells cells across the region's upright width, the same spacing on both axes.
+  // Sample k along an axis is at pixel offset k * across / cells, rounded down, so the spacing is
+  // a fixed fraction of the region whatever its size in pixels.
+  const bool swap = rot == Rotation::R90 || rot == Rotation::R270;
+  const long long across = swap ? rh : rw;
+  const long long cells = std::min<long long>(across, kGridCells);
+  const int nx = static_cast<int>((rw * cells + across - 1) / across);
+  const int ny = static_cast<int>((rh * cells + across - 1) / across);
+  const auto col = [&](int i) { return x0 + static_cast<int>(i * across / cells); };
+  const auto row = [&](int j) { return y0 + static_cast<int>(j * across / cells); };
 
   long long sum = 0;
   long long glared = 0;
   for (int j = 0; j < ny; ++j) {
     for (int i = 0; i < nx; ++i) {
-      const int v = sampleAt(y, x0 + i * step, y0 + j * step);
+      const int v = sampleAt(y, col(i), row(j));
       sum += v;
       if (v >= kGlareLevel) ++glared;
     }
@@ -53,17 +85,27 @@ Photometrics measureLuma(const Plane& y, int width, int height, Rect region) {
                    0.f};
 
   if (nx >= 3 && ny >= 3) {
+    // The rounded positions are 1 px apart more or less than `spacing` now and then. The second
+    // difference is taken for the actual distances and scaled to `spacing`, so an uneven step does
+    // not turn a gradient into Laplacian.
+    const double spacing = static_cast<double>(across) / static_cast<double>(cells);
+    const auto second = [&](int prev, int mid, int next, int dPrev, int dNext) {
+      return spacing * spacing * 2.0 *
+             (static_cast<double>(next - mid) / dNext - static_cast<double>(mid - prev) / dPrev) /
+             (dPrev + dNext);
+    };
     double lapSum = 0.0;
     double lapSumSq = 0.0;
     for (int j = 1; j < ny - 1; ++j) {
-      const int row = y0 + j * step;
+      const int r = row(j), up = row(j - 1), down = row(j + 1);
       for (int i = 1; i < nx - 1; ++i) {
-        const int col = x0 + i * step;
-        const int lap = 4 * sampleAt(y, col, row) - sampleAt(y, col - step, row) -
-                        sampleAt(y, col + step, row) - sampleAt(y, col, row - step) -
-                        sampleAt(y, col, row + step);
+        const int c = col(i), left = col(i - 1), right = col(i + 1);
+        const int v = sampleAt(y, c, r);
+        const double lap =
+            -second(sampleAt(y, left, r), v, sampleAt(y, right, r), c - left, right - c) -
+            second(sampleAt(y, c, up), v, sampleAt(y, c, down), r - up, down - r);
         lapSum += lap;
-        lapSumSq += static_cast<double>(lap) * lap;
+        lapSumSq += lap * lap;
       }
     }
     const double n = static_cast<double>(nx - 2) * (ny - 2);

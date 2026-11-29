@@ -7,7 +7,8 @@
 
 namespace rnscanner {
 
-Detection decodeHeatmaps(const float* data, int h, int w, float threshold) {
+Detection decodeHeatmaps(const float* data, int h, int w, float threshold,
+                         const InputTransform& toImage) {
   Detection det{};  // found == false, everything zero
   if (data == nullptr || h <= 0 || w <= 0) return det;
 
@@ -54,6 +55,7 @@ Detection decodeHeatmaps(const float* data, int h, int w, float threshold) {
   // The heatmap aspect is not known to be the image aspect, so validity is judged in heatmap
   // space, where convexity and self-intersection are unaffected by any stretch.
   det.found = allAbove && isValidQuad(det.quad, static_cast<float>(w) / static_cast<float>(h));
+  for (Point& p : det.quad.p) p = toImage.toSource(p);
   return det;
 }
 

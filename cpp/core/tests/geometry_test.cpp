@@ -10,58 +10,7 @@ namespace {
 
 Quad quad(Point a, Point b, Point c, Point d) { return {{a, b, c, d}}; }
 
-bool near(Point a, Point b) { return std::fabs(a.x - b.x) < 1e-5f && std::fabs(a.y - b.y) < 1e-5f; }
-
-// Corners of a square of half-size 0.3 around (0.5, 0.5), turned clockwise on screen by `deg`.
-// Returned in the order TL, TR, BR, BL of the unturned square, which is clockwise on screen.
-Quad turnedSquare(float deg) {
-  const float a = deg * 3.14159265358979f / 180.f;
-  const float c = std::cos(a), s = std::sin(a);
-  const float base[4][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
-  Quad q;
-  for (int i = 0; i < 4; ++i) {
-    q.p[i] = {0.5f + 0.3f * (c * base[i][0] - s * base[i][1]),
-              0.5f + 0.3f * (s * base[i][0] + c * base[i][1])};
-  }
-  return q;
-}
-
 }  // namespace
-
-TEST_CASE("orderCorners returns TL, TR, BR, BL for a turned square in any input order") {
-  const int shuffles[][4] = {{0, 1, 2, 3}, {2, 0, 3, 1}, {3, 2, 1, 0}, {1, 3, 0, 2}};
-  for (float deg : {0.f, 30.f, 45.f, 60.f, 89.f}) {
-    const Quad turned = turnedSquare(deg);
-    for (const auto& sh : shuffles) {
-      Quad in;
-      for (int i = 0; i < 4; ++i) in.p[i] = turned.p[sh[i]];
-      const Quad out = orderCorners(in);
-
-      // The first corner is the one nearest the image's top-left...
-      float minSum = 10.f;
-      for (const Point& p : turned.p) minSum = std::fmin(minSum, p.x + p.y);
-      CHECK(out.p[0].x + out.p[0].y == doctest::Approx(minSum).epsilon(1e-5));
-
-      // ...and the others follow clockwise on screen, which is the order of `turned`. At exactly
-      // 45 degrees two corners tie for first, so either start is accepted.
-      int start = -1;
-      for (int i = 0; i < 4; ++i) {
-        if (near(turned.p[i], out.p[0])) start = i;
-      }
-      REQUIRE(start >= 0);
-      for (int i = 0; i < 4; ++i) CHECK(near(out.p[i], turned.p[(start + i) % 4]));
-    }
-  }
-}
-
-TEST_CASE("orderCorners puts an upright rectangle's corners where their names say") {
-  const Quad in = quad({0.8f, 0.9f}, {0.2f, 0.1f}, {0.8f, 0.1f}, {0.2f, 0.9f});
-  const Quad out = orderCorners(in);
-  CHECK(near(out.p[0], {0.2f, 0.1f}));
-  CHECK(near(out.p[1], {0.8f, 0.1f}));
-  CHECK(near(out.p[2], {0.8f, 0.9f}));
-  CHECK(near(out.p[3], {0.2f, 0.9f}));
-}
 
 TEST_CASE("isValidQuad accepts a trapezoid and rejects degenerate shapes") {
   CHECK(isValidQuad(quad({0.3f, 0.2f}, {0.7f, 0.2f}, {0.9f, 0.8f}, {0.1f, 0.8f}), 1.f));
@@ -75,6 +24,13 @@ TEST_CASE("isValidQuad accepts a trapezoid and rejects degenerate shapes") {
   CHECK_FALSE(isValidQuad(quad({0.2f, 0.2f}, {0.8f, 0.2f}, {0.4f, 0.4f}, {0.2f, 0.8f}), 1.f));
   // Too small.
   CHECK_FALSE(isValidQuad(quad({0.5f, 0.5f}, {0.52f, 0.5f}, {0.52f, 0.52f}, {0.5f, 0.52f}), 1.f));
+}
+
+TEST_CASE("isValidQuad accepts a page turned upside down and rejects a mirrored one") {
+  // Clockwise on screen, TL at the image's bottom right: a page upside down in the photo.
+  CHECK(isValidQuad(quad({0.8f, 0.8f}, {0.2f, 0.8f}, {0.2f, 0.2f}, {0.8f, 0.2f}), 1.f));
+  // Counter-clockwise: TL and TR swapped sides, which paper cannot show.
+  CHECK_FALSE(isValidQuad(quad({0.8f, 0.2f}, {0.2f, 0.2f}, {0.2f, 0.8f}, {0.8f, 0.8f}), 1.f));
 }
 
 TEST_CASE("measureQuad: a full-frame rectangle covers everything and touches the edge") {
@@ -91,6 +47,29 @@ TEST_CASE("measureQuad: a centered half-size rectangle on a 4:3 image") {
   CHECK(m.coverage == doctest::Approx(0.25f));
   CHECK(m.maxAngleDevDeg == doctest::Approx(0.f).epsilon(1e-3));
   CHECK_FALSE(m.touchesEdge);
+}
+
+TEST_CASE("measureQuad measures against the visible part of the image") {
+  // A 3:4 camera image shown to fill a 9:19.5 view: only x 0.1923..0.8077 is visible.
+  const float aspect = 3.f / 4.f;
+  const float visibleW = (9.f / 19.5f) / aspect;
+  const Rect visible{(1.f - visibleW) / 2.f, 0.f, visibleW, 1.f};
+  // A page cut by the left edge of the view: its left corners are on that edge, far from the
+  // image's own edge, and it fills about 60% of what the user sees.
+  const Quad cut = quad({visible.x, 0.2f}, {0.75f, 0.2f}, {0.75f, 0.8f}, {visible.x, 0.8f});
+
+  const QuadMetrics full = measureQuad(cut, aspect, 0.02f);
+  CHECK_FALSE(full.touchesEdge);
+  CHECK(full.coverage == doctest::Approx(0.6f * (0.75f - visible.x)));
+
+  const QuadMetrics seen = measureQuad(cut, aspect, 0.02f, visible);
+  CHECK(seen.touchesEdge);
+  CHECK(seen.coverage == doctest::Approx(0.6f * (0.75f - visible.x) / visible.w));
+  CHECK(seen.maxAngleDevDeg == doctest::Approx(full.maxAngleDevDeg));
+
+  // Bounds that are not a positive, finite size fall back to the whole image.
+  const QuadMetrics fallback = measureQuad(cut, aspect, 0.02f, {0.f, 0.f, 0.f, 1.f});
+  CHECK(fallback.coverage == doctest::Approx(full.coverage));
 }
 
 TEST_CASE("measureQuad: a sheared quad registers an angle deviation") {

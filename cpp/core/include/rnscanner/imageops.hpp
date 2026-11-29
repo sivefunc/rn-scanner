@@ -24,7 +24,9 @@ struct RgbaImage {
 /// Size in pixels of the upright rectangle a quad turns into: the larger of the two opposite
 /// edge lengths, for width (top and bottom edge) and for height (left and right edge), measured
 /// in the pixels of an image of `srcWidth` by `srcHeight`. Each is at least 1, so the result can
-/// size a destination buffer; it is {0, 0} if the quad is not finite or a size is not positive.
+/// size a destination buffer, and at most twice the longer side of the source: a quad inside the
+/// image is never that long, and one reaching far outside cannot ask for an absurd buffer. It is
+/// {0, 0} if the quad is not finite or a size is not positive.
 ///
 /// @param q Corners in order TL, TR, BR, BL, normalized in the source image.
 std::pair<int, int> warpSize(const Quad& q, int srcWidth, int srcHeight);
@@ -37,11 +39,13 @@ std::pair<int, int> warpSize(const Quad& q, int srcWidth, int srcHeight);
 /// edge pixels.
 ///
 /// @param src `Rgba8` image; its stored orientation is the one `q` is normalized to.
-/// @param q   Corners in order TL, TR, BR, BL, normalized 0..1 in `src`.
+/// @param q   Corners in order TL, TR, BR, BL of the document, normalized 0..1 in `src`; TL ends
+///            up at the top left of `dst`.
 /// @param dst Caller-owned buffer already sized by the caller (see `warpSize`); every pixel is
 ///            written, alpha included.
 /// @return false, with `dst` untouched, if `src` is not `Rgba8` or has no data, `dst` has no data
-///         or a non-positive size, or `q` is not a valid quad (`isValidQuad`).
+///         or a non-positive size, or `q` is not a valid quad (`isValidQuad`; a counter-clockwise
+///         quad would come out mirrored).
 bool warpPerspective(const ImageView& src, const Quad& q, RgbaImage& dst);
 
 /// Look of the scanned page.

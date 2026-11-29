@@ -88,7 +88,7 @@ describe.skipIf(!built)('WebAssembly core', async () => {
     await expectParity()
   })
 
-  test('decodeHeatmaps returns the corners and peaks in TL, TR, BR, BL order', () => {
+  test('decodeHeatmaps returns the corners in the image and the peaks in TL, TR, BR, BL order', () => {
     const h = 6
     const w = 10
     const data = new Float32Array(4 * h * w)
@@ -102,11 +102,12 @@ describe.skipIf(!built)('WebAssembly core', async () => {
     hot.forEach(([x, y, v], c) => {
       data[(c * h + y) * w + x] = v
     })
-    const d = core.decodeHeatmaps(data, h, w, 0.5)
+    const t = { sx: 0.5, sy: 2, tx: 0.25, ty: -0.5 }
+    const d = core.decodeHeatmaps(data, h, w, 0.5, t)
     expect(d.found).toBe(true)
     hot.forEach(([x, y], c) => {
-      expect(d.quad[c]?.x).toBeCloseTo((x + 0.5) / w, 6)
-      expect(d.quad[c]?.y).toBeCloseTo((y + 0.5) / h, 6)
+      expect(d.quad[c]?.x).toBeCloseTo(t.sx * ((x + 0.5) / w) + t.tx, 6)
+      expect(d.quad[c]?.y).toBeCloseTo(t.sy * ((y + 0.5) / h) + t.ty, 6)
     })
     expect(Array.from(d.peaks)).toEqual(hot.map(([, , v]) => Math.fround(v)))
     expect(d.confidence).toBeCloseTo(0.6, 6)
@@ -124,6 +125,10 @@ describe.skipIf(!built)('WebAssembly core', async () => {
     expect(m.maxAngleDevDeg).toBeCloseTo(0, 3)
     expect(m.touchesEdge).toBe(false)
     expect(core.measureQuad(quad, 1, 0.15).touchesEdge).toBe(true)
+    // Against the left half of the image the quad is cut by the right border and covers 0.96.
+    const half = core.measureQuad(quad, 1, 0.05, { x: 0, y: 0, w: 0.5, h: 1 })
+    expect(half.coverage).toBeCloseTo(0.96, 5)
+    expect(half.touchesEdge).toBe(true)
   })
 
   test('measureLuma converts RGBA to BT.601 luma', () => {
@@ -171,6 +176,20 @@ describe.skipIf(!built)('WebAssembly core', async () => {
 
     const point = { x: 0.5, y: 0.5 }
     expect(core.warpPerspective(img, width, height, [point, point, point, point])).toBeNull()
+  })
+
+  test('loadCore fetches core.wasm from the location it is given', async () => {
+    const wasm = new URL('../../wasm/core.wasm', import.meta.url)
+    const other = await loadCore(wasm)
+    const all: Quad = [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 1, y: 1 },
+      { x: 0, y: 1 },
+    ]
+    expect(other.measureQuad(all, 1, 0).coverage).toBe(1)
+    // A location with nothing there fails, so the argument is what is used.
+    await expect(loadCore(new URL('./missing/core.wasm', fixtures))).rejects.toThrow()
   })
 
   test('enhance writes the result back and keeps alpha', () => {

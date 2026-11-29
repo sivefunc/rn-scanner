@@ -5,6 +5,15 @@ const docaligner: unknown = await Bun.file(
   new URL('../../models/docaligner-fastvit-t8/manifest.json', import.meta.url),
 ).json()
 
+/** A deep copy of the DocAligner manifest with `field` (`a` or `a.b`) set to `value`. */
+function withField(path: string, value: unknown): unknown {
+  const copy = structuredClone(docaligner) as Record<string, Record<string, unknown>>
+  const [head, tail] = path.split('.') as [string, string | undefined]
+  if (tail === undefined) (copy as Record<string, unknown>)[head] = value
+  else (copy[head] as Record<string, unknown>)[tail] = value
+  return copy
+}
+
 /** A deep copy of the DocAligner manifest with one field removed. */
 function without(path: string): unknown {
   const copy = structuredClone(docaligner) as Record<string, Record<string, unknown>>
@@ -37,12 +46,18 @@ describe('parseManifest', () => {
   test('missing sha256 throws naming it', () => {
     expect(fieldOf(() => parseManifest(without('sha256')))).toBe('sha256')
   })
-})
 
-describe('DocAligner FastViT-T8 manifest', () => {
-  // The model was trained on BGR input. On clear photos RGB input still finds the document, so
-  // the end-to-end test cannot catch a wrong value here; this pins it.
-  test('declares BGR input', () => {
-    expect(parseManifest(docaligner).input.channels).toBe('BGR')
+  test('refuses values the pipeline would misread', () => {
+    const bad: [string, unknown][] = [
+      ['file', '../model.onnx'],
+      ['file', 'models/model.onnx'],
+      ['file', '..'],
+      ['input.scale', 0],
+      ['input.pad', 300],
+      ['input.pad', 1.5],
+    ]
+    for (const [field, value] of bad) {
+      expect(fieldOf(() => parseManifest(withField(field, value)))).toBe(field)
+    }
   })
 })

@@ -30,4 +30,13 @@ describe('checkQuality', () => {
     expect(checkQuality({ ...good, coverage: 1.2 }, clean, t).coverage).toBe(0)
     expect(checkQuality({ ...good, coverage: 0.9 }, clean, t).coverage).toBe(1)
   })
+
+  test('a NaN measurement scores 0', () => {
+    const c = checkQuality(
+      { coverage: Number.NaN, maxAngleDevDeg: Number.NaN, touchesEdge: false },
+      { brightness: Number.NaN, glare: Number.NaN, sharpness: Number.NaN },
+      t,
+    )
+    expect(c).toEqual({ coverage: 0, angle: 0, brightness: 0, glare: 0, sharpness: 0 })
+  })
 })

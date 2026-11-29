@@ -6,3 +6,6 @@ dist/
 .DS_Store
 build-wasm/
 packages/rn-scanner/wasm/
+
+# Working notes of local agent tooling; never part of the repository.
+.superpowers/

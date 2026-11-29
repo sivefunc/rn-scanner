@@ -1,6 +1,7 @@
 #include "rnscanner/preprocess.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 
 namespace rnscanner {
@@ -9,8 +10,6 @@ namespace {
 struct Rgb {
   float r, g, b;
 };
-
-inline int clampInt(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
 inline float clamp255(float v) { return v < 0.f ? 0.f : (v > 255.f ? 255.f : v); }
 
@@ -21,8 +20,11 @@ struct Taps {
   float t;
 };
 
+// Clamped as a float before the conversion to int, which is undefined for a value out of range.
+inline float clampF(float v, float hi) { return v > 0.f ? std::min(v, hi) : 0.f; }  // NaN -> 0
+
 inline Taps taps(float c, int size) {
-  const float f = std::clamp(c - 0.5f, 0.f, static_cast<float>(size - 1));
+  const float f = clampF(c - 0.5f, static_cast<float>(size - 1));
   const int i0 = static_cast<int>(f);
   return {i0, std::min(i0 + 1, size - 1), f - static_cast<float>(i0)};
 }
@@ -55,8 +57,8 @@ inline Rgb sample(const ImageView& src, float x, float y) {
   }
   const float luma = bilinear(src.planes[0], tx, ty, 0);
   // Chroma has half the resolution; nearest neighbor on the pixel that contains (x, y).
-  const int cx = clampInt(static_cast<int>(x), 0, src.width - 1) / 2;
-  const int cy = clampInt(static_cast<int>(y), 0, src.height - 1) / 2;
+  const int cx = static_cast<int>(clampF(x, static_cast<float>(src.width - 1))) / 2;
+  const int cy = static_cast<int>(clampF(y, static_cast<float>(src.height - 1))) / 2;
   const float u = at(src.planes[1], cx, cy) - 128.f;
   const float v = at(src.planes[2], cx, cy) - 128.f;
   // BT.601 full range (JFIF): https://www.itu.int/rec/T-REC-T.871
@@ -88,13 +90,25 @@ inline void uprightToStored(Rotation rot, float ux, float uy, float w, float h, 
   }
 }
 
+// Fractions (fx, fy) of the model input covered by a crop of cropPxW by cropPxH upright pixels
+// scaled to fit it with its aspect ratio kept; one of them is 1. Computed in T (float or double).
+template <typename T>
+void letterbox(T cropPxW, T cropPxH, const InputSpec& spec, float& fx, float& fy) {
+  const T w = static_cast<T>(spec.width);
+  const T h = static_cast<T>(spec.height);
+  const T s = std::min(w / cropPxW, h / cropPxH);
+  fx = static_cast<float>(cropPxW * s / w);
+  fy = static_cast<float>(cropPxH * s / h);
+}
+
 }  // namespace
 
 InputTransform preprocess(const ImageView& src, Rotation rot, Rect crop, const InputSpec& spec,
                           float* out) {
   const InputTransform identity{1.f, 1.f, 0.f, 0.f};
-  if (src.width <= 0 || src.height <= 0 || spec.width <= 0 || spec.height <= 0 || !(crop.w > 0.f) ||
-      !(crop.h > 0.f)) {
+  if (src.width <= 0 || src.height <= 0 || spec.width <= 0 || spec.height <= 0 ||
+      !std::isfinite(crop.x) || !std::isfinite(crop.y) || !std::isfinite(crop.w) ||
+      !std::isfinite(crop.h) || !(crop.w > 0.f) || !(crop.h > 0.f)) {
     return identity;
   }
 
@@ -107,12 +121,14 @@ InputTransform preprocess(const ImageView& src, Rotation rot, Rect crop, const I
   // Fraction of the model input covered by the crop (fx, fy) and where it starts (ox, oy).
   float fx = 1.f, fy = 1.f;
   if (spec.resize == Resize::Letterbox) {
-    const float cropPxW = crop.w * uprightW;
-    const float cropPxH = crop.h * uprightH;
-    const float s = std::min(static_cast<float>(spec.width) / cropPxW,
-                             static_cast<float>(spec.height) / cropPxH);
-    fx = cropPxW * s / static_cast<float>(spec.width);
-    fy = cropPxH * s / static_cast<float>(spec.height);
+    letterbox(crop.w * uprightW, crop.h * uprightH, spec, fx, fy);
+    // In floats the crop size in pixels of a huge (3e38) or tiny (1e-44) finite crop overflows
+    // and the fractions come out NaN or inf (inf * 0). Doubles hold any finite crop, and the
+    // fractions are at most 1, so they fit a float.
+    if (!(std::isfinite(fx) && std::isfinite(fy) && fx > 0.f && fy > 0.f)) {
+      letterbox(static_cast<double>(crop.w) * uprightW, static_cast<double>(crop.h) * uprightH,
+                spec, fx, fy);
+    }
   }
   const float ox = (1.f - fx) * 0.5f;
   const float oy = (1.f - fy) * 0.5f;

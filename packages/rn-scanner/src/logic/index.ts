@@ -10,7 +10,6 @@ export {
 } from './autoCapture'
 export { type FitMode, frameToView, type Size, viewToFrame } from './coordinates'
 export { type Guidance, type GuideInput, guide } from './guidance'
-export { createOneEuro, type OneEuroOptions } from './oneEuro'
 export {
   checkQuality,
   QUALITY_PRESETS,

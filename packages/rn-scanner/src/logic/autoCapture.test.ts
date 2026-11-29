@@ -27,16 +27,58 @@ describe('createAutoCapture', () => {
     expect(fires).toBe(1)
   })
 
-  test('one moving mid-countdown goes back to locking and nothing fires early', () => {
+  test('a problem shorter than graceMs pauses the countdown without counting', () => {
     const a = createAutoCapture()
     for (let t = 0; t < 600; t += 30) expect(a.update('ready', t).fire).toBe(false)
-    const hit = a.update('moving', 600)
-    expect(hit).toEqual({ state: 'locking', progress: 0, fire: false })
+    // 570 ms counted. The problem keeps it there, neither counting nor losing it.
+    expect(a.update('moving', 600)).toEqual({
+      state: 'countdown',
+      progress: 570 / HOLD,
+      fire: false,
+    })
+    expect(a.update('no-document', 1000).state).toBe('countdown')
+    // Ready again 490 ms after the last ready: counting resumes from the next ready, and the
+    // countdown fires once 1020 ms of ready have been counted, at 1060 + 450.
+    let firedAt = -1
+    for (let t = 1060; firedAt < 0 && t < 3000; t += 30) if (a.update('ready', t).fire) firedAt = t
+    expect(firedAt).toBe(1510)
+  })
+
+  test('one short dropout in a long ready stretch delays the capture by its length', () => {
+    const a = createAutoCapture()
+    let firedAt = -1
+    for (let t = 0; firedAt < 0 && t < 3000; t += 30) {
+      if (a.update(t === 600 ? 'glare' : 'ready', t).fire) firedAt = t
+    }
+    // Not counted: 570 -> 600 (to the dropout) and 600 -> 630 (back from it).
+    expect(firedAt).toBe(HOLD + 60)
+  })
+
+  test('scattered ready updates among other problems never fire', () => {
+    // 30 Hz, glare on every update but one every 450 ms: each gap is within graceMs, so the
+    // countdown stays alive, but no time between two ready updates is ever counted.
+    const a = createAutoCapture()
+    for (let i = 0; i * (1000 / 30) < 20_000; i++) {
+      const t = i * (1000 / 30)
+      const primary = i % 14 === 0 ? 'ready' : 'glare'
+      expect(a.update(primary, t).fire).toBe(false)
+    }
+  })
+
+  test('a problem longer than graceMs cancels the countdown', () => {
+    const a = createAutoCapture()
+    for (let t = 0; t < 600; t += 30) a.update('ready', t)
+    expect(a.update('moving', 600).state).toBe('countdown')
+    expect(a.update('moving', 1080)).toEqual({ state: 'locking', progress: 0, fire: false })
     // The countdown restarts: ready for less than holdMs after the interruption does not fire.
-    for (let t = 630; t < 600 + HOLD; t += 30) expect(a.update('ready', t).fire).toBe(false)
-    let fired = false
-    for (let t = 600 + HOLD; t < 600 + HOLD + 90; t += 30) fired ||= a.update('ready', t).fire
-    expect(fired).toBe(true)
+    for (let t = 1110; t < 1110 + HOLD; t += 30) expect(a.update('ready', t).fire).toBe(false)
+    expect(a.update('ready', 1110 + HOLD).fire).toBe(true)
+  })
+
+  test('a ready after a pause longer than graceMs starts a new countdown', () => {
+    const a = createAutoCapture()
+    expect(a.update('ready', 0).fire).toBe(false)
+    expect(a.update('ready', 60_000)).toEqual({ state: 'countdown', progress: 0, fire: false })
   })
 
   test('no-document is searching, any other problem is locking', () => {
@@ -54,13 +96,14 @@ describe('createAutoCapture', () => {
     }
   })
 
-  test('after done, cooldown blocks for 1500 ms, then a fresh countdown is needed', () => {
+  test('after done, cooldown blocks for 1500 ms on the update clock, then a fresh countdown', () => {
     const a = createAutoCapture()
-    let t = 0
+    // Epoch milliseconds: the cooldown only uses the times given to update.
+    let t = 1.7e12
     while (!a.update('ready', t).fire) t += 30
     expect(a.update('ready', t + 30).state).toBe('capturing')
+    a.done()
     const doneAt = t + 100
-    a.done(doneAt)
     for (let u = doneAt; u < doneAt + 1500; u += 30) {
       const r = a.update('ready', u)
       expect(r.state).toBe('cooldown')
@@ -77,8 +120,7 @@ describe('createAutoCapture', () => {
 
   test('sensitivity sets the hold time', () => {
     const a = createAutoCapture({ sensitivity: 1 })
-    expect(a.update('ready', 0).fire).toBe(false)
-    expect(a.update('ready', 599).fire).toBe(false)
+    for (let t = 0; t < 600; t += 50) expect(a.update('ready', t).fire).toBe(false)
     expect(a.update('ready', 600).fire).toBe(true)
   })
 

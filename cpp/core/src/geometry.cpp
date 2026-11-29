@@ -41,37 +41,6 @@ bool allFinite(const Quad& q) {
 
 }  // namespace
 
-Quad orderCorners(const Quad& q) {
-  Point cen{0.f, 0.f};
-  for (const Point& p : q.p) {
-    cen.x += p.x;
-    cen.y += p.y;
-  }
-  cen.x *= 0.25f;
-  cen.y *= 0.25f;
-
-  std::array<Point, 4> pts = q.p;
-  std::array<float, 4> ang;
-  for (int i = 0; i < 4; ++i) ang[i] = std::atan2(pts[i].y - cen.y, pts[i].x - cen.x);
-
-  // Insertion sort by angle: increasing angle is clockwise on screen, TL -> TR -> BR -> BL.
-  for (int i = 1; i < 4; ++i) {
-    for (int j = i; j > 0 && ang[j] < ang[j - 1]; --j) {
-      std::swap(ang[j], ang[j - 1]);
-      std::swap(pts[j], pts[j - 1]);
-    }
-  }
-
-  int first = 0;
-  for (int i = 1; i < 4; ++i) {
-    if (pts[i].x + pts[i].y < pts[first].x + pts[first].y) first = i;
-  }
-
-  Quad out;
-  for (int i = 0; i < 4; ++i) out.p[i] = pts[(first + i) % 4];
-  return out;
-}
-
 bool isValidQuad(const Quad& q, float aspect) {
   if (!allFinite(q) || !std::isfinite(aspect) || aspect <= 0.f) return false;
 
@@ -79,25 +48,35 @@ bool isValidQuad(const Quad& q, float aspect) {
   for (int i = 0; i < 4; ++i) v[i] = scaled(q.p[i], aspect);
 
   // A closed 4-gon whose consecutive turns all go the same way is convex and simple: a bow-tie
-  // has two turns of opposite sign, a concave quad has one.
-  float sign = 0.f;
+  // has two turns of opposite sign, a concave quad has one. With y pointing down, a positive turn
+  // is clockwise on screen; a quad whose turns are all negative is mirrored.
   for (int i = 0; i < 4; ++i) {
     const float c = cross(sub(v[(i + 1) % 4], v[i]), sub(v[(i + 2) % 4], v[(i + 1) % 4])) / aspect;
-    if (std::fabs(c) <= kMinCross) return false;
-    if (sign == 0.f) sign = c;
-    if ((c > 0.f) != (sign > 0.f)) return false;
+    if (!(c > kMinCross)) return false;
   }
 
   // Dividing by the aspect turns the area into a fraction of the image.
   return std::fabs(signedArea(v)) / aspect > kMinArea;
 }
 
-QuadMetrics measureQuad(const Quad& q, float aspect, float edgeMargin) {
+QuadMetrics measureQuad(const Quad& q, float aspect, float edgeMargin, Rect bounds) {
+  if (!std::isfinite(bounds.x) || !std::isfinite(bounds.y) || !std::isfinite(bounds.w) ||
+      !std::isfinite(bounds.h) || !(bounds.w > 0.f) || !(bounds.h > 0.f)) {
+    bounds = {0.f, 0.f, 1.f, 1.f};
+  }
+  // Everything is measured in coordinates normalized to `bounds`. Their aspect is the image
+  // aspect times bounds.w / bounds.h, which keeps x * aspect proportional to pixels, so the angles
+  // are the same as in the image.
+  const float boundsAspect = aspect * bounds.w / bounds.h;
+  Quad local;
+  for (int i = 0; i < 4; ++i) {
+    local.p[i] = {(q.p[i].x - bounds.x) / bounds.w, (q.p[i].y - bounds.y) / bounds.h};
+  }
   std::array<Vec, 4> v;
-  for (int i = 0; i < 4; ++i) v[i] = scaled(q.p[i], aspect);
+  for (int i = 0; i < 4; ++i) v[i] = scaled(local.p[i], boundsAspect);
 
   QuadMetrics m;
-  m.coverage = std::fabs(signedArea(v)) / aspect;
+  m.coverage = std::fabs(signedArea(v)) / boundsAspect;
 
   m.maxAngleDevDeg = 0.f;
   for (int i = 0; i < 4; ++i) {
@@ -108,7 +87,7 @@ QuadMetrics measureQuad(const Quad& q, float aspect, float edgeMargin) {
   }
 
   m.touchesEdge = false;
-  for (const Point& p : q.p) {
+  for (const Point& p : local.p) {
     if (p.x <= edgeMargin || p.x >= 1.f - edgeMargin || p.y <= edgeMargin ||
         p.y >= 1.f - edgeMargin) {
       m.touchesEdge = true;

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <climits>
 #include <cmath>
 #include <cstddef>
 #include <vector>
@@ -11,7 +12,6 @@
 namespace rnscanner {
 namespace {
 
-constexpr double kMaxSide = 1e6;  // keeps a runaway quad from overflowing int
 constexpr double kBradleyT = 0.15;
 constexpr int kBradleyDivisor = 16;
 constexpr double kLowPercentile = 0.01;
@@ -157,8 +157,9 @@ std::pair<int, int> warpSize(const Quad& q, int srcWidth, int srcHeight) {
   const double h = std::max(edgeLength(q.p[0], q.p[3], srcWidth, srcHeight),
                             edgeLength(q.p[1], q.p[2], srcWidth, srcHeight));
   if (!std::isfinite(w) || !std::isfinite(h)) return {0, 0};
-  return {static_cast<int>(std::clamp(std::round(w), 1.0, kMaxSide)),
-          static_cast<int>(std::clamp(std::round(h), 1.0, kMaxSide))};
+  const double maxSide = std::min(2.0 * std::max(srcWidth, srcHeight), double{INT_MAX});
+  return {static_cast<int>(std::clamp(std::round(w), 1.0, maxSide)),
+          static_cast<int>(std::clamp(std::round(h), 1.0, maxSide))};
 }
 
 bool warpPerspective(const ImageView& src, const Quad& q, RgbaImage& dst) {

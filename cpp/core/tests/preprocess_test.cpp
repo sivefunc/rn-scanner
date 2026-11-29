@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 using namespace rnscanner;
@@ -19,7 +20,12 @@ InputSpec unitSpec(int w, int h, Resize resize = Resize::Stretch, Channels ch = 
 float maxAbsDiff(const std::vector<float>& a, const std::vector<float>& b) {
   REQUIRE(a.size() == b.size());
   float d = 0.f;
-  for (size_t i = 0; i < a.size(); ++i) d = std::max(d, std::fabs(a[i] - b[i]));
+  for (size_t i = 0; i < a.size(); ++i) {
+    // std::max drops a NaN, so a NaN element would not count as a difference.
+    REQUIRE(std::isfinite(a[i]));
+    REQUIRE(std::isfinite(b[i]));
+    d = std::max(d, std::fabs(a[i] - b[i]));
+  }
   return d;
 }
 
@@ -228,4 +234,111 @@ TEST_CASE("InputTransform agrees with the sampled pixels") {
   // The border rows are padding (0 here), the content rows are not.
   CHECK(out[0] == 0.f);
   CHECK(out[row * S + 1] > 0.f);
+}
+
+TEST_CASE("rotation with a crop samples the expected source pixels") {
+  // Stored 40 by 20 RGBA: R = 6 * stored column, G = 12 * stored row.
+  const int W = 40, H = 20;
+  std::vector<uint8_t> px(W * H * 4, 255);
+  for (int y = 0; y < H; ++y) {
+    for (int x = 0; x < W; ++x) {
+      px[(y * W + x) * 4] = static_cast<uint8_t>(x * 6);
+      px[(y * W + x) * 4 + 1] = static_cast<uint8_t>(y * 12);
+    }
+  }
+  const ImageView img{PixelFormat::Rgba8, W, H, {{px.data(), W * 4, 4}, {}, {}}};
+  std::vector<float> out(10 * 10 * 3);
+  const auto worst = [&](auto storedCol, auto storedRow) {
+    float e = 0.f;
+    for (int v = 0; v < 10; ++v) {
+      for (int u = 0; u < 10; ++u) {
+        // std::max drops a NaN, so a NaN output would not count as an error.
+        REQUIRE(std::isfinite(out[v * 10 + u]));
+        REQUIRE(std::isfinite(out[100 + v * 10 + u]));
+        e = std::max(e, std::fabs(out[v * 10 + u] * 255.f - 6.f * storedCol(u, v)));
+        e = std::max(e, std::fabs(out[100 + v * 10 + u] * 255.f - 12.f * storedRow(u, v)));
+      }
+    }
+    return e;
+  };
+
+  // R90: upright is 20 by 40. The upright crop x 10..20, y 0..10 px is stored x 0..10 with the
+  // rows reversed: output (u, v) is stored column v, row 9 - u.
+  preprocess(img, Rotation::R90, {0.5f, 0.f, 0.5f, 0.25f}, unitSpec(10, 10), out.data());
+  CHECK(worst([](int, int v) { return v; }, [](int u, int) { return 9 - u; }) < 0.01f);
+
+  // R270: the upright crop x 0..10, y 30..40 px is stored column 9 - v, row u.
+  preprocess(img, Rotation::R270, {0.f, 0.75f, 0.5f, 0.25f}, unitSpec(10, 10), out.data());
+  CHECK(worst([](int, int v) { return 9 - v; }, [](int u, int) { return u; }) < 0.01f);
+}
+
+TEST_CASE("chroma lands on the pixels it belongs to") {
+  // Left 4 columns red, the rest blue, in I420 of even and odd width: the color boundary must
+  // stay between columns 3 and 4.
+  for (int W : {8, 7}) {
+    const int H = 6, cw = (W + 1) / 2, ch = (H + 1) / 2;
+    std::vector<uint8_t> y(W * H), u(cw * ch), v(cw * ch);
+    for (int r = 0; r < H; ++r) {
+      for (int c = 0; c < W; ++c) {
+        uint8_t yy, uu, vv;
+        rgbToYuv(c < 4 ? 255.f : 0.f, 0.f, c < 4 ? 0.f : 255.f, yy, uu, vv);
+        y[r * W + c] = yy;
+        u[(r / 2) * cw + c / 2] = uu;
+        v[(r / 2) * cw + c / 2] = vv;
+      }
+    }
+    std::vector<float> out(W * H * 3);
+    preprocess(i420(W, H, y, u, v, W, cw), Rotation::R0, {0, 0, 1, 1}, unitSpec(W, H), out.data());
+    CAPTURE(W);
+    for (int c = 0; c < W; ++c) {
+      CHECK(std::fabs(out[c] * 255.f - (c < 4 ? 255.f : 0.f)) <= 3.f);              // R
+      CHECK(std::fabs(out[2 * W * H + c] * 255.f - (c < 4 ? 0.f : 255.f)) <= 3.f);  // B
+    }
+  }
+}
+
+TEST_CASE("a crop that is not finite or far outside the image does not read out of bounds") {
+  // A crop computed from a view of width 0 is 0 / 0. Converting such a float to int is undefined
+  // (on x86-64 NaN becomes INT_MIN), so it must never reach an index.
+  const int W = 16, H = 16;
+  const std::vector<uint8_t> rgba(W * H * 4, 90), plane(W * H, 90);
+  const ImageView views[] = {
+      {PixelFormat::Rgba8, W, H, {{rgba.data(), W * 4, 4}, {}, {}}},
+      i420(W, H, plane, plane, plane, W, W / 2),
+  };
+  const float nan = std::nanf("");
+  const float inf = std::numeric_limits<float>::infinity();
+  for (const ImageView& img : views) {
+    std::vector<float> out(4 * 4 * 3, -7.f);
+    for (const Rect crop : {Rect{nan, 0.f, 1.f, 1.f}, Rect{0.f, nan, 1.f, 1.f},
+                            Rect{0.f, 0.f, inf, 1.f}, Rect{-inf, 0.f, 1.f, 1.f}}) {
+      const InputTransform t = preprocess(img, Rotation::R90, crop, unitSpec(4, 4), out.data());
+      CHECK(t.sx == 1.f);
+      CHECK(out[0] == -7.f);  // nothing written
+    }
+    // Finite but far away: the edge pixels repeat.
+    for (const Rect crop : {Rect{1e30f, 0.f, 1.f, 1.f}, Rect{-3e38f, 3e38f, 3e38f, 1.f}}) {
+      preprocess(img, Rotation::R0, crop, unitSpec(4, 4), out.data());
+      for (float value : out) CHECK(std::isfinite(value));
+    }
+  }
+}
+
+TEST_CASE("a letterbox of a huge or tiny finite crop gives a finite transform") {
+  // In floats, 3e38 * 16 px overflows and 4 / (1e-44 * 16 px) too; the scale then multiplied
+  // inf by 0 and the transform was NaN.
+  const int W = 16, H = 16;
+  const std::vector<uint8_t> rgba(W * H * 4, 90);
+  const ImageView img{PixelFormat::Rgba8, W, H, {{rgba.data(), W * 4, 4}, {}, {}}};
+  std::vector<float> out(4 * 4 * 3);
+  for (const Rect crop : {Rect{0.f, 0.f, 3e38f, 3e38f}, Rect{-1e38f, -1e38f, 2e38f, 1e38f},
+                          Rect{0.5f, 0.5f, 1e-44f, 1e-44f}}) {
+    const InputTransform t =
+        preprocess(img, Rotation::R0, crop, unitSpec(4, 4, Resize::Letterbox), out.data());
+    CHECK(std::isfinite(t.sx));
+    CHECK(std::isfinite(t.sy));
+    CHECK(std::isfinite(t.tx));
+    CHECK(std::isfinite(t.ty));
+    for (float value : out) CHECK(std::isfinite(value));
+  }
 }

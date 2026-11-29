@@ -1,7 +1,7 @@
 // Value types shared by every platform. They mirror the C++ core (cpp/core/include/rnscanner).
 //
 // Coordinates crossing any API are normalized to the upright image (the image as the user sees
-// it): x to the right, y down, both 0..1. Quad corners are ordered TL, TR, BR, BL.
+// it): x to the right, y down, both 0..1. Quad corners are ordered TL, TR, BR, BL (see `Quad`).
 
 /** A position in the upright image, normalized: x right, y down, both 0..1. */
 export interface Point {
@@ -11,7 +11,10 @@ export interface Point {
 
 /**
  * A quadrilateral in the upright image, normalized 0..1. Corners are ordered top-left,
- * top-right, bottom-right, bottom-left.
+ * top-right, bottom-right, bottom-left of the document itself, as the detector reports them, so
+ * that the straightened page comes out upright; for a page turned upside down in the image, TL is
+ * near the image's bottom right. Whatever the turn, the four corners go clockwise on screen: a
+ * counter-clockwise quad would be a mirrored page, which paper cannot show, and is not valid.
  */
 export type Quad = readonly [tl: Point, tr: Point, br: Point, bl: Point]
 
@@ -72,11 +75,11 @@ export interface InputTransform {
 /** A document found in the corner heatmaps of a model. */
 export interface Detection {
   /**
-   * True when every corner peak reached the threshold and the corners form a valid quad. When
-   * false, `quad` and `peaks` are still filled but should not be shown.
+   * True when every corner peak reached the threshold and the corners form a valid quad (convex,
+   * clockwise on screen). When false, `quad` and `peaks` are still filled but should not be shown.
    */
   readonly found: boolean
-  /** Corners, normalized 0..1 in model-input space (map them with an `InputTransform`). */
+  /** Corners, normalized 0..1 in the upright image. */
   readonly quad: Quad
   /** The weakest corner peak (the minimum of `peaks`), 0..1. */
   readonly confidence: number
@@ -86,14 +89,17 @@ export interface Detection {
 
 /** Quality measurements of a quad. */
 export interface QuadMetrics {
-  /** Area of the quad as a fraction of the image area; above 1 if it extends past the image. */
+  /**
+   * Area of the quad as a fraction of the area it was measured against (the visible part of the
+   * image); above 1 if it extends past it.
+   */
   readonly coverage: number
   /**
    * Largest deviation, in degrees, of an interior angle from 90, measured with x scaled by the
    * image aspect ratio. 0 for a rectangle.
    */
   readonly maxAngleDevDeg: number
-  /** True when a corner lies within the edge margin of an image border, or outside the image. */
+  /** True when a corner lies within the edge margin of a border of the visible part, or outside. */
   readonly touchesEdge: boolean
 }
 

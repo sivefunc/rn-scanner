@@ -47,24 +47,6 @@ struct InputSpec {
   uint8_t pad;
 };
 
-/// Maps positions in the model input back to the upright source image:
-/// `source = (sx * m.x + tx, sy * m.y + ty)`.
-struct InputTransform {
-  /// Horizontal scale from model-input to upright-image coordinates.
-  float sx;
-  /// Vertical scale from model-input to upright-image coordinates.
-  float sy;
-  /// Horizontal offset in normalized upright-image coordinates.
-  float tx;
-  /// Vertical offset in normalized upright-image coordinates.
-  float ty;
-
-  /// Converts a point of the model input, normalized 0..1 (x right, y down, whole input
-  /// including any letterbox border), to a point of the upright source image, normalized 0..1.
-  /// The result lies outside 0..1 for points that fall in the border or outside the crop.
-  Point toSource(Point modelPt) const { return {sx * modelPt.x + tx, sy * modelPt.y + ty}; }
-};
-
 /// Produces the model input tensor from a camera frame.
 ///
 /// The region `crop` of the upright image (the stored image turned by `rot`) is resized into an
@@ -82,8 +64,9 @@ struct InputTransform {
 /// @param spec Model input description.
 /// @param out  Caller-owned buffer of `spec.width * spec.height * 3` floats.
 /// @return The transform from model-input coordinates back to the upright image. If any size in
-///         `src`, `crop` or `spec` is not positive, nothing is written and the identity is
-///         returned.
+///         `src`, `crop` or `spec` is not positive, or a value of `crop` is not finite (a crop
+///         computed from a view not laid out yet), nothing is written and the identity is
+///         returned. A finite crop reaching outside the image repeats its edge pixels.
 InputTransform preprocess(const ImageView& src, Rotation rot, Rect crop, const InputSpec& spec,
                           float* out);
 

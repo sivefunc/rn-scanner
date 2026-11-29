@@ -22,7 +22,7 @@ export interface QualityThresholds {
   readonly minSharpness: number
 }
 
-/** Thresholds per preset. */
+/** Thresholds per preset. Starting points, not yet calibrated on device data. */
 export const QUALITY_PRESETS: Record<QualityPreset, QualityThresholds> = {
   balanced: {
     minCoverage: 0.25,
@@ -68,7 +68,8 @@ export interface QualityChecks {
   readonly sharpness: number
 }
 
-const clamp01 = (v: number): number => Math.min(1, Math.max(0, v))
+/** `v` limited to 0..1; NaN gives 0, so a measurement that is not a number scores as failed. */
+const clamp01 = (v: number): number => (v > 0 ? Math.min(1, v) : 0)
 
 /** 1 when `v >= min`, else `v / min`. */
 function atLeast(v: number, min: number): number {
@@ -82,15 +83,15 @@ function atMost(v: number, max: number): number {
 
 /**
  * Scores the measurements of a quad (`m`) and of the luma inside it (`p`) against `t`. Each score
- * is 1 when the measurement passes and lower when it does not.
+ * is 1 when the measurement passes and lower when it does not; a NaN measurement scores 0.
  */
 export function checkQuality(m: QuadMetrics, p: Photometrics, t: QualityThresholds): QualityChecks {
   const coverage =
-    m.coverage < t.minCoverage
-      ? atLeast(m.coverage, t.minCoverage)
-      : m.coverage > t.maxCoverage
-        ? clamp01((1 - m.coverage) / (1 - t.maxCoverage))
-        : 1
+    m.coverage >= t.minCoverage && m.coverage <= t.maxCoverage
+      ? 1
+      : m.coverage < t.minCoverage
+        ? atLeast(m.coverage, t.minCoverage)
+        : clamp01((1 - m.coverage) / (1 - t.maxCoverage))
   return {
     coverage,
     angle: atMost(m.maxAngleDevDeg, t.maxAngleDevDeg),

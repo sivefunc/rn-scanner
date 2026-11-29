@@ -1,15 +1,20 @@
-cmake_minimum_required(VERSION 3.20)
+# 3.21 for PROJECT_IS_TOP_LEVEL, which turns the tests and -Werror on only for a standalone build.
+cmake_minimum_required(VERSION 3.21)
 project(rnscanner_core LANGUAGES CXX)
 
 option(RNSCANNER_BUILD_TESTS "Build the unit tests (needs network access on first configure)"
        ${PROJECT_IS_TOP_LEVEL})
+# Warnings are errors when the core is built on its own (and in CI), not when an app's build
+# includes it: a warning added by a future compiler must not break that build.
+option(RNSCANNER_WERROR "Treat compiler warnings as errors" ${PROJECT_IS_TOP_LEVEL})
+set(RNSCANNER_WARNINGS -Wall -Wextra $<$<BOOL:${RNSCANNER_WERROR}>:-Werror>)
 
 add_library(rnscanner_core STATIC src/preprocess.cpp src/geometry.cpp src/decode.cpp
             src/photometrics.cpp src/imageops.cpp)
 target_compile_features(rnscanner_core PUBLIC cxx_std_20)
 target_include_directories(rnscanner_core PUBLIC include)
 if(NOT MSVC)
-  target_compile_options(rnscanner_core PRIVATE -Wall -Wextra -Werror)
+  target_compile_options(rnscanner_core PRIVATE ${RNSCANNER_WARNINGS})
 endif()
 
 if(RNSCANNER_BUILD_TESTS)
@@ -30,7 +35,7 @@ if(RNSCANNER_BUILD_TESTS)
   target_link_libraries(rnscanner_core_tests PRIVATE rnscanner_core)
   target_include_directories(rnscanner_core_tests SYSTEM PRIVATE ${doctest_SOURCE_DIR})
   if(NOT MSVC)
-    target_compile_options(rnscanner_core_tests PRIVATE -Wall -Wextra -Werror)
+    target_compile_options(rnscanner_core_tests PRIVATE ${RNSCANNER_WARNINGS})
   endif()
 
   enable_testing()
@@ -41,7 +46,7 @@ if(RNSCANNER_BUILD_TESTS)
     add_executable(rnscanner_parity_fixture tools/parity_fixture.cpp)
     target_link_libraries(rnscanner_parity_fixture PRIVATE rnscanner_core)
     if(NOT MSVC)
-      target_compile_options(rnscanner_parity_fixture PRIVATE -Wall -Wextra -Werror)
+      target_compile_options(rnscanner_parity_fixture PRIVATE ${RNSCANNER_WARNINGS})
     endif()
   endif()
 endif()

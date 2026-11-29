@@ -4,7 +4,7 @@
 #
 # Writes packages/rn-scanner/wasm/core.{js,wasm} (the module loaded by src/web/core.ts) and
 # packages/rn-scanner/wasm/core_tests.{js,wasm} (run with `bun packages/rn-scanner/wasm/core_tests.js`).
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.21)
 project(rnscanner_core_wasm LANGUAGES CXX)
 
 if(NOT EMSCRIPTEN)
@@ -19,6 +19,7 @@ endif()
 add_compile_options(-O3 -msimd128)
 
 set(RNSCANNER_BUILD_TESTS ON CACHE BOOL "" FORCE)
+set(RNSCANNER_WERROR ON CACHE BOOL "" FORCE)
 add_subdirectory(.. core)
 
 set(RNSCANNER_WASM_OUT ${CMAKE_CURRENT_SOURCE_DIR}/../../../packages/rn-scanner/wasm)
