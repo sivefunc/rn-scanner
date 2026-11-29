@@ -1,5 +1,12 @@
 {
   "extends": "./tsconfig.base.json",
   "files": [],
-  "references": [{ "path": "packages/rn-scanner" }]
+  "references": [
+    {
+      "path": "packages/rn-scanner"
+    },
+    {
+      "path": "packages/models/docaligner-fastvit-t8"
+    }
+  ]
 }

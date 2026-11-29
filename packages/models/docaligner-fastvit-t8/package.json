@@ -1,0 +1,23 @@
+{
+  "name": "rn-scanner-model-docaligner-fastvit-t8",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DocAligner FastViT-T8 document corner model (ONNX) and its manifest, for rn-scanner.",
+  "license": "(MIT AND Apache-2.0)",
+  "type": "module",
+  "files": [
+    "manifest.json",
+    "fastvit_t8_h_e_bifpn_256_fp32.onnx",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "exports": {
+    "./manifest.json": "./manifest.json",
+    "./fastvit_t8_h_e_bifpn_256_fp32.onnx": "./fastvit_t8_h_e_bifpn_256_fp32.onnx"
+  },
+  "scripts": {
+    "fetch": "bun scripts/fetch.ts",
+    "prepack": "bun scripts/fetch.ts"
+  }
+}
