@@ -1,4 +1,4 @@
-// Quad geometry: corner ordering, validity and quality metrics. Pure C++20, standard library only.
+// Quad geometry: validity and quality metrics. Pure C++20, standard library only.
 //
 // Quads are in normalized upright-image coordinates (see types.hpp). The image is generally not
 // square, so angles and lengths are measured in pixel-proportional space: x multiplied by the
@@ -10,22 +10,12 @@
 
 namespace rnscanner {
 
-/// Orders four corners as top-left, top-right, bottom-right, bottom-left.
-///
-/// The corners are sorted by the angle of `atan2` around their centroid (clockwise on screen,
-/// since y points down) and the sequence starts at the corner with the smallest `x + y`. The
-/// sum/difference shortcut is deliberately not used: it collapses for quads rotated near 45
-/// degrees. For a convex quad the result is the same cycle whatever the input order. When two
-/// corners tie for the smallest `x + y` (a square turned exactly 45 degrees), either may come
-/// first.
-Quad orderCorners(const Quad& q);
-
 /// True when `q` is a usable quad: all values finite, convex, not self-intersecting (so no
-/// bow-tie), no three consecutive corners collinear and an area above 1e-3 of the image.
+/// bow-tie), clockwise on screen (see `Quad`), no three consecutive corners collinear and an area
+/// above 1e-3 of the image.
 ///
 /// Corners are checked in pixel-proportional space (x scaled by `aspect`, the image width divided
-/// by its height). The corners are expected in order (as returned by `orderCorners`); either
-/// winding direction is accepted.
+/// by its height). Which corner comes first is not checked: a page turned upside down is valid.
 bool isValidQuad(const Quad& q, float aspect);
 
 /// Quality measurements of a quad, used to decide whether a detection is worth showing.

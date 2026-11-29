@@ -10,7 +10,8 @@ namespace rnscanner {
 /// Result of `decodeHeatmaps`.
 struct Detection {
   /// True when every corner peak reached the threshold and the corners form a valid quad
-  /// (`isValidQuad`). When false, `quad` and `peaks` are still filled but should not be shown.
+  /// (`isValidQuad`: convex and clockwise on screen). When false, `quad` and `peaks` are still
+  /// filled but should not be shown.
   bool found;
   /// Corners in order TL, TR, BR, BL, normalized 0..1 in heatmap space.
   Quad quad;
@@ -41,7 +42,8 @@ struct Detection {
 /// @param w         Heatmap width in pixels.
 /// @param threshold Minimum peak value of every corner; 0.15 for DocAligner.
 /// @return A detection with `found == false` if `data` is null, `h` or `w` is not positive, a peak
-///         is below `threshold` or the quad is not valid.
+///         is below `threshold` or the quad is not valid (a mirrored quad included: the channels
+///         are taken as the document's own TL, TR, BR, BL and never reordered).
 Detection decodeHeatmaps(const float* data, int h, int w, float threshold);
 
 }  // namespace rnscanner

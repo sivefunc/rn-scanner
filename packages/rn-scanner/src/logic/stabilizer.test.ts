@@ -77,6 +77,20 @@ describe('createStabilizer', () => {
     expect(variance(shown)).toBeLessThan(variance(input))
   })
 
+  test('a change of which corner is named TL is still the same quad', () => {
+    // A blank page with no clear top: the detector may start the corner list anywhere.
+    const s = createStabilizer()
+    let last = s.push(det(A), 0)
+    for (let i = 1; i < 8; i++) {
+      const k = i % 4
+      const relabeled = [0, 1, 2, 3].map((j) => A[(j + k) % 4]) as unknown as Quad
+      last = s.push(det(relabeled), i * 33)
+      // The drawn quad keeps its corners where they were instead of spinning.
+      expect(last.displayQuad).toEqual(A)
+    }
+    expect(last.stability).toBe(1)
+  })
+
   test('tolerance is measured in pixel-proportional space', () => {
     // A horizontal move of 0.03 is 0.0225 of a 3:4 diagonal-unit in x only when aspect is applied:
     // sqrt((0.03*0.75)^2)/1.25 = 0.018 < 0.02 matches at aspect 3/4, not at aspect 1 (0.0212).

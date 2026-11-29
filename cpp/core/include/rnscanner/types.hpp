@@ -2,7 +2,7 @@
 //
 // Coordinate convention used by every public API of the core: positions are normalized to the
 // upright image (the image as the user sees it, after applying the sensor rotation), x to the
-// right, y down, both in 0..1. Quad corners are always ordered TL, TR, BR, BL.
+// right, y down, both in 0..1. Quad corners are always ordered TL, TR, BR, BL (see `Quad`).
 #pragma once
 
 #include <array>
@@ -16,8 +16,11 @@ struct Point {
   float y;
 };
 
-/// A quadrilateral in the upright image, normalized 0..1. Corners are ordered
-/// top-left, top-right, bottom-right, bottom-left.
+/// A quadrilateral in the upright image, normalized 0..1. Corners are ordered top-left,
+/// top-right, bottom-right, bottom-left of the document itself, as the detector reports them, so
+/// that the straightened page comes out upright; for a page turned upside down in the image, TL
+/// is near the image's bottom right. Whatever the turn, the four corners go clockwise on screen: a
+/// counter-clockwise quad would be a mirrored page, which paper cannot show, and is not valid.
 struct Quad {
   std::array<Point, 4> p;
 };

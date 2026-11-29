@@ -92,6 +92,8 @@ TEST_CASE("warpPerspective rejects what it cannot warp") {
   RgbaImage out = dst.rgba();
   const Quad bowTie = quad({0.1f, 0.1f}, {0.9f, 0.9f}, {0.9f, 0.1f}, {0.1f, 0.9f});
   CHECK_FALSE(warpPerspective(src.view(), bowTie, out));
+  const Quad mirrored = quad({0.9f, 0.1f}, {0.1f, 0.1f}, {0.1f, 0.9f}, {0.9f, 0.9f});
+  CHECK_FALSE(warpPerspective(src.view(), mirrored, out));
 
   const Quad ok = quad({0.1f, 0.1f}, {0.9f, 0.1f}, {0.9f, 0.9f}, {0.1f, 0.9f});
   ImageView yuv = src.view();

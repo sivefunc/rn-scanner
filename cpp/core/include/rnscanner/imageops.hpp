@@ -37,11 +37,13 @@ std::pair<int, int> warpSize(const Quad& q, int srcWidth, int srcHeight);
 /// edge pixels.
 ///
 /// @param src `Rgba8` image; its stored orientation is the one `q` is normalized to.
-/// @param q   Corners in order TL, TR, BR, BL, normalized 0..1 in `src`.
+/// @param q   Corners in order TL, TR, BR, BL of the document, normalized 0..1 in `src`; TL ends
+///            up at the top left of `dst`.
 /// @param dst Caller-owned buffer already sized by the caller (see `warpSize`); every pixel is
 ///            written, alpha included.
 /// @return false, with `dst` untouched, if `src` is not `Rgba8` or has no data, `dst` has no data
-///         or a non-positive size, or `q` is not a valid quad (`isValidQuad`).
+///         or a non-positive size, or `q` is not a valid quad (`isValidQuad`; a counter-clockwise
+///         quad would come out mirrored).
 bool warpPerspective(const ImageView& src, const Quad& q, RgbaImage& dst);
 
 /// Look of the scanned page.

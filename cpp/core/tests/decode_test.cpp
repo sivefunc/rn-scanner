@@ -71,6 +71,17 @@ TEST_CASE("decodeHeatmaps rejects a weak corner or an empty heatmap") {
   CHECK_FALSE(decodeHeatmaps(flat.data(), kSize, kSize, 0.15f).found);
 }
 
+TEST_CASE("decodeHeatmaps rejects a mirrored quad") {
+  // The TL peak on the right and the TR peak on the left, BR and BL swapped the same way: a
+  // convex quad, but counter-clockwise on screen.
+  const std::array<Center, 4> mirrored = {
+      {{105.f, 18.f}, {20.f, 15.f}, {16.f, 108.f}, {110.f, 100.f}}};
+  const std::vector<float> data = blobs(mirrored);
+  const Detection d = decodeHeatmaps(data.data(), kSize, kSize, 0.15f);
+  CHECK(d.confidence >= 0.95f);
+  CHECK_FALSE(d.found);
+}
+
 TEST_CASE("decodeHeatmaps rejects peaks that do not form a quad") {
   // Two corners swapped: a bow-tie.
   std::array<Center, 4> centers = kCorners;

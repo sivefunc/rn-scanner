@@ -1,7 +1,7 @@
 // Value types shared by every platform. They mirror the C++ core (cpp/core/include/rnscanner).
 //
 // Coordinates crossing any API are normalized to the upright image (the image as the user sees
-// it): x to the right, y down, both 0..1. Quad corners are ordered TL, TR, BR, BL.
+// it): x to the right, y down, both 0..1. Quad corners are ordered TL, TR, BR, BL (see `Quad`).
 
 /** A position in the upright image, normalized: x right, y down, both 0..1. */
 export interface Point {
@@ -11,7 +11,10 @@ export interface Point {
 
 /**
  * A quadrilateral in the upright image, normalized 0..1. Corners are ordered top-left,
- * top-right, bottom-right, bottom-left.
+ * top-right, bottom-right, bottom-left of the document itself, as the detector reports them, so
+ * that the straightened page comes out upright; for a page turned upside down in the image, TL is
+ * near the image's bottom right. Whatever the turn, the four corners go clockwise on screen: a
+ * counter-clockwise quad would be a mirrored page, which paper cannot show, and is not valid.
  */
 export type Quad = readonly [tl: Point, tr: Point, br: Point, bl: Point]
 
@@ -72,8 +75,8 @@ export interface InputTransform {
 /** A document found in the corner heatmaps of a model. */
 export interface Detection {
   /**
-   * True when every corner peak reached the threshold and the corners form a valid quad. When
-   * false, `quad` and `peaks` are still filled but should not be shown.
+   * True when every corner peak reached the threshold and the corners form a valid quad (convex,
+   * clockwise on screen). When false, `quad` and `peaks` are still filled but should not be shown.
    */
   readonly found: boolean
   /** Corners, normalized 0..1 in model-input space (map them with an `InputTransform`). */
