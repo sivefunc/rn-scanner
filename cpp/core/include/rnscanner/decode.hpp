@@ -35,7 +35,8 @@ struct Detection {
 /// Upstream (DocAligner) resizes the heatmaps, applies Otsu thresholding and keeps the largest
 /// blob at a 0.3 threshold. Argmax plus centroid is a deliberate, cheaper choice. The centroid of
 /// a wide peak is pulled slightly toward the argmax pixel: with a Gaussian of sigma 2 px the
-/// error stays below about 0.35 heatmap pixels.
+/// error stays below about 0.35 heatmap pixels, and reaches about 0.47 for a corner on the
+/// heatmap's border, where the window is clipped.
 ///
 /// Per-frame hot path: it does not allocate and does not throw.
 ///
