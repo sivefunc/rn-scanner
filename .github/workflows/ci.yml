@@ -21,4 +21,13 @@ jobs:
       - run: bun run lint
       - run: bun run check
       - run: bun run test
-  # The `cpp` job is added together with cpp/core; `wasm` with the WASM build.
+  cpp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build clang-format
+      - run: cmake -S cpp/core -B build -G Ninja
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+      - run: find cpp -name '*.hpp' -o -name '*.cpp' | xargs clang-format --dry-run -Werror
+  # The `wasm` job is added together with the WASM build.
