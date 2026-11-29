@@ -21,8 +21,8 @@ export interface DetectionResult {
    */
   readonly found: boolean
   /**
-   * Corners TL, TR, BR, BL, normalized 0..1 in the upright image. Set whenever the model ran,
-   * also when `found` is false (then it should not be shown); null on `error`.
+   * Corners TL, TR, BR, BL, normalized 0..1 in the upright image; null unless `found` (the
+   * corners of peaks below the threshold or of an invalid quad are not reported).
    */
   readonly quad: Quad | null
   /** The weakest corner peak (the minimum of `peaks`), 0..1; 0 on `error`. */

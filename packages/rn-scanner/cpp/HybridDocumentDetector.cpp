@@ -342,8 +342,12 @@ void HybridDocumentDetector::analyze(const Input& in, FrameResult& out) {
 
   const auto& p = d.quad.p;
   out.found = d.found;
-  out.quad = QuadOrNull(std::tuple<Point, Point, Point, Point>(
-      Point(p[0].x, p[0].y), Point(p[1].x, p[1].y), Point(p[2].x, p[2].y), Point(p[3].x, p[3].y)));
+  // Only a found quad is reported: the corners of weak or invalid peaks (often a crossed shape)
+  // would be drawn by mistake. `peaks` still shows how close the model came.
+  out.quad = d.found ? QuadOrNull(std::tuple<Point, Point, Point, Point>(
+                           Point(p[0].x, p[0].y), Point(p[1].x, p[1].y), Point(p[2].x, p[2].y),
+                           Point(p[3].x, p[3].y)))
+                     : QuadOrNull(nitro::null);
   out.confidence = d.confidence;
   out.peaks.resize(4);  // within the capacity after the first result: no allocation
   std::copy(d.peaks.begin(), d.peaks.end(), out.peaks.begin());

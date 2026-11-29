@@ -1,4 +1,4 @@
-// Live camera debug view: the back camera with the raw detected quad drawn over it, and the
+// Live camera debug view: the back camera with the detected quad drawn over it, and the
 // detection rate and per-step timings (median over the last 60 s). No stabilizer or quality
 // gate: what the detector returns for each frame, as it returns it.
 
@@ -87,7 +87,7 @@ function Edge({ a, b, color }: { a: Point; b: Point; color: string }) {
   )
 }
 
-/** The raw quad of `result` over a view of `size` showing the frame with `contain`. */
+/** The found quad of `result` over a view of `size` that shows the frame with `contain`. */
 function QuadOverlay({
   result,
   size,
@@ -98,11 +98,10 @@ function QuadOverlay({
   if (!result.quad || size.width === 0) return null
   const frame = { width: result.frame.width, height: result.frame.height }
   const pts = result.quad.map((p) => frameToView(p, frame, size, 'contain', result.frame.mirrored))
-  const color = result.found ? '#2ecc71' : '#f39c12'
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {pts.map((p, i) => (
-        <Edge key={String(i)} a={p} b={pts[(i + 1) % 4] as Point} color={color} />
+        <Edge key={String(i)} a={p} b={pts[(i + 1) % 4] as Point} color="#2ecc71" />
       ))}
     </View>
   )
