@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { frameToView, viewToFrame } from './coordinates'
+import { frameToView, viewToFrame, visibleRegion } from './coordinates'
 
 const frame = { width: 4, height: 3 }
 const view = { width: 900, height: 1600 }
@@ -60,5 +60,45 @@ describe('coordinates', () => {
             expect(Math.abs(back.x - p.x)).toBeLessThan(1e-6)
             expect(Math.abs(back.y - p.y)).toBeLessThan(1e-6)
           }
+  })
+})
+
+describe('visibleRegion', () => {
+  // A 3:4 portrait frame in a 9:16 view (taller than the frame).
+  const portrait = { width: 3, height: 4 }
+  const tall = { width: 9, height: 16 }
+
+  test('cover crops the sides: scale 4, the frame is 12 wide in a 9 wide view', () => {
+    const r = visibleRegion(portrait, tall, 'cover', false)
+    expect(r.x).toBeCloseTo(0.125, 9)
+    expect(r.w).toBeCloseTo(0.75, 9)
+    expect(r.y).toBeCloseTo(0, 9)
+    expect(r.h).toBeCloseTo(1, 9)
+  })
+
+  test('contain shows the whole frame', () => {
+    const r = visibleRegion(portrait, tall, 'contain', false)
+    expect(r).toEqual({ x: 0, y: 0, w: 1, h: 1 })
+  })
+
+  test('cover in a view of the frame aspect shows the whole frame', () => {
+    const r = visibleRegion(portrait, { width: 300, height: 400 }, 'cover', false)
+    expect(r.x).toBeCloseTo(0, 9)
+    expect(r.w).toBeCloseTo(1, 9)
+    expect(r.h).toBeCloseTo(1, 9)
+  })
+
+  test('cover crops the top and bottom of a frame wider than the view is tall', () => {
+    // 4:3 frame in a 4:2 view: scale 1, the frame is 3 tall in a 2 tall view.
+    const r = visibleRegion({ width: 4, height: 3 }, { width: 4, height: 2 }, 'cover', false)
+    expect(r.y).toBeCloseTo(1 / 6, 9)
+    expect(r.h).toBeCloseTo(2 / 3, 9)
+    expect(r.w).toBeCloseTo(1, 9)
+  })
+
+  test('a mirrored preview crops the same amount', () => {
+    const r = visibleRegion(portrait, tall, 'cover', true)
+    expect(r.x).toBeCloseTo(0.125, 9)
+    expect(r.w).toBeCloseTo(0.75, 9)
   })
 })
