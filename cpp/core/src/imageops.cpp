@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <climits>
 #include <cmath>
 #include <cstddef>
 #include <vector>
@@ -156,7 +157,7 @@ std::pair<int, int> warpSize(const Quad& q, int srcWidth, int srcHeight) {
   const double h = std::max(edgeLength(q.p[0], q.p[3], srcWidth, srcHeight),
                             edgeLength(q.p[1], q.p[2], srcWidth, srcHeight));
   if (!std::isfinite(w) || !std::isfinite(h)) return {0, 0};
-  const double maxSide = 2.0 * std::max(srcWidth, srcHeight);
+  const double maxSide = std::min(2.0 * std::max(srcWidth, srcHeight), double{INT_MAX});
   return {static_cast<int>(std::clamp(std::round(w), 1.0, maxSide)),
           static_cast<int>(std::clamp(std::round(h), 1.0, maxSide))};
 }

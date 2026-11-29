@@ -27,17 +27,42 @@ describe('createAutoCapture', () => {
     expect(fires).toBe(1)
   })
 
-  test('a problem shorter than graceMs pauses the countdown', () => {
+  test('a problem shorter than graceMs pauses the countdown without counting', () => {
     const a = createAutoCapture()
     for (let t = 0; t < 600; t += 30) expect(a.update('ready', t).fire).toBe(false)
-    // Last ready at 570: the progress stays there while the problem lasts.
-    const paused = a.update('moving', 600)
-    expect(paused).toEqual({ state: 'countdown', progress: 570 / HOLD, fire: false })
+    // 570 ms counted. The problem keeps it there, neither counting nor losing it.
+    expect(a.update('moving', 600)).toEqual({
+      state: 'countdown',
+      progress: 570 / HOLD,
+      fire: false,
+    })
     expect(a.update('no-document', 1000).state).toBe('countdown')
-    // Ready again within 500 ms of the last ready: the countdown kept its start, so it fires now.
+    // Ready again 490 ms after the last ready: counting resumes from the next ready, and the
+    // countdown fires once 1020 ms of ready have been counted, at 1060 + 450.
     let firedAt = -1
     for (let t = 1060; firedAt < 0 && t < 3000; t += 30) if (a.update('ready', t).fire) firedAt = t
-    expect(firedAt).toBe(1060)
+    expect(firedAt).toBe(1510)
+  })
+
+  test('one short dropout in a long ready stretch delays the capture by its length', () => {
+    const a = createAutoCapture()
+    let firedAt = -1
+    for (let t = 0; firedAt < 0 && t < 3000; t += 30) {
+      if (a.update(t === 600 ? 'glare' : 'ready', t).fire) firedAt = t
+    }
+    // Not counted: 570 -> 600 (to the dropout) and 600 -> 630 (back from it).
+    expect(firedAt).toBe(HOLD + 60)
+  })
+
+  test('scattered ready updates among other problems never fire', () => {
+    // 30 Hz, glare on every update but one every 450 ms: each gap is within graceMs, so the
+    // countdown stays alive, but no time between two ready updates is ever counted.
+    const a = createAutoCapture()
+    for (let i = 0; i * (1000 / 30) < 20_000; i++) {
+      const t = i * (1000 / 30)
+      const primary = i % 14 === 0 ? 'ready' : 'glare'
+      expect(a.update(primary, t).fire).toBe(false)
+    }
   })
 
   test('a problem longer than graceMs cancels the countdown', () => {

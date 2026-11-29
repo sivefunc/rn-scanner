@@ -29,7 +29,8 @@ export interface StabilizerOptions {
   /**
    * Milliseconds over which missed detections are bridged. Default 500. A detection that is not
    * `found` within this of the last one that was keeps the previous state; a found detection
-   * more than this after the last one starts afresh.
+   * more than this after the last one starts afresh. Detections must therefore come at least
+   * this often (2 per second by default): slower, stability stays at 0.5 and nothing is captured.
    */
   readonly graceMs?: number
 }

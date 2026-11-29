@@ -16,9 +16,9 @@ export interface AutoCaptureOptions {
   /** Milliseconds after a capture during which nothing can fire. Default 1500. */
   readonly cooldownMs?: number
   /**
-   * Milliseconds a countdown survives guidance other than `ready` (one missed or jittery
-   * detection). Default 500. A `ready` more than this after the previous one starts a new
-   * countdown.
+   * Milliseconds a countdown survives guidance other than `ready` (one jittery detection),
+   * paused. Default 500. Guidance other than `ready` for this long, or a `ready` this long after
+   * the previous one, starts over.
    */
   readonly graceMs?: number
 }
@@ -27,7 +27,10 @@ export interface AutoCaptureOptions {
 export interface AutoCaptureResult {
   /** The state after this update. */
   readonly state: CaptureState
-  /** 0..1: how far the countdown is (elapsed / holdMs); 1 while `capturing`, 0 otherwise. */
+  /**
+   * 0..1: how far the countdown is (time spent `ready` / holdMs); 1 while `capturing`, 0
+   * otherwise.
+   */
   readonly progress: number
   /** True on exactly one update per capture: the one that completes the countdown. */
   readonly fire: boolean
@@ -39,12 +42,13 @@ export interface AutoCaptureResult {
  */
 export interface AutoCapture {
   /**
-   * Feeds the current guidance at `tMs`. A countdown starts on a `ready` and fires, once, on a
-   * `ready` that comes `holdMs` after it; the state then stays `capturing` until {@link done}.
-   * Other guidance cancels the countdown (back to `locking`, or `searching` for `no-document`)
-   * once it has lasted more than `graceMs` since the last `ready`; until then the countdown is
-   * kept and its progress paused. A `ready` more than `graceMs` after the previous one, after a
-   * pause in the updates for instance, starts a new countdown.
+   * Feeds the current guidance at `tMs`. A countdown starts on a `ready` and counts only the time
+   * between consecutive `ready` updates; it fires, once, on the `ready` that brings that time to
+   * `holdMs`, and the state then stays `capturing` until {@link done}. Other guidance pauses the
+   * countdown (nothing is counted, nothing is lost) until it reaches `graceMs` since the last
+   * `ready`, which cancels it (back to `locking`, or `searching` for `no-document`). A `ready`
+   * `graceMs` or more after the previous one, after a pause in the updates for instance, starts a
+   * new countdown.
    */
   update(primary: Guidance, tMs: number): AutoCaptureResult
   /**
@@ -69,8 +73,10 @@ export function createAutoCapture(o: AutoCaptureOptions = {}): AutoCapture {
   const graceMs = o.graceMs ?? 500
 
   let state: CaptureState = 'searching'
-  let readySince = 0
+  /** Milliseconds counted toward the hold: only time between consecutive `ready` updates. */
+  let readyMs = 0
   let lastReady = 0
+  let lastWasReady = false
   /** Start of the cooldown; null until the first update after `done`. */
   let cooldownSince: number | null = null
 
@@ -88,23 +94,26 @@ export function createAutoCapture(o: AutoCaptureOptions = {}): AutoCapture {
         if (tMs - cooldownSince < cooldownMs) return result(0)
         state = 'searching'
       }
-      const recent = state === 'countdown' && tMs - lastReady <= graceMs
+      const recent = state === 'countdown' && tMs - lastReady < graceMs
       if (primary !== 'ready') {
-        if (recent) return result((lastReady - readySince) / holdMs)
+        lastWasReady = false
+        if (recent) return result(readyMs / holdMs)
         state = primary === 'no-document' ? 'searching' : 'locking'
         return result(0)
       }
       if (!recent) {
         state = 'countdown'
-        readySince = tMs
+        readyMs = 0
+      } else if (lastWasReady) {
+        readyMs += tMs - lastReady
       }
       lastReady = tMs
-      const elapsed = tMs - readySince
-      if (elapsed >= holdMs) {
+      lastWasReady = true
+      if (readyMs >= holdMs) {
         state = 'capturing'
         return result(1, true)
       }
-      return result(elapsed / holdMs)
+      return result(readyMs / holdMs)
     },
     done() {
       state = 'cooldown'
