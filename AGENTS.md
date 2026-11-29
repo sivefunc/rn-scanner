@@ -68,10 +68,13 @@ Gotchas:
 
 ## Dependencies to watch
 
-- **ONNX Runtime.** Since about 2026-11-17 the `microsoft/onnxruntime` GitHub repository returns 404. npm (`onnxruntime-web`) and Maven Central (`onnxruntime-android`) still serve packages; the
-  iOS pod (`onnxruntime-c`) downloads from `download.onnxruntime.ai`, which on 2026-11-29 failed
-  TLS (certificate for another host). Check again before adding the iOS native build.
-- Pin exact versions of ONNX Runtime on every platform; unpinned pods float silently.
+- **ONNX Runtime 1.31.1 on every platform** (released 2026-10-26 on npm and Maven, 2026-10-28 on
+  NuGet; the newest version all three registries have). Web: `onnxruntime-web` (npm). Android:
+  `onnxruntime-android` (Maven Central). iOS: the `onnxruntime.xcframework` inside the official NuGet
+  package `Microsoft.ML.OnnxRuntime`, because the `onnxruntime-c` pod downloads from
+  `download.onnxruntime.ai`, which on 2026-11-29 failed TLS. Since about 2026-11-17 the
+  `microsoft/onnxruntime` GitHub repository returns 404. Change the version on all three together.
+- Pin exact versions; unpinned pods float silently. Binaries are never committed.
 
 ## Agent skills
 
