@@ -6,12 +6,13 @@ reviews:
   # Stacked PRs target feature branches, not only main.
   auto_review:
     base_branches: ['.*']
-  # Vendored agent skills and lockfiles are not ours to review.
+  # Vendored agent skills, lockfiles and nitrogen's generated code are not ours to review.
   path_filters:
     - '!.claude/skills/**'
     - '!.agents/skills/**'
     - '!bun.lock'
     - '!skills-lock.json'
+    - '!packages/rn-scanner/nitrogen/generated/**'
   path_instructions:
     - path: 'cpp/core/**'
       instructions: |

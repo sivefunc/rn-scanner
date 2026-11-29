@@ -1,0 +1,20 @@
+{
+  "$schema": "https://nitro.margelo.com/nitro.schema.json",
+  "cxxNamespace": ["rnscanner"],
+  "ios": {
+    "iosModuleName": "RnScanner"
+  },
+  "android": {
+    "androidNamespace": ["rnscanner"],
+    "androidCxxLibName": "RnScanner"
+  },
+  "autolinking": {
+    "DocumentDetector": {
+      "all": {
+        "language": "c++",
+        "implementationClassName": "HybridDocumentDetector"
+      }
+    }
+  },
+  "ignorePaths": ["**/node_modules"]
+}

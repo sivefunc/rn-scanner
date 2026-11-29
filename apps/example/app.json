@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "rn-scanner example",
+    "slug": "rn-scanner-example",
+    "version": "0.0.0",
+    "orientation": "portrait",
+    "android": {
+      "package": "dev.rnscanner.example"
+    },
+    "ios": {
+      "bundleIdentifier": "dev.rnscanner.example"
+    }
+  }
+}

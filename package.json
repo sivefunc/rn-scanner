@@ -2,6 +2,7 @@
   "name": "rn-scanner-monorepo",
   "private": true,
   "workspaces": [
+    "apps/*",
     "packages/*",
     "packages/models/*"
   ],
@@ -9,7 +10,7 @@
     "fmt": "bun fmt --no-script",
     "fmt:check": "bun fmt --no-script --check",
     "lint": "biome lint",
-    "check": "bun check",
+    "check": "bun check && bun check --no-script -p apps/example",
     "test": "bun test --pass-with-no-tests",
     "cpp:test": "cmake -S cpp/core -B build -G Ninja && cmake --build build && ctest --test-dir build --output-on-failure",
     "wasm:build": "emcmake cmake -S cpp/core/wasm -B build-wasm -G Ninja && cmake --build build-wasm",

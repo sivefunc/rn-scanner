@@ -1,0 +1,22 @@
+{
+  "name": "rn-scanner-example",
+  "version": "0.0.0",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start --dev-client",
+    "android": "expo run:android"
+  },
+  "dependencies": {
+    "expo": "58.1.0",
+    "expo-dev-client": "58.0.22",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-nitro-modules": "0.37.2",
+    "rn-scanner": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "typescript": "6.0.3"
+  }
+}

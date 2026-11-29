@@ -3,5 +3,7 @@
   "compilerOptions": {
     "types": ["bun"]
   },
-  "include": ["src"]
+  "include": ["src"],
+  // Checked with React Native's types through apps/example (see the root tsconfig.json).
+  "exclude": ["src/index.ts", "src/specs"]
 }
