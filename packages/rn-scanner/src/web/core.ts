@@ -178,6 +178,7 @@ interface WasmModule {
     ry: number,
     rw: number,
     rh: number,
+    luma: number,
     out: number,
   ): void
   _rns_warp_size(quad: number, srcWidth: number, srcHeight: number, out: number): void
@@ -217,6 +218,7 @@ function createCore(m: WasmModule): Core {
   const imageBuf = buffer()
   const floatBuf = buffer()
   const warpBuf = buffer()
+  const lumaBuf = buffer()
   // Small arguments and results: a quad (8 floats) at offset 0, up to 16 output values after it.
   const small = buffer()(96)
   const quadPtr = small
@@ -306,7 +308,9 @@ function createCore(m: WasmModule): Core {
 
     measureLuma(rgba, width, height, region) {
       const src = copyImage(rgba, width, height)
-      m._rns_measure_luma(src, width, height, region.x, region.y, region.w, region.h, outPtr)
+      const luma = lumaBuf(width * height)
+      const { x, y, w, h } = region
+      m._rns_measure_luma(src, width, height, x, y, w, h, luma, outPtr)
       const [brightness = 0, glare = 0, sharpness = 0] = f32(outPtr, 3)
       return { brightness, glare, sharpness }
     },
