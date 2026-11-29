@@ -62,11 +62,16 @@ describe('createStabilizer', () => {
     let state = s.push(det(A), 0)
     for (let i = 1; i < 8; i++) state = s.push(det(A), i * 33)
     // One missed detection: the overlay and the stability do not blink.
-    expect(s.push(det(A, false), 264)).toEqual(state)
+    expect(s.push(det(A, false), 264)).toEqual({ ...state, stale: true })
     expect(s.push(det(A), 297).stability).toBe(1)
     // Misses for more than 500 ms since the last detection: the document is gone.
-    expect(s.push(det(A, false), 700)).toEqual(state)
-    expect(s.push(det(A, false), 800)).toEqual({ quad: null, displayQuad: null, stability: 0 })
+    expect(s.push(det(A, false), 700)).toEqual({ ...state, stale: true })
+    expect(s.push(det(A, false), 800)).toEqual({
+      quad: null,
+      displayQuad: null,
+      stability: 0,
+      stale: false,
+    })
     expect(s.push(det(A), 833).stability).toBe(0.5)
   })
 
@@ -147,5 +152,33 @@ describe('createStabilizer', () => {
       return stability
     }
     for (const rate of [5, 10, 30]) expect(at2s(rate)).toBeCloseTo(0.02 / 0.045 / 0.6, 6)
+  })
+
+  // N3 of the plan 1 re-review: a bridged miss looked the same as a detection.
+  test('a bridged miss is marked stale, a detection is not', () => {
+    const s = createStabilizer()
+    expect(s.push(det(A), 0).stale).toBe(false)
+    const miss = s.push(det(A, false), 33)
+    expect(miss.stale).toBe(true)
+    expect(miss.quad).toEqual(A)
+    expect(s.push(det(A), 66).stale).toBe(false)
+  })
+
+  // N2 of the plan 1 re-review: below 2 detections per second a still page stayed at 0.5.
+  test('a still page reaches stability 1 at 1.5 and 1.9 detections per second', () => {
+    for (const interval of [667, 526]) {
+      const s = createStabilizer()
+      let state = s.push(det(A), 0)
+      for (let i = 1; i < 6; i++) state = s.push(det(A), i * interval)
+      expect(state.stability).toBe(1)
+    }
+  })
+
+  test('at 1.5 per second one miss is bridged, a long gap still clears', () => {
+    const s = createStabilizer()
+    for (let i = 0; i < 6; i++) s.push(det(A), i * 667)
+    expect(s.push(det(A, false), 6 * 667).stale).toBe(true)
+    // 30 s of nothing: not a slow detector, a gone document (the median ignores one long gap).
+    expect(s.push(det(A), 6 * 667 + 30_000).stability).toBe(0.5)
   })
 })

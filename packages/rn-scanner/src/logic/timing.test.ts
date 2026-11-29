@@ -56,6 +56,19 @@ function firstFire({ rate, drift = 0, missEveryMs }: Scenario): number | null {
 
 const RATES = [5, 10, 30]
 
+describe('decision layer below 2 detections per second', () => {
+  // A throttled budget phone: the plan 1 re-review found that nothing was ever captured.
+  for (const rate of [1.5, 1.9]) {
+    test(`${rate} Hz: a still page is captured within 3 s`, () => {
+      expect(firstFire({ rate })).toBeLessThan(3000)
+    })
+
+    test(`${rate} Hz: a page drifting 10% of the diagonal per second never is`, () => {
+      expect(firstFire({ rate, drift: 0.1 })).toBeNull()
+    })
+  }
+})
+
 describe('decision layer in time', () => {
   for (const rate of RATES) {
     test(`${rate} Hz: a still page is captured within 1.5 s`, () => {
