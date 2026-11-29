@@ -19,6 +19,7 @@ endif()
 add_compile_options(-O3 -msimd128)
 
 set(RNSCANNER_BUILD_TESTS ON CACHE BOOL "" FORCE)
+set(RNSCANNER_WERROR ON CACHE BOOL "" FORCE)
 add_subdirectory(.. core)
 
 set(RNSCANNER_WASM_OUT ${CMAKE_CURRENT_SOURCE_DIR}/../../../packages/rn-scanner/wasm)
