@@ -315,3 +315,22 @@ TEST_CASE("a crop that is not finite or far outside the image does not read out 
     }
   }
 }
+
+TEST_CASE("a letterbox of a huge or tiny finite crop gives a finite transform") {
+  // In floats, 3e38 * 16 px overflows and 4 / (1e-44 * 16 px) too; the scale then multiplied
+  // inf by 0 and the transform was NaN.
+  const int W = 16, H = 16;
+  const std::vector<uint8_t> rgba(W * H * 4, 90);
+  const ImageView img{PixelFormat::Rgba8, W, H, {{rgba.data(), W * 4, 4}, {}, {}}};
+  std::vector<float> out(4 * 4 * 3);
+  for (const Rect crop : {Rect{0.f, 0.f, 3e38f, 3e38f}, Rect{-1e38f, -1e38f, 2e38f, 1e38f},
+                          Rect{0.5f, 0.5f, 1e-44f, 1e-44f}}) {
+    const InputTransform t =
+        preprocess(img, Rotation::R0, crop, unitSpec(4, 4, Resize::Letterbox), out.data());
+    CHECK(std::isfinite(t.sx));
+    CHECK(std::isfinite(t.sy));
+    CHECK(std::isfinite(t.tx));
+    CHECK(std::isfinite(t.ty));
+    for (float value : out) CHECK(std::isfinite(value));
+  }
+}

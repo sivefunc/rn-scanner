@@ -90,6 +90,17 @@ inline void uprightToStored(Rotation rot, float ux, float uy, float w, float h, 
   }
 }
 
+// Fractions (fx, fy) of the model input covered by a crop of cropPxW by cropPxH upright pixels
+// scaled to fit it with its aspect ratio kept; one of them is 1. Computed in T (float or double).
+template <typename T>
+void letterbox(T cropPxW, T cropPxH, const InputSpec& spec, float& fx, float& fy) {
+  const T w = static_cast<T>(spec.width);
+  const T h = static_cast<T>(spec.height);
+  const T s = std::min(w / cropPxW, h / cropPxH);
+  fx = static_cast<float>(cropPxW * s / w);
+  fy = static_cast<float>(cropPxH * s / h);
+}
+
 }  // namespace
 
 InputTransform preprocess(const ImageView& src, Rotation rot, Rect crop, const InputSpec& spec,
@@ -110,12 +121,14 @@ InputTransform preprocess(const ImageView& src, Rotation rot, Rect crop, const I
   // Fraction of the model input covered by the crop (fx, fy) and where it starts (ox, oy).
   float fx = 1.f, fy = 1.f;
   if (spec.resize == Resize::Letterbox) {
-    const float cropPxW = crop.w * uprightW;
-    const float cropPxH = crop.h * uprightH;
-    const float s = std::min(static_cast<float>(spec.width) / cropPxW,
-                             static_cast<float>(spec.height) / cropPxH);
-    fx = cropPxW * s / static_cast<float>(spec.width);
-    fy = cropPxH * s / static_cast<float>(spec.height);
+    letterbox(crop.w * uprightW, crop.h * uprightH, spec, fx, fy);
+    // In floats the crop size in pixels of a huge (3e38) or tiny (1e-44) finite crop overflows
+    // and the fractions come out NaN or inf (inf * 0). Doubles hold any finite crop, and the
+    // fractions are at most 1, so they fit a float.
+    if (!(std::isfinite(fx) && std::isfinite(fy) && fx > 0.f && fy > 0.f)) {
+      letterbox(static_cast<double>(crop.w) * uprightW, static_cast<double>(crop.h) * uprightH,
+                spec, fx, fy);
+    }
   }
   const float ox = (1.f - fx) * 0.5f;
   const float oy = (1.f - fy) * 0.5f;
