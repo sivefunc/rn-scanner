@@ -22,6 +22,10 @@ const cases: [Guidance, GuideInput][] = [
   ['partial', { ...base, metrics: metrics({ touchesEdge: true, coverage: 0.5 }) }],
   ['too-close', { ...base, metrics: metrics({ coverage: 0.95 }) }],
   ['too-close', { ...base, metrics: metrics({ coverage: 0.95, touchesEdge: true }) }],
+  [
+    'partial',
+    { ...base, metrics: metrics({ coverage: thresholds.maxCoverage, touchesEdge: true }) },
+  ],
   ['too-far', { ...base, metrics: metrics({ coverage: 0.1 }) }],
   ['bad-angle', { ...base, metrics: metrics({ maxAngleDevDeg: 40 }) }],
   ['too-dark', { ...base, photo: photo({ brightness: 0.1 }) }],
@@ -52,6 +56,24 @@ describe('guide', () => {
     })
     expect(g.primary).toBe('bad-angle')
     expect(g.failing).toEqual(['bad-angle', 'blurred', 'hold-still'])
+  })
+
+  test('a NaN measurement is a problem, not a pass', () => {
+    const g = guide({
+      ...base,
+      metrics: { coverage: Number.NaN, maxAngleDevDeg: Number.NaN, touchesEdge: false },
+      photo: { brightness: Number.NaN, glare: Number.NaN, sharpness: Number.NaN },
+      stability: Number.NaN,
+    })
+    expect(g.failing).toEqual([
+      'too-close',
+      'too-far',
+      'bad-angle',
+      'too-dark',
+      'glare',
+      'blurred',
+      'moving',
+    ])
   })
 
   test('without a document the photometrics are ignored', () => {

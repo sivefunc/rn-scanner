@@ -46,23 +46,26 @@ export interface GuideInput {
  * when `primary` is `ready`. Without a document, `no-document` is the only problem, since the
  * photometrics of nothing mean nothing.
  *
- * `partial` is a quad touching the image edge while its coverage is below `maxCoverage`;
- * `too-close` is coverage above `maxCoverage`; `too-far` is coverage below `minCoverage`.
+ * `partial` is a quad touching the edge while its coverage is at most `maxCoverage`; `too-close`
+ * is coverage above `maxCoverage`; `too-far` is coverage below `minCoverage`. A measurement that
+ * is NaN fails its check.
  */
 export function guide(input: GuideInput): { primary: Guidance; failing: Guidance[] } {
   const { metrics: m, photo: p, thresholds: t, stability } = input
   if (!input.found || m === null) return { primary: 'no-document', failing: ['no-document'] }
 
+  // Every test is written so that it fails on NaN: a measurement that is not a number is a
+  // problem, never a pass (detectors other than the built-in one can produce one).
   const failing: Guidance[] = []
-  if (m.touchesEdge && m.coverage < t.maxCoverage) failing.push('partial')
-  if (m.coverage > t.maxCoverage) failing.push('too-close')
-  if (m.coverage < t.minCoverage) failing.push('too-far')
-  if (m.maxAngleDevDeg > t.maxAngleDevDeg) failing.push('bad-angle')
-  if (p.brightness < t.minBrightness) failing.push('too-dark')
-  if (p.glare > t.maxGlare) failing.push('glare')
-  if (p.sharpness < t.minSharpness) failing.push('blurred')
-  if (stability < MOVING_BELOW) failing.push('moving')
-  else if (stability < HOLD_STILL_BELOW) failing.push('hold-still')
+  if (m.touchesEdge && m.coverage <= t.maxCoverage) failing.push('partial')
+  if (!(m.coverage <= t.maxCoverage)) failing.push('too-close')
+  if (!(m.coverage >= t.minCoverage)) failing.push('too-far')
+  if (!(m.maxAngleDevDeg <= t.maxAngleDevDeg)) failing.push('bad-angle')
+  if (!(p.brightness >= t.minBrightness)) failing.push('too-dark')
+  if (!(p.glare <= t.maxGlare)) failing.push('glare')
+  if (!(p.sharpness >= t.minSharpness)) failing.push('blurred')
+  if (!(stability >= MOVING_BELOW)) failing.push('moving')
+  else if (!(stability >= HOLD_STILL_BELOW)) failing.push('hold-still')
 
   return { primary: failing[0] ?? 'ready', failing }
 }
