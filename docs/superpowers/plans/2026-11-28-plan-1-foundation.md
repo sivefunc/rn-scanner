@@ -27,7 +27,7 @@ CodeRabbit.
 - Less is more: no option, file or dependency without a use in this plan. The C++ core library
   depends on the C++ standard library only (doctest is a test-only dependency).
 - Every public symbol (C++ header, exported TS) has a doc comment stating what, units, coordinate
-  space and threading where relevant. Comments explain *why* for platform quirks, with a source.
+  space and threading where relevant. Comments explain _why_ for platform quirks, with a source.
 - Coordinates crossing any API are **normalized to the upright image**: x right, y down, 0..1.
   Corner order is always TL, TR, BR, BL.
 - Tests only where a defect would be silent (pixel math, coordinates, corner order, decoding,
@@ -52,6 +52,7 @@ CodeRabbit.
 ### Task 1: Repository, gates and conventions
 
 **Files:**
+
 - Create: `package.json` (private root, `"workspaces": ["packages/*", "packages/models/*"]`,
   scripts `fmt`, `fmt:check`, `lint`, `check`, `test`, `cpp:test`, `wasm:build`, `wasm:test`)
 - Create: `bunfig.toml` (`[fmt]` printWidth 100, singleQuote true, semi false, trailingComma all)
@@ -68,16 +69,16 @@ CodeRabbit.
 - Create (generated): agent skills under the dirs the skills CLI chooses
 
 - [ ] **Step 1: Create the GitHub repo.** Ask the maintainer to confirm, then:
-  `gh repo create sivefunc/rn-scanner --public --source . --remote origin --push` (pushes the
-  existing `main` and `docs/design`). Open PR `docs/design → main` and merge it after review.
+      `gh repo create sivefunc/rn-scanner --public --source . --remote origin --push` (pushes the
+      existing `main` and `docs/design`). Open PR `docs/design → main` and merge it after review.
 - [ ] **Step 2: Write the root config files listed above.**
 - [ ] **Step 3: Vendor the agent skills.**
-  `bunx skills@latest add callstackincubator/agent-skills -s create-react-native-library -s react-native-best-practices -s github-actions -a claude-code -a codex --copy -y`
-  and `bunx skills@latest add expo/skills -s expo-module -s expo-examples -s expo-upgrade -a claude-code -a codex --copy -y`.
-  Commit the files and `skills-lock.json`. Check each copied skill's license allows
-  redistribution (both sources are MIT per their repos); keep their LICENSE files.
+      `bunx skills@latest add callstackincubator/agent-skills -s create-react-native-library -s react-native-best-practices -s github-actions -a claude-code -a codex --copy -y`
+      and `bunx skills@latest add expo/skills -s expo-module -s expo-examples -s expo-upgrade -a claude-code -a codex --copy -y`.
+      Commit the files and `skills-lock.json`. Check each copied skill's license allows
+      redistribution (both sources are MIT per their repos); keep their LICENSE files.
 - [ ] **Step 4: `.coderabbit.yaml`.** `reviews.profile: assertive`, `reviews.request_changes_workflow: true`,
-  `path_instructions`:
+      `path_instructions`:
   - `cpp/core/**`: no heap allocation inside per-frame functions (`preprocess`, `decode*`,
     `measureLuma`); no exceptions thrown from per-frame paths; every public declaration documented;
     platform quirks cite a source.
@@ -87,15 +88,15 @@ CodeRabbit.
     IDs, names or other PII.
   - `**/*.md`: neutral, factual wording; no people's names or internal project names.
 - [ ] **Step 5: CI** (`ci.yml`, on `pull_request` and `push` to `main`, `oven-sh/setup-bun@v2`
-  with `bun-version: 1.4.5`). Jobs: `js` (`bun install --frozen-lockfile`, `bun run fmt:check`,
-  `bun run lint`, `bun run check`, `bun test`); `cpp` (ubuntu, `cmake -S cpp/core -B build -G Ninja && cmake --build build && ctest --test-dir build --output-on-failure`, `clang-format --dry-run -Werror` on `cpp/**`).
-  The `wasm` job is added in Task 5.
+      with `bun-version: 1.4.5`). Jobs: `js` (`bun install --frozen-lockfile`, `bun run fmt:check`,
+      `bun run lint`, `bun run check`, `bun test`); `cpp` (ubuntu, `cmake -S cpp/core -B build -G Ninja && cmake --build build && ctest --test-dir build --output-on-failure`, `clang-format --dry-run -Werror` on `cpp/**`).
+      The `wasm` job is added in Task 5.
 - [ ] **Step 6: Verify locally.** `bun install && bun run fmt:check && bun run lint && bun run check`
-  → all exit 0 (no TS sources yet is fine).
+      → all exit 0 (no TS sources yet is fine).
 - [ ] **Step 7: Branch protection** (ask the maintainer first):
-  `gh api -X PUT repos/sivefunc/rn-scanner/branches/main/protection` requiring status checks
-  `js` and `cpp`, 0 required approvals, no force pushes. Ask the maintainer to install the
-  CodeRabbit GitHub app on the repo.
+      `gh api -X PUT repos/sivefunc/rn-scanner/branches/main/protection` requiring status checks
+      `js` and `cpp`, 0 required approvals, no force pushes. Ask the maintainer to install the
+      CodeRabbit GitHub app on the repo.
 - [ ] **Step 8: Commit, push branch `chore/repo-setup`, open PR, merge when green.**
 
 ---
@@ -103,6 +104,7 @@ CodeRabbit.
 ### Task 2: C++ core: image views and preprocessing
 
 **Files:**
+
 - Create: `cpp/core/CMakeLists.txt` (library `rnscanner_core`, C++20, `-Wall -Wextra -Werror`;
   option `RNSCANNER_BUILD_TESTS` default ON when top-level; tests via doctest v2.4.11 from
   `FetchContent` pinned by tag)
@@ -111,7 +113,9 @@ CodeRabbit.
 - Test: `cpp/core/tests/preprocess_test.cpp`, `cpp/core/tests/main.cpp` (doctest main)
 
 **Interfaces:**
+
 - Produces (`namespace rnscanner`):
+
   ```cpp
   struct Point { float x, y; };                      // normalized upright image, 0..1
   struct Quad { std::array<Point, 4> p; };           // TL, TR, BR, BL
@@ -133,15 +137,16 @@ CodeRabbit.
   InputTransform preprocess(const ImageView& src, Rotation rot, Rect crop,
                             const InputSpec& spec, float* out);   // out: width*height*3 floats
   ```
+
   Value written per channel: `(pixel * scale - mean[c]) / std[c]`; with DocAligner's spec
   (`scale = 1/255`, mean 0, std 1) that is `pixel / 255`.
 
 - [ ] **Step 1: Write the headers** with doc comments (the YUV layout note cites the Android
-  `ImageFormat.YUV_420_888` docs and Apple's `kCVPixelFormatType_420YpCbCr8BiPlanarFullRange`).
+      `ImageFormat.YUV_420_888` docs and Apple's `kCVPixelFormatType_420YpCbCr8BiPlanarFullRange`).
 - [ ] **Step 2: Implement `preprocess`.** Single pass over output pixels: map output (u,v) →
-  crop rect → rotation → source pixel, bilinear sample Y and nearest-neighbour chroma (upsampled
-  coords /2), BT.601 full-range YUV→RGB, write in the requested layout/channel order. Letterbox
-  keeps aspect, centers, fills `pad`. No allocation.
+      crop rect → rotation → source pixel, bilinear sample Y and nearest-neighbour chroma (upsampled
+      coords /2), BT.601 full-range YUV→RGB, write in the requested layout/channel order. Letterbox
+      keeps aspect, centers, fills `pad`. No allocation.
 - [ ] **Step 3: Tests that pin the silent defects** (`preprocess_test.cpp`):
   - `TEST_CASE("solid colors convert to expected RGB within 2/255")` for pure red, green, blue,
     white, black encoded in YUV (I420).
@@ -152,7 +157,7 @@ CodeRabbit.
     source top-left; after `R90` it is at output top-right; `R180` bottom-right; `R270` bottom-left.
   - `TEST_CASE("InputTransform round-trips")`: a point through crop+letterbox maps back within 1e-5.
 - [ ] **Step 4: Run** `cmake -S cpp/core -B build -G Ninja && cmake --build build && ctest --test-dir build`
-  → all pass.
+      → all pass.
 - [ ] **Step 5: Commit, PR `feat(core): image views and preprocessing`, merge when green.**
 
 ---
@@ -160,13 +165,16 @@ CodeRabbit.
 ### Task 3: C++ core: heatmap decoding and quad geometry
 
 **Files:**
+
 - Create: `cpp/core/include/rnscanner/decode.hpp`, `cpp/core/src/decode.cpp`
 - Create: `cpp/core/include/rnscanner/geometry.hpp`, `cpp/core/src/geometry.cpp`
 - Test: `cpp/core/tests/decode_test.cpp`, `cpp/core/tests/geometry_test.cpp`
 
 **Interfaces:**
+
 - Consumes: `Point`, `Quad` (Task 2).
 - Produces:
+
   ```cpp
   struct Detection { bool found; Quad quad; float confidence; std::array<float,4> peaks; };
   // data: 4 channels (TL,TR,BR,BL) of h*w floats, already in 0..1 (sigmoid applied by the model).
@@ -181,13 +189,14 @@ CodeRabbit.
   // aspect = image width / height; angles measured in pixel-proportional space.
   QuadMetrics measureQuad(const Quad& q, float aspect, float edgeMargin);
   ```
+
   Default `threshold` for DocAligner: 0.15 (decoder param in the manifest, Task 6). Note in a
   comment: upstream uses resize + Otsu + largest blob at 0.3; argmax+centroid is a deliberate,
   cheaper choice.
 
 - [ ] **Step 1: Write headers with doc comments.**
 - [ ] **Step 2: Implement.** `orderCorners` uses `atan2` around the centroid (not the sum/diff
-  trick, which collapses near 45°).
+      trick, which collapses near 45°).
 - [ ] **Step 3: Tests:**
   - `decode`: synthetic Gaussian blobs (σ = 2 px) at known sub-pixel positions on 128×128 →
     decoded within 0.25 px; one channel below threshold → `found == false`; flat zero heatmap →
@@ -205,11 +214,13 @@ CodeRabbit.
 ### Task 4: C++ core: photometrics, perspective warp, enhancement
 
 **Files:**
+
 - Create: `cpp/core/include/rnscanner/photometrics.hpp`, `cpp/core/src/photometrics.cpp`
 - Create: `cpp/core/include/rnscanner/imageops.hpp`, `cpp/core/src/imageops.cpp`
 - Test: `cpp/core/tests/photometrics_test.cpp`, `cpp/core/tests/imageops_test.cpp`
 
 **Interfaces:**
+
 - Consumes: `Plane`, `ImageView`, `Quad`, `Rect` (Task 2).
 - Produces:
   ```cpp
@@ -231,7 +242,7 @@ CodeRabbit.
   ```
 - [ ] **Step 1: Headers with doc comments.**
 - [ ] **Step 2: Implement.** `enhance` may allocate (it runs once per capture, not per frame);
-  `measureLuma` must not.
+      `measureLuma` must not.
 - [ ] **Step 3: Tests:**
   - `measureLuma`: uniform 128 → brightness ≈ 0.502, glare 0, sharpness 0; checkerboard → sharpness
     > 1000; same scene at 640 and 1280 width → sharpness within 15%.
@@ -247,6 +258,7 @@ CodeRabbit.
 ### Task 5: The core as WebAssembly, same tests under Bun
 
 **Files:**
+
 - Create: `cpp/core/wasm/exports.cpp` (C ABI over the core), `cpp/core/wasm/CMakeLists.txt`
 - Create: `packages/rn-scanner/package.json` (name `rn-scanner`, version `0.0.0`, private until
   Plan 3), `packages/rn-scanner/tsconfig.json`
@@ -256,16 +268,30 @@ CodeRabbit.
 - Modify: `.github/workflows/ci.yml` (add `wasm` job), root `package.json` scripts
 
 **Interfaces:**
+
 - Consumes: all core functions (Tasks 2–4).
 - Produces (TS, `src/web/core.ts`):
   ```ts
   export interface Core {
-    preprocessRgba(rgba: Uint8ClampedArray, width: number, height: number, spec: InputSpec): { tensor: Float32Array; transform: InputTransform }
+    preprocessRgba(
+      rgba: Uint8ClampedArray,
+      width: number,
+      height: number,
+      spec: InputSpec,
+    ): { tensor: Float32Array; transform: InputTransform }
     decodeHeatmaps(data: Float32Array, h: number, w: number, threshold: number): Detection
     measureQuad(quad: Quad, aspect: number, edgeMargin: number): QuadMetrics
     measureLuma(rgba: Uint8ClampedArray, width: number, height: number, region: Rect): Photometrics
-    warpPerspective(rgba: Uint8ClampedArray, width: number, height: number, quad: Quad): { data: Uint8ClampedArray; width: number; height: number } | null
-    enhance(img: { data: Uint8ClampedArray; width: number; height: number }, mode: 'color' | 'gray' | 'bw'): void
+    warpPerspective(
+      rgba: Uint8ClampedArray,
+      width: number,
+      height: number,
+      quad: Quad,
+    ): { data: Uint8ClampedArray; width: number; height: number } | null
+    enhance(
+      img: { data: Uint8ClampedArray; width: number; height: number },
+      mode: 'color' | 'gray' | 'bw',
+    ): void
   }
   export function loadCore(wasmUrl?: string | URL): Promise<Core>
   ```
@@ -273,17 +299,17 @@ CodeRabbit.
   `QuadMetrics`, `Photometrics` live in `packages/rn-scanner/src/types.ts` and mirror the C++ ones.
 - [ ] **Step 1: Install Emscripten** (ask the maintainer before installing: `brew install emscripten`).
 - [ ] **Step 2: `exports.cpp`**: `extern "C"` functions with `EMSCRIPTEN_KEEPALIVE`, plain pointers
-  and ints; buffers allocated once in TS via exported `rns_malloc/rns_free` and reused.
+      and ints; buffers allocated once in TS via exported `rns_malloc/rns_free` and reused.
 - [ ] **Step 3: wasm build**: `emcmake cmake -S cpp/core/wasm -B build-wasm -G Ninja && cmake --build build-wasm`
-  with `-O3 -msimd128 -sMODULARIZE -sEXPORT_ES6 -sENVIRONMENT=web,worker,node -sALLOW_MEMORY_GROWTH`;
-  output `packages/rn-scanner/wasm/core.{js,wasm}`. Also build the doctest suite with emcc
-  (`core_tests.js`) from the same test sources.
+      with `-O3 -msimd128 -sMODULARIZE -sEXPORT_ES6 -sENVIRONMENT=web,worker,node -sALLOW_MEMORY_GROWTH`;
+      output `packages/rn-scanner/wasm/core.{js,wasm}`. Also build the doctest suite with emcc
+      (`core_tests.js`) from the same test sources.
 - [ ] **Step 4: Parity.** `bun packages/rn-scanner/wasm/core_tests.js` runs the identical C++ tests
-  compiled to wasm → all pass. `core.test.ts`: `preprocessRgba` on a fixed RGBA gradient equals a
-  checked-in expected tensor hash produced by the host build (proves host == wasm byte-for-byte
-  within 1e-6).
+      compiled to wasm → all pass. `core.test.ts`: `preprocessRgba` on a fixed RGBA gradient equals a
+      checked-in expected tensor hash produced by the host build (proves host == wasm byte-for-byte
+      within 1e-6).
 - [ ] **Step 5: CI `wasm` job** (`mymindstorm/setup-emsdk@v14`, pinned emsdk version): build, run
-  `core_tests.js` with Bun, `bun test packages/rn-scanner/src/web`. Add `wasm` to required checks.
+      `core_tests.js` with Bun, `bun test packages/rn-scanner/src/web`. Add `wasm` to required checks.
 - [ ] **Step 6: Commit, PR `feat(web): core compiled to WebAssembly`, merge when green.**
 
 ---
@@ -291,6 +317,7 @@ CodeRabbit.
 ### Task 6: Model manifest and the DocAligner FastViT-T8 package
 
 **Files:**
+
 - Create: `packages/rn-scanner/src/manifest.ts` (types + `parseManifest`)
 - Create: `packages/models/docaligner-fastvit-t8/{package.json,manifest.json,LICENSE,NOTICE,README.md}`
 - Create: `packages/models/docaligner-fastvit-t8/scripts/fetch.ts`
@@ -298,21 +325,35 @@ CodeRabbit.
 - Test: `packages/rn-scanner/src/manifest.test.ts`, `packages/rn-scanner/src/e2e.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Core` (Task 5), `InputSpec`.
 - Produces:
   ```ts
   export interface ModelManifest {
-    id: string; version: string; file: string; sha256: string; format: 'onnx'
+    id: string
+    version: string
+    file: string
+    sha256: string
+    format: 'onnx'
     license: { code: string; weights: string; source: string }
     trainingData: string
-    input: { name: string; width: number; height: number; layout: 'NCHW' | 'NHWC'
-             channels: 'RGB' | 'BGR'; scale: number; mean: [number, number, number]
-             std: [number, number, number]; resize: 'stretch' | 'letterbox'; pad: number
-             crop: 'full' | 'visible-preview' }
+    input: {
+      name: string
+      width: number
+      height: number
+      layout: 'NCHW' | 'NHWC'
+      channels: 'RGB' | 'BGR'
+      scale: number
+      mean: [number, number, number]
+      std: [number, number, number]
+      resize: 'stretch' | 'letterbox'
+      pad: number
+      crop: 'full' | 'visible-preview'
+    }
     output: { kind: 'heatmap'; name: string; shape: [4, number, number] }
     decoder: { threshold: number }
   }
-  export function parseManifest(json: unknown): ModelManifest   // throws ManifestError naming the field
+  export function parseManifest(json: unknown): ModelManifest // throws ManifestError naming the field
   ```
   DocAligner FastViT-T8 values: input `img`, 256×256, NCHW, BGR, scale 1/255, mean 0, std 1,
   stretch, crop `visible-preview`; output `heatmap` `[4,128,128]`; threshold 0.15; license code
@@ -320,23 +361,23 @@ CodeRabbit.
   "SmartDoc 2015, MIDV-500/2019/2020, CORD, synthetic (per DocAligner docs; not covered by the
   weights license)".
 - [ ] **Step 1: `parseManifest`** + tests: missing `license.weights` → throws naming it; missing
-  `sha256` → throws; valid manifest round-trips.
+      `sha256` → throws; valid manifest round-trips.
 - [ ] **Step 2: Get the weights.** Download upstream `fastvit_t8_h_e_bifpn_256_fp32.onnx` (Google
-  Drive id `1W88oOkHjMza6xXbDxrG8k_C-Tf2aYKJ4`, from DocAligner's `heatmap_reg/infer.py`), record its
-  sha256 in `manifest.json`. Ask the maintainer to approve publishing it as an asset of a GitHub
-  release `models-docaligner-fastvit-t8-v1` in this repo (Apache-2.0 allows redistribution with
-  LICENSE + NOTICE). `fetch.ts` downloads from that release URL and verifies the sha256; the
-  package's `prepack` runs it. The `.onnx` is never committed.
+      Drive id `1W88oOkHjMza6xXbDxrG8k_C-Tf2aYKJ4`, from DocAligner's `heatmap_reg/infer.py`), record its
+      sha256 in `manifest.json`. Ask the maintainer to approve publishing it as an asset of a GitHub
+      release `models-docaligner-fastvit-t8-v1` in this repo (Apache-2.0 allows redistribution with
+      LICENSE + NOTICE). `fetch.ts` downloads from that release URL and verifies the sha256; the
+      package's `prepack` runs it. The `.onnx` is never committed.
 - [ ] **Step 3: Fixtures.** Two CC0 / CC BY photos from Wikimedia Commons: one sheet of paper on a
-  table at an angle, one table with no document. Record URL, author, license in
-  `fixtures/README.md`. Annotate the paper's 4 corners by eye (normalized, TL,TR,BR,BL) in
-  `fixtures/annotations.json`. No people, IDs or personal data in either image.
+      table at an angle, one table with no document. Record URL, author, license in
+      `fixtures/README.md`. Annotate the paper's 4 corners by eye (normalized, TL,TR,BR,BL) in
+      `fixtures/annotations.json`. No people, IDs or personal data in either image.
 - [ ] **Step 4: End-to-end test** (`e2e.test.ts`, uses `onnxruntime-web` as a devDependency, wasm
-  backend): load fixture → `core.preprocessRgba` with the manifest spec → ORT run → `decodeHeatmaps`
-  → `transform.toSource` per corner. Assert: paper photo `found`, every corner within 3% of the
-  image diagonal of the annotation; no-document photo `found == false` or confidence < threshold;
-  **the same run with channels set to RGB fails the 3% check** (pins the BGR requirement).
-  Skipped with a clear message when the model file is absent; CI fetches it.
+      backend): load fixture → `core.preprocessRgba` with the manifest spec → ORT run → `decodeHeatmaps`
+      → `transform.toSource` per corner. Assert: paper photo `found`, every corner within 3% of the
+      image diagonal of the annotation; no-document photo `found == false` or confidence < threshold;
+      **the same run with channels set to RGB fails the 3% check** (pins the BGR requirement).
+      Skipped with a clear message when the model file is absent; CI fetches it.
 - [ ] **Step 5: Run** `bun test packages/rn-scanner` → pass.
 - [ ] **Step 6: Commit, PR `feat(models): manifest and DocAligner FastViT-T8 package`, merge when green.**
 
@@ -345,11 +386,13 @@ CodeRabbit.
 ### Task 7: TypeScript decision layer
 
 **Files:**
+
 - Create in `packages/rn-scanner/src/logic/`: `oneEuro.ts`, `stabilizer.ts`, `quality.ts`,
   `guidance.ts`, `autoCapture.ts`, `coordinates.ts`, `index.ts`
 - Test: one `*.test.ts` per file
 
 **Interfaces:**
+
 - Consumes: `Detection`, `Quad`, `QuadMetrics`, `Photometrics` types (Task 5 `types.ts`).
 - Produces:
   ```ts
