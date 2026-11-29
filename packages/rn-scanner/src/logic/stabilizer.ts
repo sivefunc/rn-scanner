@@ -44,8 +44,8 @@ export interface StableState {
 /** Feeds detections in, in order, and gets the stable state out. */
 export interface Stabilizer {
   /**
-   * Adds a detection taken at `tMs` (milliseconds, non-decreasing). `d.quad` must already be in
-   * the upright image space (normalized 0..1, apply the `InputTransform` first). A detection that
+   * Adds a detection taken at `tMs` (milliseconds, non-decreasing), its quad in the upright image
+   * as `decodeHeatmaps` returns it. A detection that
    * is not `found` clears the history, so the next document starts from stability 0.
    */
   push(d: Detection, tMs: number): StableState

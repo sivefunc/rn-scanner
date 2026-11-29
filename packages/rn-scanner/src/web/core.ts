@@ -40,22 +40,35 @@ export interface Core {
   ): { tensor: Float32Array; transform: InputTransform }
 
   /**
-   * Turns the four corner heatmaps of a model into a quad.
+   * Turns the four corner heatmaps of a model into a quad in the image.
    *
    * @param data Four channels TL, TR, BR, BL of `h * w` values each, row-major, already in 0..1.
    * @param threshold Minimum peak value of every corner.
-   * @returns The detection; its quad is normalized in model-input space.
+   * @param toImage The transform {@link Core.preprocessRgba} returned for the image the heatmaps
+   *   came from.
+   * @returns The detection; its quad is normalized in the upright image.
    * @throws RangeError if `h` or `w` is not a positive integer or `data` is not `4 * h * w` long.
    */
-  decodeHeatmaps(data: Float32Array, h: number, w: number, threshold: number): Detection
+  decodeHeatmaps(
+    data: Float32Array,
+    h: number,
+    w: number,
+    threshold: number,
+    toImage: InputTransform,
+  ): Detection
 
   /**
-   * Measures coverage, squareness and edge contact of a quad.
+   * Measures coverage, squareness and edge contact of a quad against `bounds`, the part of the
+   * image the user sees. When the model sees only what the preview shows, pass that crop: a page
+   * cut by the edge of the preview has its corners well inside the full image.
    *
    * @param aspect Image width divided by height; angles are measured with x scaled by it.
-   * @param edgeMargin Normalized distance from a border within which a corner touches the edge.
+   * @param edgeMargin Distance from a border of `bounds`, as a fraction of their width or height,
+   *   within which a corner touches the edge.
+   * @param bounds The visible part of the image, normalized; the whole image by default, and also
+   *   when its size is not positive and finite.
    */
-  measureQuad(quad: Quad, aspect: number, edgeMargin: number): QuadMetrics
+  measureQuad(quad: Quad, aspect: number, edgeMargin: number, bounds?: Rect): QuadMetrics
 
   /**
    * Measures brightness, glare and sharpness of the BT.601 luma of an RGBA image inside `region`
@@ -136,8 +149,27 @@ interface WasmModule {
     out: number,
     transformOut: number,
   ): void
-  _rns_decode_heatmaps(data: number, h: number, w: number, threshold: number, out: number): number
-  _rns_measure_quad(quad: number, aspect: number, edgeMargin: number, out: number): number
+  _rns_decode_heatmaps(
+    data: number,
+    h: number,
+    w: number,
+    threshold: number,
+    sx: number,
+    sy: number,
+    tx: number,
+    ty: number,
+    out: number,
+  ): number
+  _rns_measure_quad(
+    quad: number,
+    aspect: number,
+    edgeMargin: number,
+    bx: number,
+    by: number,
+    bw: number,
+    bh: number,
+    out: number,
+  ): number
   _rns_measure_luma(
     rgba: number,
     width: number,
@@ -162,6 +194,7 @@ interface WasmModule {
 }
 
 const ENHANCE_MODES = { color: 0, gray: 1, bw: 2 } as const
+const WHOLE: Rect = { x: 0, y: 0, w: 1, h: 1 }
 
 function createCore(m: WasmModule): Core {
   /** A block of wasm memory that is reallocated only when a larger size is asked for. */
@@ -240,7 +273,7 @@ function createCore(m: WasmModule): Core {
       return { tensor: f32(out, count).slice(), transform: { sx, sy, tx, ty } }
     },
 
-    decodeHeatmaps(data, h, w, threshold) {
+    decodeHeatmaps(data, h, w, threshold, toImage) {
       checkSize(h, 'h')
       checkSize(w, 'w')
       if (data.length !== 4 * h * w) {
@@ -248,7 +281,8 @@ function createCore(m: WasmModule): Core {
       }
       const ptr = floatBuf(data.length * 4)
       m.HEAPF32.set(data, ptr >> 2)
-      const found = m._rns_decode_heatmaps(ptr, h, w, threshold, outPtr) === 1
+      const { sx, sy, tx, ty } = toImage
+      const found = m._rns_decode_heatmaps(ptr, h, w, threshold, sx, sy, tx, ty, outPtr) === 1
       const o = Array.from(f32(outPtr, 13))
       const pt = (i: number): Point => ({ x: o[2 * i] ?? 0, y: o[2 * i + 1] ?? 0 })
       return {
@@ -259,9 +293,10 @@ function createCore(m: WasmModule): Core {
       }
     },
 
-    measureQuad(quad, aspect, edgeMargin) {
+    measureQuad(quad, aspect, edgeMargin, bounds = WHOLE) {
       writeQuad(quad)
-      const touchesEdge = m._rns_measure_quad(quadPtr, aspect, edgeMargin, outPtr) === 1
+      const { x, y, w, h } = bounds
+      const touchesEdge = m._rns_measure_quad(quadPtr, aspect, edgeMargin, x, y, w, h, outPtr) === 1
       const [coverage = 0, maxAngleDevDeg = 0] = f32(outPtr, 2)
       return { coverage, maxAngleDevDeg, touchesEdge }
     },

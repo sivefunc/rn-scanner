@@ -20,22 +20,29 @@ bool isValidQuad(const Quad& q, float aspect);
 
 /// Quality measurements of a quad, used to decide whether a detection is worth showing.
 struct QuadMetrics {
-  /// Area of the quad as a fraction of the image area: 1 for a quad covering the whole image.
-  /// Larger than 1 if the quad extends past the image.
+  /// Area of the quad as a fraction of the area of `bounds`: 1 for a quad covering all of it.
+  /// Larger than 1 if the quad extends past it.
   float coverage;
   /// Largest deviation, in degrees, of an interior angle from 90, measured in pixel-proportional
   /// space. 0 for a rectangle; a document seen head-on is close to it.
   float maxAngleDevDeg;
-  /// True when a corner lies within `edgeMargin` of an image border (or outside the image).
+  /// True when a corner lies within `edgeMargin` of a border of `bounds` (or outside them).
   bool touchesEdge;
 };
 
-/// Measures `q`.
+/// Measures `q` against `bounds`, the part of the image the user sees.
 ///
-/// @param q          Corners in order TL, TR, BR, BL.
+/// When the model sees only what the preview shows (a camera image cropped to fill a view of
+/// another shape), coverage and edge contact are only meaningful against that crop: a page cut
+/// by the edge of the preview has its corners well inside the full image.
+///
+/// @param q          Corners in order TL, TR, BR, BL, normalized in the upright image.
 /// @param aspect     Image width divided by height; angles are measured with x scaled by it.
-/// @param edgeMargin Normalized distance (fraction of the image width or height) from a border
+/// @param edgeMargin Distance from a border of `bounds`, as a fraction of their width or height,
 ///                   within which a corner counts as touching the edge.
-QuadMetrics measureQuad(const Quad& q, float aspect, float edgeMargin);
+/// @param bounds     The visible part of the upright image, normalized; the whole image by
+///                   default, and also when its size is not positive and finite.
+QuadMetrics measureQuad(const Quad& q, float aspect, float edgeMargin,
+                        Rect bounds = {0.f, 0.f, 1.f, 1.f});
 
 }  // namespace rnscanner

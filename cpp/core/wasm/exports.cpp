@@ -75,11 +75,11 @@ EMSCRIPTEN_KEEPALIVE void rns_preprocess_rgba(const uint8_t* rgba, int width, in
   transformOut[3] = t.ty;
 }
 
-/// decodeHeatmaps(). Writes 13 floats to `out`: the quad (8), confidence, then the 4 peaks.
-/// Returns 1 when found.
+/// decodeHeatmaps() with the transform sx, sy, tx, ty. Writes 13 floats to `out`: the quad (8),
+/// confidence, then the 4 peaks. Returns 1 when found.
 EMSCRIPTEN_KEEPALIVE int rns_decode_heatmaps(const float* data, int h, int w, float threshold,
-                                             float* out) {
-  const Detection d = decodeHeatmaps(data, h, w, threshold);
+                                             float sx, float sy, float tx, float ty, float* out) {
+  const Detection d = decodeHeatmaps(data, h, w, threshold, {sx, sy, tx, ty});
   for (int i = 0; i < 4; ++i) {
     out[2 * i] = d.quad.p[i].x;
     out[2 * i + 1] = d.quad.p[i].y;
@@ -89,11 +89,11 @@ EMSCRIPTEN_KEEPALIVE int rns_decode_heatmaps(const float* data, int h, int w, fl
   return d.found ? 1 : 0;
 }
 
-/// measureQuad() of the quad in `quad` (8 floats). Writes coverage and maxAngleDevDeg to `out`;
-/// returns touchesEdge as 0 or 1.
+/// measureQuad() of the quad in `quad` (8 floats) against the bounds bx, by, bw, bh. Writes
+/// coverage and maxAngleDevDeg to `out`; returns touchesEdge as 0 or 1.
 EMSCRIPTEN_KEEPALIVE int rns_measure_quad(const float* quad, float aspect, float edgeMargin,
-                                          float* out) {
-  const QuadMetrics m = measureQuad(readQuad(quad), aspect, edgeMargin);
+                                          float bx, float by, float bw, float bh, float* out) {
+  const QuadMetrics m = measureQuad(readQuad(quad), aspect, edgeMargin, {bx, by, bw, bh});
   out[0] = m.coverage;
   out[1] = m.maxAngleDevDeg;
   return m.touchesEdge ? 1 : 0;

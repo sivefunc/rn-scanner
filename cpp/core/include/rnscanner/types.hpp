@@ -34,6 +34,24 @@ struct Rect {
   float h;
 };
 
+/// Maps positions in the model input back to the upright source image:
+/// `source = (sx * m.x + tx, sy * m.y + ty)`.
+struct InputTransform {
+  /// Horizontal scale from model-input to upright-image coordinates.
+  float sx;
+  /// Vertical scale from model-input to upright-image coordinates.
+  float sy;
+  /// Horizontal offset in normalized upright-image coordinates.
+  float tx;
+  /// Vertical offset in normalized upright-image coordinates.
+  float ty;
+
+  /// Converts a point of the model input, normalized 0..1 (x right, y down, whole input
+  /// including any letterbox border), to a point of the upright source image, normalized 0..1.
+  /// The result lies outside 0..1 for points that fall in the border or outside the crop.
+  Point toSource(Point modelPt) const { return {sx * modelPt.x + tx, sy * modelPt.y + ty}; }
+};
+
 /// One plane of a camera or bitmap buffer. The core only reads it; the caller keeps the memory
 /// alive for the duration of the call.
 ///

@@ -49,6 +49,29 @@ TEST_CASE("measureQuad: a centered half-size rectangle on a 4:3 image") {
   CHECK_FALSE(m.touchesEdge);
 }
 
+TEST_CASE("measureQuad measures against the visible part of the image") {
+  // A 3:4 camera image shown to fill a 9:19.5 view: only x 0.1923..0.8077 is visible.
+  const float aspect = 3.f / 4.f;
+  const float visibleW = (9.f / 19.5f) / aspect;
+  const Rect visible{(1.f - visibleW) / 2.f, 0.f, visibleW, 1.f};
+  // A page cut by the left edge of the view: its left corners are on that edge, far from the
+  // image's own edge, and it fills about 60% of what the user sees.
+  const Quad cut = quad({visible.x, 0.2f}, {0.75f, 0.2f}, {0.75f, 0.8f}, {visible.x, 0.8f});
+
+  const QuadMetrics full = measureQuad(cut, aspect, 0.02f);
+  CHECK_FALSE(full.touchesEdge);
+  CHECK(full.coverage == doctest::Approx(0.6f * (0.75f - visible.x)));
+
+  const QuadMetrics seen = measureQuad(cut, aspect, 0.02f, visible);
+  CHECK(seen.touchesEdge);
+  CHECK(seen.coverage == doctest::Approx(0.6f * (0.75f - visible.x) / visible.w));
+  CHECK(seen.maxAngleDevDeg == doctest::Approx(full.maxAngleDevDeg));
+
+  // Bounds that are not a positive, finite size fall back to the whole image.
+  const QuadMetrics fallback = measureQuad(cut, aspect, 0.02f, {0.f, 0.f, 0.f, 1.f});
+  CHECK(fallback.coverage == doctest::Approx(full.coverage));
+}
+
 TEST_CASE("measureQuad: a sheared quad registers an angle deviation") {
   const QuadMetrics sheared =
       measureQuad(quad({0.3f, 0.3f}, {0.7f, 0.3f}, {0.8f, 0.7f}, {0.4f, 0.7f}), 2.f, 0.02f);

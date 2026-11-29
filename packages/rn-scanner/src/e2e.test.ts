@@ -69,12 +69,8 @@ describe.skipIf(missing.length > 0)(`end to end with ${manifest.id}`, async () =
     const heatmaps = result[output.name]?.data
     if (!(heatmaps instanceof Float32Array)) throw new Error(`no float output '${output.name}'`)
     const [, h, w] = output.shape
-    const d = core.decodeHeatmaps(heatmaps, h, w, manifest.decoder.threshold)
-    const toSource = (p: Point): Point => ({
-      x: transform.sx * p.x + transform.tx,
-      y: transform.sy * p.y + transform.ty,
-    })
-    return { ...d, corners: d.quad.map(toSource), width: img.width, height: img.height }
+    const d = core.decodeHeatmaps(heatmaps, h, w, manifest.decoder.threshold, transform)
+    return { ...d, width: img.width, height: img.height }
   }
 
   test('finds the document within 3% of the image diagonal of each annotated corner', async () => {
@@ -84,7 +80,7 @@ describe.skipIf(missing.length > 0)(`end to end with ${manifest.id}`, async () =
     const d = await detect(name)
     expect(d.found).toBe(true)
     const diagonal = Math.hypot(d.width, d.height)
-    d.corners.forEach((p, i) => {
+    d.quad.forEach((p, i) => {
       const e = expected[i] as Point
       const error = Math.hypot((p.x - e.x) * d.width, (p.y - e.y) * d.height) / diagonal
       expect(error).toBeLessThan(0.03)

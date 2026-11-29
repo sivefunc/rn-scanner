@@ -79,7 +79,7 @@ export interface Detection {
    * clockwise on screen). When false, `quad` and `peaks` are still filled but should not be shown.
    */
   readonly found: boolean
-  /** Corners, normalized 0..1 in model-input space (map them with an `InputTransform`). */
+  /** Corners, normalized 0..1 in the upright image. */
   readonly quad: Quad
   /** The weakest corner peak (the minimum of `peaks`), 0..1. */
   readonly confidence: number
@@ -89,14 +89,17 @@ export interface Detection {
 
 /** Quality measurements of a quad. */
 export interface QuadMetrics {
-  /** Area of the quad as a fraction of the image area; above 1 if it extends past the image. */
+  /**
+   * Area of the quad as a fraction of the area it was measured against (the visible part of the
+   * image); above 1 if it extends past it.
+   */
   readonly coverage: number
   /**
    * Largest deviation, in degrees, of an interior angle from 90, measured with x scaled by the
    * image aspect ratio. 0 for a rectangle.
    */
   readonly maxAngleDevDeg: number
-  /** True when a corner lies within the edge margin of an image border, or outside the image. */
+  /** True when a corner lies within the edge margin of a border of the visible part, or outside. */
   readonly touchesEdge: boolean
 }
 
