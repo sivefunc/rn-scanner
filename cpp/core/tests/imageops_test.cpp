@@ -60,6 +60,10 @@ TEST_CASE("warpSize is the larger of the opposite edges, in pixels") {
   const auto [w, h] = warpSize(q, 1000, 500);
   CHECK(w == 602);  // bottom edge, sqrt(600^2 + 50^2), longer than the top edge, 500
   CHECK(h == 250);  // left edge, 0.5 * 500, longer than the right edge, about 224
+
+  // A valid quad reaching far outside the image: each side stops at twice the longer source side.
+  const Quad far = quad({-50.f, -50.f}, {50.f, -50.f}, {50.f, 50.f}, {-50.f, 50.f});
+  CHECK(warpSize(far, 4000, 3000) == std::pair{8000, 8000});
 }
 
 TEST_CASE("warpPerspective of an axis-aligned quad is a crop") {

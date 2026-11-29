@@ -83,9 +83,9 @@ export interface Core {
    * Cuts `quad` out of an RGBA image and straightens it into an upright rectangle sized by the
    * longer of each pair of opposite edges (bilinear sampling).
    *
-   * @returns A new image, or null if the quad is not valid.
-   * @throws RangeError if a size is not a positive integer or `rgba` is not `width * height * 4`
-   *   bytes.
+   * @returns A new image, or null if the quad is not valid or the result would exceed 2 GiB.
+   * @throws RangeError if a size is not a positive integer, `rgba` is not `width * height * 4`
+   *   bytes, or the module cannot allocate the result.
    */
   warpPerspective(
     rgba: Uint8ClampedArray,
@@ -195,6 +195,8 @@ interface WasmModule {
 
 const ENHANCE_MODES = { color: 0, gray: 1, bw: 2 } as const
 const WHOLE: Rect = { x: 0, y: 0, w: 1, h: 1 }
+/** Largest block the wrapper asks the module for, in bytes. */
+const MAX_BYTES = 2 ** 31 - 1
 
 function createCore(m: WasmModule): Core {
   /** A block of wasm memory that is reallocated only when a larger size is asked for. */
@@ -202,6 +204,7 @@ function createCore(m: WasmModule): Core {
     let ptr = 0
     let size = 0
     return (bytes: number): number => {
+      if (bytes > MAX_BYTES) throw new RangeError(`rn-scanner: cannot allocate ${bytes} bytes`)
       if (bytes > size) {
         if (ptr !== 0) m._rns_free(ptr)
         ptr = m._rns_malloc(bytes)
@@ -317,6 +320,8 @@ function createCore(m: WasmModule): Core {
       const dstHeight = size[1] ?? 0
       if (dstWidth <= 0 || dstHeight <= 0) return null
       const bytes = dstWidth * dstHeight * 4
+      // The allocator takes a 32-bit size: a larger count would wrap around to a small block.
+      if (bytes > MAX_BYTES) return null
       const dst = warpBuf(bytes)
       if (m._rns_warp_perspective(src, width, height, quadPtr, dst, dstWidth, dstHeight) !== 1) {
         return null

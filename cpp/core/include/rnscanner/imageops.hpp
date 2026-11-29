@@ -24,7 +24,9 @@ struct RgbaImage {
 /// Size in pixels of the upright rectangle a quad turns into: the larger of the two opposite
 /// edge lengths, for width (top and bottom edge) and for height (left and right edge), measured
 /// in the pixels of an image of `srcWidth` by `srcHeight`. Each is at least 1, so the result can
-/// size a destination buffer; it is {0, 0} if the quad is not finite or a size is not positive.
+/// size a destination buffer, and at most twice the longer side of the source: a quad inside the
+/// image is never that long, and one reaching far outside cannot ask for an absurd buffer. It is
+/// {0, 0} if the quad is not finite or a size is not positive.
 ///
 /// @param q Corners in order TL, TR, BR, BL, normalized in the source image.
 std::pair<int, int> warpSize(const Quad& q, int srcWidth, int srcHeight);
