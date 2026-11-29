@@ -1,0 +1,72 @@
+// Image operations of the capture path: perspective correction and enhancement of a document
+// image. Pure C++20, standard library only.
+//
+// These run once per capture, not per frame, so unlike the per-frame functions they may allocate.
+#pragma once
+
+#include <cstdint>
+#include <utility>
+
+#include "rnscanner/types.hpp"
+
+namespace rnscanner {
+
+/// A writable 8-bit RGBA image owned by the caller.
+struct RgbaImage {
+  /// First byte; R, G, B, A in memory order.
+  uint8_t* data;
+  int width;
+  int height;
+  /// Distance in bytes between the start of two consecutive rows; at least `width * 4`.
+  int rowStride;
+};
+
+/// Size in pixels of the upright rectangle a quad turns into: the larger of the two opposite
+/// edge lengths, for width (top and bottom edge) and for height (left and right edge), measured
+/// in the pixels of an image of `srcWidth` by `srcHeight`. Each is at least 1, so the result can
+/// size a destination buffer; it is {0, 0} if the quad is not finite or a size is not positive.
+///
+/// @param q Corners in order TL, TR, BR, BL, normalized in the source image.
+std::pair<int, int> warpSize(const Quad& q, int srcWidth, int srcHeight);
+
+/// Cuts the quad `q` out of `src` and straightens it into `dst`, which fills the whole of `dst`.
+///
+/// The homography from the destination rectangle to the quad is solved from the four corner
+/// pairs (direct linear transform, 8x8 Gaussian elimination with partial pivoting) and each
+/// destination pixel is sampled bilinearly at its center; samples outside the image repeat the
+/// edge pixels.
+///
+/// @param src `Rgba8` image; its stored orientation is the one `q` is normalized to.
+/// @param q   Corners in order TL, TR, BR, BL, normalized 0..1 in `src`.
+/// @param dst Caller-owned buffer already sized by the caller (see `warpSize`); every pixel is
+///            written, alpha included.
+/// @return false, with `dst` untouched, if `src` is not `Rgba8` or has no data, `dst` has no data
+///         or a non-positive size, or `q` is not a valid quad (`isValidQuad`).
+bool warpPerspective(const ImageView& src, const Quad& q, RgbaImage& dst);
+
+/// Look of the scanned page.
+enum class Enhance {
+  /// Per-channel stretch of the 1st to 99th percentile to the full range: whitens the paper and
+  /// removes a color cast, keeps the colors of the content.
+  Color,
+  /// BT.601 luma.
+  Gray,
+  /// Black ink on white paper, from an adaptive threshold that tolerates shadows.
+  BlackWhite,
+};
+
+/// Enhances `img` in place; alpha is left as it is.
+///
+/// - Gray: BT.601 luma, written to R, G and B.
+/// - BlackWhite: Bradley adaptive threshold over an integral image of the luma. A pixel is black
+///   when its luma is at least 15% below the mean of the square window around it (window side
+///   `min(width, height) / 16`, clipped at the borders), white otherwise. Strokes much wider than
+///   the window come out hollow, which suits text but not large dark areas.
+/// - Color: per-channel 1st to 99th percentile contrast stretch. A channel whose percentiles
+///   coincide is left unchanged.
+///
+/// Allocates (an integral image or histograms). Does nothing if `img` has no data or a
+/// non-positive size.
+void enhance(RgbaImage& img, Enhance mode);
+
+}  // namespace rnscanner
