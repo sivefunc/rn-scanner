@@ -35,4 +35,13 @@ if(RNSCANNER_BUILD_TESTS)
 
   enable_testing()
   add_test(NAME rnscanner_core_tests COMMAND rnscanner_core_tests)
+
+  # Writes the host reference of the WebAssembly parity test (see the comment in the source).
+  if(NOT EMSCRIPTEN)
+    add_executable(rnscanner_parity_fixture tools/parity_fixture.cpp)
+    target_link_libraries(rnscanner_parity_fixture PRIVATE rnscanner_core)
+    if(NOT MSVC)
+      target_compile_options(rnscanner_parity_fixture PRIVATE -Wall -Wextra -Werror)
+    endif()
+  endif()
 endif()

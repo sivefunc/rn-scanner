@@ -1,0 +1,8 @@
+{
+  "name": "rn-scanner",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Document scanner for React Native and the web, with an on-device corner model.",
+  "license": "MIT",
+  "type": "module"
+}

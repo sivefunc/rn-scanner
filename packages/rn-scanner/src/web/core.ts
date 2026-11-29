@@ -1,0 +1,306 @@
+// The C++ core compiled to WebAssembly (cpp/core/wasm), behind a typed API.
+//
+// The wasm module works on its own linear memory, so every call copies its inputs in and its
+// results out. The working buffers in that memory are allocated once and only grow, so repeated
+// calls with the same sizes do not allocate inside the module. Typed views of the memory are taken
+// after each call, because the memory may grow during it and growing detaches the old views.
+
+import type {
+  Detection,
+  InputSpec,
+  InputTransform,
+  Photometrics,
+  Point,
+  Quad,
+  QuadMetrics,
+  Rect,
+} from '../types'
+
+/**
+ * The core functions, running in one WebAssembly instance. Calls are synchronous; use an
+ * instance from one thread (the main thread or one worker). Images are 8-bit RGBA, rows packed
+ * (`width * 4` bytes), in upright orientation. Coordinates are normalized 0..1, quads ordered TL,
+ * TR, BR, BL.
+ */
+export interface Core {
+  /**
+   * Produces the model input tensor from a whole RGBA image: resize, color order and
+   * normalization as described by `spec`.
+   *
+   * @returns A new tensor of `spec.width * spec.height * 3` floats, and the transform from
+   *   model-input coordinates back to the image.
+   * @throws RangeError if a size is not a positive integer or `rgba` is not `width * height * 4`
+   *   bytes.
+   */
+  preprocessRgba(
+    rgba: Uint8ClampedArray,
+    width: number,
+    height: number,
+    spec: InputSpec,
+  ): { tensor: Float32Array; transform: InputTransform }
+
+  /**
+   * Turns the four corner heatmaps of a model into a quad.
+   *
+   * @param data Four channels TL, TR, BR, BL of `h * w` values each, row-major, already in 0..1.
+   * @param threshold Minimum peak value of every corner.
+   * @returns The detection; its quad is normalized in model-input space.
+   * @throws RangeError if `h` or `w` is not a positive integer or `data` is not `4 * h * w` long.
+   */
+  decodeHeatmaps(data: Float32Array, h: number, w: number, threshold: number): Detection
+
+  /**
+   * Measures coverage, squareness and edge contact of a quad.
+   *
+   * @param aspect Image width divided by height; angles are measured with x scaled by it.
+   * @param edgeMargin Normalized distance from a border within which a corner touches the edge.
+   */
+  measureQuad(quad: Quad, aspect: number, edgeMargin: number): QuadMetrics
+
+  /**
+   * Measures brightness, glare and sharpness of the BT.601 luma of an RGBA image inside `region`
+   * (normalized to the image; `{ x: 0, y: 0, w: 1, h: 1 }` for all of it).
+   *
+   * @throws RangeError if a size is not a positive integer or `rgba` is not `width * height * 4`
+   *   bytes.
+   */
+  measureLuma(rgba: Uint8ClampedArray, width: number, height: number, region: Rect): Photometrics
+
+  /**
+   * Cuts `quad` out of an RGBA image and straightens it into an upright rectangle sized by the
+   * longer of each pair of opposite edges (bilinear sampling).
+   *
+   * @returns A new image, or null if the quad is not valid.
+   * @throws RangeError if a size is not a positive integer or `rgba` is not `width * height * 4`
+   *   bytes.
+   */
+  warpPerspective(
+    rgba: Uint8ClampedArray,
+    width: number,
+    height: number,
+    quad: Quad,
+  ): { data: Uint8ClampedArray; width: number; height: number } | null
+
+  /**
+   * Enhances an RGBA image in place; alpha is kept. `color` stretches each channel's 1st to 99th
+   * percentile, `gray` is BT.601 luma, `bw` is black ink on white paper (adaptive threshold).
+   *
+   * @throws RangeError if a size is not a positive integer or `data` is not `width * height * 4`
+   *   bytes.
+   */
+  enhance(
+    img: { data: Uint8ClampedArray; width: number; height: number },
+    mode: 'color' | 'gray' | 'bw',
+  ): void
+}
+
+/**
+ * Loads the WebAssembly core built by `bun run wasm:build` (`wasm/core.js` and `wasm/core.wasm`
+ * in this package).
+ *
+ * @param wasmUrl Where to fetch `core.wasm` from, when it is not served next to `core.js`.
+ */
+export async function loadCore(wasmUrl?: string | URL): Promise<Core> {
+  // Computed so that type checking does not depend on the build output.
+  const moduleUrl = new URL('../../wasm/core.js', import.meta.url)
+  const { default: factory } = (await import(moduleUrl.href)) as {
+    default: (options: object) => Promise<WasmModule>
+  }
+  const options = wasmUrl === undefined ? {} : { locateFile: () => String(wasmUrl) }
+  return createCore(await factory(options))
+}
+
+/** The functions exported by cpp/core/wasm/exports.cpp; pointers are byte offsets. */
+interface WasmModule {
+  HEAPU8: Uint8Array
+  HEAPF32: Float32Array
+  _rns_malloc(size: number): number
+  _rns_free(ptr: number): void
+  _rns_preprocess_rgba(
+    rgba: number,
+    width: number,
+    height: number,
+    specWidth: number,
+    specHeight: number,
+    layout: number,
+    channels: number,
+    scale: number,
+    mean0: number,
+    mean1: number,
+    mean2: number,
+    std0: number,
+    std1: number,
+    std2: number,
+    resize: number,
+    pad: number,
+    out: number,
+    transformOut: number,
+  ): void
+  _rns_decode_heatmaps(data: number, h: number, w: number, threshold: number, out: number): number
+  _rns_measure_quad(quad: number, aspect: number, edgeMargin: number, out: number): number
+  _rns_measure_luma(
+    rgba: number,
+    width: number,
+    height: number,
+    rx: number,
+    ry: number,
+    rw: number,
+    rh: number,
+    out: number,
+  ): void
+  _rns_warp_size(quad: number, srcWidth: number, srcHeight: number, out: number): void
+  _rns_warp_perspective(
+    rgba: number,
+    width: number,
+    height: number,
+    quad: number,
+    dst: number,
+    dstWidth: number,
+    dstHeight: number,
+  ): number
+  _rns_enhance(rgba: number, width: number, height: number, mode: number): void
+}
+
+const ENHANCE_MODES = { color: 0, gray: 1, bw: 2 } as const
+
+function createCore(m: WasmModule): Core {
+  /** A block of wasm memory that is reallocated only when a larger size is asked for. */
+  const buffer = () => {
+    let ptr = 0
+    let size = 0
+    return (bytes: number): number => {
+      if (bytes > size) {
+        if (ptr !== 0) m._rns_free(ptr)
+        ptr = m._rns_malloc(bytes)
+        size = ptr === 0 ? 0 : bytes
+        if (ptr === 0) throw new RangeError(`rn-scanner: cannot allocate ${bytes} bytes`)
+      }
+      return ptr
+    }
+  }
+  const imageBuf = buffer()
+  const floatBuf = buffer()
+  const warpBuf = buffer()
+  // Small arguments and results: a quad (8 floats) at offset 0, up to 16 output values after it.
+  const small = buffer()(96)
+  const quadPtr = small
+  const outPtr = small + 32
+
+  const f32 = (ptr: number, count: number) => m.HEAPF32.subarray(ptr >> 2, (ptr >> 2) + count)
+
+  const copyImage = (rgba: Uint8ClampedArray, width: number, height: number): number => {
+    checkSize(width, 'width')
+    checkSize(height, 'height')
+    if (rgba.length !== width * height * 4) {
+      throw new RangeError(
+        `rn-scanner: expected ${width * height * 4} RGBA bytes, got ${rgba.length}`,
+      )
+    }
+    const ptr = imageBuf(rgba.length)
+    m.HEAPU8.set(rgba, ptr)
+    return ptr
+  }
+
+  const writeQuad = (quad: Quad) => {
+    const q = f32(quadPtr, 8)
+    quad.forEach((p: Point, i) => {
+      q[2 * i] = p.x
+      q[2 * i + 1] = p.y
+    })
+  }
+
+  return {
+    preprocessRgba(rgba, width, height, spec) {
+      const src = copyImage(rgba, width, height)
+      checkSize(spec.width, 'spec.width')
+      checkSize(spec.height, 'spec.height')
+      const count = spec.width * spec.height * 3
+      const out = floatBuf(count * 4)
+      m._rns_preprocess_rgba(
+        src,
+        width,
+        height,
+        spec.width,
+        spec.height,
+        spec.layout === 'NCHW' ? 0 : 1,
+        spec.channels === 'RGB' ? 0 : 1,
+        spec.scale,
+        spec.mean[0],
+        spec.mean[1],
+        spec.mean[2],
+        spec.std[0],
+        spec.std[1],
+        spec.std[2],
+        spec.resize === 'stretch' ? 0 : 1,
+        spec.pad,
+        out,
+        outPtr,
+      )
+      const [sx = 1, sy = 1, tx = 0, ty = 0] = f32(outPtr, 4)
+      return { tensor: f32(out, count).slice(), transform: { sx, sy, tx, ty } }
+    },
+
+    decodeHeatmaps(data, h, w, threshold) {
+      checkSize(h, 'h')
+      checkSize(w, 'w')
+      if (data.length !== 4 * h * w) {
+        throw new RangeError(`rn-scanner: expected ${4 * h * w} heatmap values, got ${data.length}`)
+      }
+      const ptr = floatBuf(data.length * 4)
+      m.HEAPF32.set(data, ptr >> 2)
+      const found = m._rns_decode_heatmaps(ptr, h, w, threshold, outPtr) === 1
+      const o = Array.from(f32(outPtr, 13))
+      const pt = (i: number): Point => ({ x: o[2 * i] ?? 0, y: o[2 * i + 1] ?? 0 })
+      return {
+        found,
+        quad: [pt(0), pt(1), pt(2), pt(3)],
+        confidence: o[8] ?? 0,
+        peaks: [o[9] ?? 0, o[10] ?? 0, o[11] ?? 0, o[12] ?? 0],
+      }
+    },
+
+    measureQuad(quad, aspect, edgeMargin) {
+      writeQuad(quad)
+      const touchesEdge = m._rns_measure_quad(quadPtr, aspect, edgeMargin, outPtr) === 1
+      const [coverage = 0, maxAngleDevDeg = 0] = f32(outPtr, 2)
+      return { coverage, maxAngleDevDeg, touchesEdge }
+    },
+
+    measureLuma(rgba, width, height, region) {
+      const src = copyImage(rgba, width, height)
+      m._rns_measure_luma(src, width, height, region.x, region.y, region.w, region.h, outPtr)
+      const [brightness = 0, glare = 0, sharpness = 0] = f32(outPtr, 3)
+      return { brightness, glare, sharpness }
+    },
+
+    warpPerspective(rgba, width, height, quad) {
+      const src = copyImage(rgba, width, height)
+      writeQuad(quad)
+      m._rns_warp_size(quadPtr, width, height, outPtr)
+      const size = new Int32Array(m.HEAPU8.buffer, outPtr, 2)
+      const dstWidth = size[0] ?? 0
+      const dstHeight = size[1] ?? 0
+      if (dstWidth <= 0 || dstHeight <= 0) return null
+      const bytes = dstWidth * dstHeight * 4
+      const dst = warpBuf(bytes)
+      if (m._rns_warp_perspective(src, width, height, quadPtr, dst, dstWidth, dstHeight) !== 1) {
+        return null
+      }
+      const data = new Uint8ClampedArray(m.HEAPU8.buffer, dst, bytes).slice()
+      return { data, width: dstWidth, height: dstHeight }
+    },
+
+    enhance(img, mode) {
+      const ptr = copyImage(img.data, img.width, img.height)
+      // enhance allocates inside the module, which may grow the memory: read the view after.
+      m._rns_enhance(ptr, img.width, img.height, ENHANCE_MODES[mode])
+      img.data.set(m.HEAPU8.subarray(ptr, ptr + img.data.length))
+    },
+  }
+}
+
+function checkSize(value: number, name: string) {
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new RangeError(`rn-scanner: ${name} must be a positive integer, got ${value}`)
+  }
+}
