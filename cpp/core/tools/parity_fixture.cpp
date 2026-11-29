@@ -104,11 +104,16 @@ int main(int argc, char** argv) {
 
     const std::string tensorFile = std::string(c.name) + ".f32";
     FILE* bin = std::fopen((dir + "/" + tensorFile).c_str(), "wb");
-    if (bin == nullptr || std::fwrite(out.data(), sizeof(float), out.size(), bin) != out.size()) {
+    if (bin == nullptr) {
       std::perror(tensorFile.c_str());
       return 1;
     }
-    std::fclose(bin);
+    const bool written = std::fwrite(out.data(), sizeof(float), out.size(), bin) == out.size();
+    // fclose flushes the buffer, so a full disk can show up only here.
+    if (std::fclose(bin) != 0 || !written) {
+      std::perror(tensorFile.c_str());
+      return 1;
+    }
 
     std::fprintf(json,
                  "%s{\"name\": \"%s\", \"tensor\": \"%s\", \"spec\": {\"width\": %d, \"height\": "
@@ -121,6 +126,12 @@ int main(int argc, char** argv) {
                  t.tx, t.ty);
   }
   std::fprintf(json, "]}\n");
-  std::fclose(json);
+  // A failed fprintf sets the stream's error flag; fclose flushes, so a full disk can show up only
+  // there.
+  const bool jsonFailed = std::ferror(json) != 0;
+  if (std::fclose(json) != 0 || jsonFailed) {
+    std::perror("preprocess-parity.json");
+    return 1;
+  }
   return 0;
 }
