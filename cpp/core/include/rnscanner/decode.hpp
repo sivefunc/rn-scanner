@@ -1,0 +1,47 @@
+// Decoding of the four corner heatmaps of a document-corner model into a quad.
+#pragma once
+
+#include <array>
+
+#include "rnscanner/types.hpp"
+
+namespace rnscanner {
+
+/// Result of `decodeHeatmaps`.
+struct Detection {
+  /// True when every corner peak reached the threshold and the corners form a valid quad
+  /// (`isValidQuad`). When false, `quad` and `peaks` are still filled but should not be shown.
+  bool found;
+  /// Corners in order TL, TR, BR, BL, normalized 0..1 in heatmap space.
+  Quad quad;
+  /// The weakest corner peak (the minimum of `peaks`), 0..1.
+  float confidence;
+  /// Peak value of the TL, TR, BR and BL heatmap.
+  std::array<float, 4> peaks;
+};
+
+/// Turns four corner heatmaps into a quad.
+///
+/// `data` holds four channels in order TL, TR, BR, BL, each `h * w` floats in row-major order
+/// (channel c, row y, column x at `data[(c * h + y) * w + x]`), already in 0..1 (the model applies
+/// the sigmoid). Each corner is the argmax of its channel, refined to sub-pixel precision by the
+/// probability-weighted centroid of its 3x3 neighborhood (clipped at the borders). A position
+/// `(cx, cy)` in heatmap pixels is reported as `((cx + 0.5) / w, (cy + 0.5) / h)`, so the result
+/// maps straight onto the model input and then, via `InputTransform::toSource`, onto the image.
+///
+/// Upstream (DocAligner) resizes the heatmaps, applies Otsu thresholding and keeps the largest
+/// blob at a 0.3 threshold. Argmax plus centroid is a deliberate, cheaper choice. The centroid of
+/// a wide peak is pulled slightly toward the argmax pixel: with a Gaussian of sigma 2 px the
+/// error stays below about 0.35 heatmap pixels.
+///
+/// Per-frame hot path: it does not allocate and does not throw.
+///
+/// @param data      `4 * h * w` floats; only read.
+/// @param h         Heatmap height in pixels.
+/// @param w         Heatmap width in pixels.
+/// @param threshold Minimum peak value of every corner; 0.15 for DocAligner.
+/// @return A detection with `found == false` if `data` is null, `h` or `w` is not positive, a peak
+///         is below `threshold` or the quad is not valid.
+Detection decodeHeatmaps(const float* data, int h, int w, float threshold);
+
+}  // namespace rnscanner
