@@ -20,7 +20,12 @@ InputSpec unitSpec(int w, int h, Resize resize = Resize::Stretch, Channels ch = 
 float maxAbsDiff(const std::vector<float>& a, const std::vector<float>& b) {
   REQUIRE(a.size() == b.size());
   float d = 0.f;
-  for (size_t i = 0; i < a.size(); ++i) d = std::max(d, std::fabs(a[i] - b[i]));
+  for (size_t i = 0; i < a.size(); ++i) {
+    // std::max drops a NaN, so a NaN element would not count as a difference.
+    REQUIRE(std::isfinite(a[i]));
+    REQUIRE(std::isfinite(b[i]));
+    d = std::max(d, std::fabs(a[i] - b[i]));
+  }
   return d;
 }
 
@@ -247,6 +252,9 @@ TEST_CASE("rotation with a crop samples the expected source pixels") {
     float e = 0.f;
     for (int v = 0; v < 10; ++v) {
       for (int u = 0; u < 10; ++u) {
+        // std::max drops a NaN, so a NaN output would not count as an error.
+        REQUIRE(std::isfinite(out[v * 10 + u]));
+        REQUIRE(std::isfinite(out[100 + v * 10 + u]));
         e = std::max(e, std::fabs(out[v * 10 + u] * 255.f - 6.f * storedCol(u, v)));
         e = std::max(e, std::fabs(out[100 + v * 10 + u] * 255.f - 12.f * storedRow(u, v)));
       }
