@@ -48,6 +48,14 @@
       "skillPath": "skills/react-native-best-practices/SKILL.md",
       "computedHash": "03a527a04426ca72763396170997a51d6d07600100a549f09915a6b4e8dc10c1",
       "installMode": "copy"
+    },
+    "react-native-testing": {
+      "source": "callstack/react-native-testing-library",
+      "commit": "5a05c26926077b507b9dcca235063432a23068e1",
+      "sourceType": "github",
+      "skillPath": "skills/react-native-testing/SKILL.md",
+      "computedHash": "9bed4271c080eb6ff6745db5a634b28552571f197d6b5efe58a734e75fe162f0",
+      "installMode": "copy"
     }
   }
 }
