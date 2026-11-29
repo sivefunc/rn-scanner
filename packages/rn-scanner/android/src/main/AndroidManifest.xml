@@ -1,25 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  rn-scanner adds no permission and no component to the app.
-
-  The ONNX Runtime AAR (onnxruntime-android 1.31.1) declares INTERNET, ACCESS_NETWORK_STATE and a
-  telemetry ContentProvider (ai.onnxruntime.TelemetryInitializer) that starts with the app; they
-  are removed here. A merge rule marker acts on the manifests of lower priority, and the merger
-  ranks the app's own manifest above every library and a library above its dependencies. So these
-  markers remove the AAR's entries (and the same permission from any other library), while a
-  permission the app declares itself is kept: an app that needs INTERNET or ACCESS_NETWORK_STATE
-  declares it in its own manifest (React Native and Expo apps declare INTERNET).
+  The ONNX Runtime AAR (onnxruntime-android 1.31.1) declares a telemetry ContentProvider
+  (ai.onnxruntime.TelemetryInitializer) that starts with the app; it is removed here. A merge rule
+  marker acts on the manifests of lower priority, and the merger ranks a library above its
+  dependencies, so this marker removes the AAR's provider.
   https://developer.android.com/build/manage-manifests#merge_priorities
   https://developer.android.com/build/manage-manifests#node_markers
 
-  `tools:selector` is not used: with it the marker element itself stays in the merged manifest
-  (a provider without authorities, and the permission attributed to this library).
+  The AAR's INTERNET and ACCESS_NETWORK_STATE permissions are left as they are: React Native apps
+  declare INTERNET already, and removing a permission here would remove it for every library.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:tools="http://schemas.android.com/tools">
-
-  <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
-  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
   <application>
     <provider android:name="ai.onnxruntime.TelemetryInitializer" tools:node="remove" />
