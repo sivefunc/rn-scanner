@@ -1,0 +1,53 @@
+{
+  "version": 2,
+  "skills": {
+    "create-react-native-library": {
+      "source": "callstackincubator/agent-skills",
+      "commit": "59e9d17446a248b21d86f078fcd0bd2d36db1ca4",
+      "sourceType": "github",
+      "skillPath": "skills/create-react-native-library/SKILL.md",
+      "computedHash": "949f38c137d9bbaf8e7d6c8d0869c489e1d4a7e52edec7c9c74ac8631fdfe1a2",
+      "installMode": "copy"
+    },
+    "expo-examples": {
+      "source": "expo/skills",
+      "commit": "8f2b6c0c65533e695243aa401eaa1cb6f1fe86c2",
+      "sourceType": "github",
+      "skillPath": "plugins/expo/skills/expo-examples/SKILL.md",
+      "computedHash": "e2316bd862472f18d06965b1f32119f9f366e8a8002b41545fe45303668da620",
+      "installMode": "copy"
+    },
+    "expo-module": {
+      "source": "expo/skills",
+      "commit": "8f2b6c0c65533e695243aa401eaa1cb6f1fe86c2",
+      "sourceType": "github",
+      "skillPath": "plugins/expo/skills/expo-module/SKILL.md",
+      "computedHash": "5bb6039b1d5d6b6ba9639ad992fb18e3d837c46f287036e649ecfcf1088af916",
+      "installMode": "copy"
+    },
+    "expo-upgrade": {
+      "source": "expo/skills",
+      "commit": "8f2b6c0c65533e695243aa401eaa1cb6f1fe86c2",
+      "sourceType": "github",
+      "skillPath": "plugins/expo/skills/expo-upgrade/SKILL.md",
+      "computedHash": "6171f850397fb0fa1358a34dc110b09679ae186bc39adf240e0a2c8a23486e2a",
+      "installMode": "copy"
+    },
+    "github-actions": {
+      "source": "callstackincubator/agent-skills",
+      "commit": "59e9d17446a248b21d86f078fcd0bd2d36db1ca4",
+      "sourceType": "github",
+      "skillPath": "skills/github-actions/SKILL.md",
+      "computedHash": "ad180ec4e5dbc0b73695c269cd9e1bae465222ab7afb27ea4df2c162efcaadee",
+      "installMode": "copy"
+    },
+    "react-native-best-practices": {
+      "source": "callstackincubator/agent-skills",
+      "commit": "59e9d17446a248b21d86f078fcd0bd2d36db1ca4",
+      "sourceType": "github",
+      "skillPath": "skills/react-native-best-practices/SKILL.md",
+      "computedHash": "03a527a04426ca72763396170997a51d6d07600100a549f09915a6b4e8dc10c1",
+      "installMode": "copy"
+    }
+  }
+}
