@@ -9,11 +9,14 @@
   },
   "dependencies": {
     "expo": "58.1.0",
+    "expo-asset": "58.0.21",
     "expo-dev-client": "58.0.22",
     "react": "19.3.0",
     "react-native": "0.88.1",
+    "react-native-nitro-image": "0.15.2",
     "react-native-nitro-modules": "0.37.2",
-    "rn-scanner": "workspace:*"
+    "rn-scanner": "workspace:*",
+    "rn-scanner-model-docaligner-fastvit-t8": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "19.3.3",

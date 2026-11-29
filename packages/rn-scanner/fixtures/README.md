@@ -15,3 +15,23 @@ shows people or personal data.
 in the upright image and ordered TL, TR, BR, BL (`null` when the photo has no document). The
 corners of the open notebook were placed by eye on its outer cover corners, checked on 3x crops
 and by drawing the quad back onto the photo; they are accurate to a few pixels.
+
+## Expected detection
+
+`expected-notebook.json` holds the corners (TL, TR, BR, BL, normalized) and peaks that the web
+pipeline of the end-to-end test finds on `notebook-on-desk.jpg`: jpeg-js decoding, the core's
+preprocess and decode in WebAssembly, and onnxruntime-web. `notebook-on-desk.png` is that photo as
+jpeg-js decodes it, stored losslessly (derived from the JPEG above, same license).
+
+The example app's self-test runs the native `detectImage` on the PNG and passes when every
+coordinate is within 1e-3 of the expected values; the end-to-end test checks that the web pipeline
+still finds them. The PNG exists because JPEG decoders differ: on this photo jpeg-js and Android's
+libjpeg-turbo differ by up to 69 levels per channel, which moves the bottom-right corner by 7e-3,
+while the same pixels give the same corners on both platforms.
+
+Regenerate both files only when the pipeline, the model or the photo changes on purpose (needs
+`bun run wasm:build` and `bun run fetch` in the model package):
+
+```sh
+bun packages/rn-scanner/src/e2e.expected.ts
+```
