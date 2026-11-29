@@ -1,0 +1,39 @@
+// Cheap exposure and focus measurements of a camera frame. Pure C++20, standard library only.
+#pragma once
+
+#include "rnscanner/types.hpp"
+
+namespace rnscanner {
+
+/// Measurements of the luma plane inside a region.
+struct Photometrics {
+  /// Mean luma divided by 255: 0 for black, 1 for white.
+  float brightness;
+  /// Fraction (0..1) of the sampled pixels with a luma of 250 or more.
+  float glare;
+  /// Variance of the 4-neighbour Laplacian of the luma. 0 for a flat region; a sharp page of
+  /// text is in the hundreds or thousands, a blurred one is near 0.
+  float sharpness;
+};
+
+/// Measures the luma of a camera frame inside `region`.
+///
+/// The luma is sampled on a grid about 320 cells wide with step `max(1, regionWidthPx / 320)`
+/// (the same step on both axes), so the values do not depend on the resolution of the camera.
+/// The Laplacian of a sample is `4 * c - left - right - up - down`, taken between grid
+/// neighbours, so it is only evaluated for samples that have all four. A region with fewer than
+/// 3 samples on either axis has sharpness 0.
+///
+/// `region` is normalized to the stored luma plane, with no rotation: the caller passes it in the
+/// plane's own orientation. It is clamped to the plane; an empty or non-finite region, a null
+/// plane or a non-positive size gives all zeros.
+///
+/// Per-frame hot path: it does not allocate and does not throw. `y` is only read.
+///
+/// @param y      Luma plane; its `pixelStride` and `rowStride` are honored.
+/// @param width  Width in pixels of the plane.
+/// @param height Height in pixels of the plane.
+/// @param region Region to measure, normalized 0..1 in the plane; {0, 0, 1, 1} for all of it.
+Photometrics measureLuma(const Plane& y, int width, int height, Rect region);
+
+}  // namespace rnscanner
