@@ -1,0 +1,34 @@
+# CodeRabbit review config. Rules mirror AGENTS.md.
+language: en-US
+reviews:
+  profile: assertive
+  request_changes_workflow: true
+  # Stacked PRs target feature branches, not only main.
+  auto_review:
+    base_branches: ['.*']
+  # Vendored agent skills and lockfiles are not ours to review.
+  path_filters:
+    - '!.claude/skills/**'
+    - '!.agents/skills/**'
+    - '!bun.lock'
+    - '!skills-lock.json'
+  path_instructions:
+    - path: 'cpp/core/**'
+      instructions: |
+        - No heap allocation inside per-frame functions (preprocess, decode*, measureLuma).
+        - No exceptions thrown from per-frame paths.
+        - Every public declaration has a doc comment (what, units, coordinate space, threading).
+        - Platform quirks and hot-path choices carry a comment citing a source.
+    - path: 'packages/**'
+      instructions: |
+        - Every exported symbol has a doc comment.
+        - Coordinates are normalized to the upright frame, ordered TL, TR, BR, BL.
+        - No new dependency without a stated reason in the PR description.
+    - path: '**/fixtures/**'
+      instructions: |
+        - Each file is listed in the folder README with its source URL and license.
+        - No faces, ID documents, names or other personal data.
+    - path: '**/*.md'
+      instructions: |
+        - Neutral, factual wording. No people's names or internal project names.
+        - Other software is described by facts (license, integration), never disparaged.

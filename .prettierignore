@@ -1,0 +1,4 @@
+# Read by `bun fmt`. Vendored agent skills are kept exactly as published.
+.claude/skills/
+.agents/skills/
+skills-lock.json

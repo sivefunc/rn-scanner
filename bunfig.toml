@@ -1,0 +1,6 @@
+# Formatting (bun fmt). Lint is Biome, see biome.json.
+[fmt]
+printWidth = 100
+singleQuote = true
+semi = false
+trailingComma = "all"
