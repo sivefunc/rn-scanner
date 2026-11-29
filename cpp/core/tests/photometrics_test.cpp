@@ -2,6 +2,7 @@
 
 #include <doctest/doctest.h>
 
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -24,6 +25,16 @@ Plane plane(const std::vector<uint8_t>& px, int w) { return {px.data(), w, 1}; }
 // 16 by 12 squares across the whole image, whatever its resolution.
 std::vector<uint8_t> checkerboard(int w, int h) {
   return scene(w, h, [&](int x, int y) { return ((x * 16 / w + y * 12 / h) % 2) ? 255 : 0; });
+}
+
+// 40 by 30 soft-edged squares across the whole image, whatever its resolution: a blurred page.
+std::vector<uint8_t> softSquares(int w, int h) {
+  constexpr double kTau = 6.283185307179586;
+  return scene(w, h, [&](int x, int y) {
+    const double a = std::tanh(std::sin(kTau * 40 * (x + 0.5) / w));
+    const double b = std::tanh(std::sin(kTau * 30 * (y + 0.5) / h));
+    return static_cast<int>(std::lround(127.5 + 110 * a * b));
+  });
 }
 
 constexpr Rect kAll{0.f, 0.f, 1.f, 1.f};
@@ -59,6 +70,28 @@ TEST_CASE("measureLuma sharpness does not depend on the resolution") {
   const float a = measureLuma(plane(small, 640), 640, 480, kAll).sharpness;
   const float b = measureLuma(plane(large, 1280), 1280, 960, kAll).sharpness;
   CHECK(a == doctest::Approx(b).epsilon(0.15));
+}
+
+TEST_CASE("measureLuma sharpness of a blurred page does not jump with the region width") {
+  // The same page filling regions 639, 640 and 900 px wide. With a sampling step of
+  // max(1, width / 320) px the step went from 1 to 2 px between 639 and 640 px, and the same
+  // picture measured more than 10 times sharper at 640.
+  float at640 = 0.f;
+  for (int w : {640, 639, 900}) {
+    const int h = w * 3 / 4;
+    const auto page = softSquares(w, h);
+    const float s = measureLuma(plane(page, w), w, h, kAll).sharpness;
+    if (w == 640) at640 = s;
+    CHECK(s == doctest::Approx(at640).epsilon(0.1));
+  }
+
+  // One image, the region widened by one pixel across the same boundary.
+  const auto page = softSquares(1280, 960);
+  const float narrow =
+      measureLuma(plane(page, 1280), 1280, 960, {0.f, 0.f, 639.f / 1280, 1.f}).sharpness;
+  const float wide =
+      measureLuma(plane(page, 1280), 1280, 960, {0.f, 0.f, 640.f / 1280, 1.f}).sharpness;
+  CHECK(narrow == doctest::Approx(wide).epsilon(0.05));
 }
 
 TEST_CASE("measureLuma honors the region and the strides") {

@@ -34,15 +34,21 @@ Photometrics measureLuma(const Plane& y, int width, int height, Rect region) {
   const int rh = y1 - y0;
   if (rw <= 0 || rh <= 0) return none;
 
-  const int step = std::max(1, rw / kGridCells);
-  const int nx = (rw - 1) / step + 1;
-  const int ny = (rh - 1) / step + 1;
+  // At most kGridCells cells across the region, the same spacing (rw / cells pixels) on both
+  // axes. Sample k along an axis is at pixel offset k * rw / cells, rounded down, so the spacing is
+  // a fixed fraction of the region whatever its size in pixels.
+  const long long across = rw;
+  const long long cells = std::min<long long>(across, kGridCells);
+  const int nx = static_cast<int>((rw * cells + across - 1) / across);
+  const int ny = static_cast<int>((rh * cells + across - 1) / across);
+  const auto col = [&](int i) { return x0 + static_cast<int>(i * across / cells); };
+  const auto row = [&](int j) { return y0 + static_cast<int>(j * across / cells); };
 
   long long sum = 0;
   long long glared = 0;
   for (int j = 0; j < ny; ++j) {
     for (int i = 0; i < nx; ++i) {
-      const int v = sampleAt(y, x0 + i * step, y0 + j * step);
+      const int v = sampleAt(y, col(i), row(j));
       sum += v;
       if (v >= kGlareLevel) ++glared;
     }
@@ -53,17 +59,27 @@ Photometrics measureLuma(const Plane& y, int width, int height, Rect region) {
                    0.f};
 
   if (nx >= 3 && ny >= 3) {
+    // The rounded positions are 1 px apart more or less than `spacing` now and then. The second
+    // difference is taken for the actual distances and scaled to `spacing`, so an uneven step does
+    // not turn a gradient into Laplacian.
+    const double spacing = static_cast<double>(across) / static_cast<double>(cells);
+    const auto second = [&](int prev, int mid, int next, int dPrev, int dNext) {
+      return spacing * spacing * 2.0 *
+             (static_cast<double>(next - mid) / dNext - static_cast<double>(mid - prev) / dPrev) /
+             (dPrev + dNext);
+    };
     double lapSum = 0.0;
     double lapSumSq = 0.0;
     for (int j = 1; j < ny - 1; ++j) {
-      const int row = y0 + j * step;
+      const int r = row(j), up = row(j - 1), down = row(j + 1);
       for (int i = 1; i < nx - 1; ++i) {
-        const int col = x0 + i * step;
-        const int lap = 4 * sampleAt(y, col, row) - sampleAt(y, col - step, row) -
-                        sampleAt(y, col + step, row) - sampleAt(y, col, row - step) -
-                        sampleAt(y, col, row + step);
+        const int c = col(i), left = col(i - 1), right = col(i + 1);
+        const int v = sampleAt(y, c, r);
+        const double lap =
+            -second(sampleAt(y, left, r), v, sampleAt(y, right, r), c - left, right - c) -
+            second(sampleAt(y, c, up), v, sampleAt(y, c, down), r - up, down - r);
         lapSum += lap;
-        lapSumSq += static_cast<double>(lap) * lap;
+        lapSumSq += lap * lap;
       }
     }
     const double n = static_cast<double>(nx - 2) * (ny - 2);

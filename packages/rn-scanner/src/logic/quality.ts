@@ -22,7 +22,7 @@ export interface QualityThresholds {
   readonly minSharpness: number
 }
 
-/** Thresholds per preset. */
+/** Thresholds per preset. Starting points, not yet calibrated on device data. */
 export const QUALITY_PRESETS: Record<QualityPreset, QualityThresholds> = {
   balanced: {
     minCoverage: 0.25,
