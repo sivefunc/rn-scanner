@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 import jpeg from 'jpeg-js'
 import * as ort from 'onnxruntime-web'
 import { parseManifest } from './manifest'
-import type { Point, Quad } from './types'
+import type { InputSpec, Point, Quad } from './types'
 import { loadCore } from './web/core'
 
 const modelDir = new URL('../../models/docaligner-fastvit-t8/', import.meta.url)
@@ -33,6 +33,12 @@ if (missing.length > 0) {
 
 const fixtures = new URL('../fixtures/', import.meta.url)
 
+interface Image {
+  data: Uint8ClampedArray
+  width: number
+  height: number
+}
+
 interface Annotation {
   width: number
   height: number
@@ -52,43 +58,78 @@ describe.skipIf(missing.length > 0)(`end to end with ${manifest.id}`, async () =
     Annotation
   >
 
-  /** Runs the whole pipeline on a fixture; corners are normalized to the photo. */
-  const detect = async (name: string) => {
+  const load = async (name: string): Promise<Image> => {
     const img = jpeg.decode(await Bun.file(new URL(name, fixtures)).bytes(), {
       useTArray: true,
       formatAsRGBA: true,
     })
-    const rgba = new Uint8ClampedArray(img.data.buffer, img.data.byteOffset, img.data.length)
-    const { input, output } = manifest
-    const { tensor, transform } = core.preprocessRgba(rgba, img.width, img.height, input)
+    const data = new Uint8ClampedArray(img.data.buffer, img.data.byteOffset, img.data.length)
+    return { data, width: img.width, height: img.height }
+  }
+
+  /** Runs the whole pipeline on an image; corners are normalized to it. */
+  const detect = async (img: Image, input: InputSpec = manifest.input) => {
+    const { output } = manifest
+    const { tensor, transform } = core.preprocessRgba(img.data, img.width, img.height, input)
     const dims =
       input.layout === 'NCHW'
         ? [1, 3, input.height, input.width]
         : [1, input.height, input.width, 3]
-    const result = await session.run({ [input.name]: new ort.Tensor('float32', tensor, dims) })
-    const heatmaps = result[output.name]?.data
+    const feeds = { [manifest.input.name]: new ort.Tensor('float32', tensor, dims) }
+    const heatmaps = (await session.run(feeds))[output.name]?.data
     if (!(heatmaps instanceof Float32Array)) throw new Error(`no float output '${output.name}'`)
     const [, h, w] = output.shape
-    const d = core.decodeHeatmaps(heatmaps, h, w, manifest.decoder.threshold, transform)
-    return { ...d, width: img.width, height: img.height }
+    return core.decodeHeatmaps(heatmaps, h, w, manifest.decoder.threshold, transform)
   }
 
   test('finds the document within 3% of the image diagonal of each annotated corner', async () => {
     const name = 'notebook-on-desk.jpg'
     const expected = annotations[name]?.quad
     if (!expected) throw new Error(`${name} has no annotated quad`)
-    const d = await detect(name)
+    const img = await load(name)
+    const d = await detect(img)
     expect(d.found).toBe(true)
-    const diagonal = Math.hypot(d.width, d.height)
+    const diagonal = Math.hypot(img.width, img.height)
     d.quad.forEach((p, i) => {
       const e = expected[i] as Point
-      const error = Math.hypot((p.x - e.x) * d.width, (p.y - e.y) * d.height) / diagonal
+      const error = Math.hypot((p.x - e.x) * img.width, (p.y - e.y) * img.height) / diagonal
       expect(error).toBeLessThan(0.03)
     })
   })
 
   test('finds nothing confident on a photo without a document', async () => {
-    const d = await detect('table-no-document.jpg')
+    const d = await detect(await load('table-no-document.jpg'))
     expect(!d.found || d.confidence < manifest.decoder.threshold).toBe(true)
   })
+
+  // On the 1280 px photo the other channel order finds the page too, so this runs on a 640 px
+  // copy, where it does not: a wrong order in the manifest or in preprocess fails here.
+  test("the manifest's channel order finds the page at 640 px, the other order does not", async () => {
+    const small = boxDownscale(await load('notebook-on-desk.jpg'), 640)
+    const other = manifest.input.channels === 'BGR' ? 'RGB' : 'BGR'
+    expect((await detect(small)).found).toBe(true)
+    expect((await detect(small, { ...manifest.input, channels: other })).found).toBe(false)
+  })
 })
+
+/** Area-average downscale to `width` (height keeps the ratio). Deterministic, no dependency. */
+function boxDownscale(src: Image, width: number): Image {
+  const height = Math.round((src.height * width) / src.width)
+  const data = new Uint8ClampedArray(width * height * 4)
+  for (let y = 0; y < height; y++) {
+    const y0 = Math.floor((y * src.height) / height)
+    const y1 = Math.max(y0 + 1, Math.floor(((y + 1) * src.height) / height))
+    for (let x = 0; x < width; x++) {
+      const x0 = Math.floor((x * src.width) / width)
+      const x1 = Math.max(x0 + 1, Math.floor(((x + 1) * src.width) / width))
+      for (let c = 0; c < 4; c++) {
+        let sum = 0
+        for (let yy = y0; yy < y1; yy++) {
+          for (let xx = x0; xx < x1; xx++) sum += src.data[(yy * src.width + xx) * 4 + c] ?? 0
+        }
+        data[(y * width + x) * 4 + c] = sum / ((y1 - y0) * (x1 - x0))
+      }
+    }
+  }
+  return { data, width, height }
+}

@@ -38,11 +38,3 @@ describe('parseManifest', () => {
     expect(fieldOf(() => parseManifest(without('sha256')))).toBe('sha256')
   })
 })
-
-describe('DocAligner FastViT-T8 manifest', () => {
-  // The model was trained on BGR input. On clear photos RGB input still finds the document, so
-  // the end-to-end test cannot catch a wrong value here; this pins it.
-  test('declares BGR input', () => {
-    expect(parseManifest(docaligner).input.channels).toBe('BGR')
-  })
-})
