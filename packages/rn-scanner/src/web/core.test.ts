@@ -178,6 +178,20 @@ describe.skipIf(!built)('WebAssembly core', async () => {
     expect(core.warpPerspective(img, width, height, [point, point, point, point])).toBeNull()
   })
 
+  test('loadCore fetches core.wasm from the location it is given', async () => {
+    const wasm = new URL('../../wasm/core.wasm', import.meta.url)
+    const other = await loadCore(wasm)
+    const all: Quad = [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 1, y: 1 },
+      { x: 0, y: 1 },
+    ]
+    expect(other.measureQuad(all, 1, 0).coverage).toBe(1)
+    // A location with nothing there fails, so the argument is what is used.
+    await expect(loadCore(new URL('./missing/core.wasm', fixtures))).rejects.toThrow()
+  })
+
   test('enhance writes the result back and keeps alpha', () => {
     const data = new Uint8ClampedArray([255, 0, 0, 200, 0, 0, 255, 100])
     core.enhance({ data, width: 2, height: 1 }, 'gray')

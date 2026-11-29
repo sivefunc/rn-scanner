@@ -197,3 +197,26 @@ TEST_CASE("enhance BlackWhite keeps text black and paper white across a shadow")
   CHECK(textBlack >= textTotal * 98 / 100);
   CHECK(paperWhite >= paperTotal * 99 / 100);
 }
+
+TEST_CASE("enhance Color stretches each channel's 1st to 99th percentile on its own") {
+  // 100 pixels: red runs 50..149, green is flat 80, blue runs 149..50; alpha 200.
+  Image img(100, 1);
+  for (int x = 0; x < 100; ++x) {
+    img.set(x, 0, static_cast<uint8_t>(50 + x), 80, static_cast<uint8_t>(149 - x));
+    img.at(x, 0)[3] = 200;
+  }
+  RgbaImage out = img.rgba();
+  enhance(out, Enhance::Color);
+  // Red: 1st percentile 50, 99th 148, so 50 -> 0, 99 -> 128 (rounded), 148 and above -> 255.
+  CHECK(img.at(0, 0)[0] == 0);
+  CHECK(img.at(49, 0)[0] == 128);
+  CHECK(img.at(98, 0)[0] == 255);
+  CHECK(img.at(99, 0)[0] == 255);
+  // Blue is the same stretch, mirrored; green has no spread and is left as it is.
+  CHECK(img.at(99, 0)[2] == 0);
+  CHECK(img.at(1, 0)[2] == 255);
+  for (int x = 0; x < 100; ++x) {
+    CHECK(img.at(x, 0)[1] == 80);
+    CHECK(img.at(x, 0)[3] == 200);
+  }
+}
