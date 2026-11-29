@@ -42,7 +42,10 @@ Everything in AGENTS.md, plus:
   published on all three registries): web `onnxruntime-web` 1.31.1 (npm), Android
   `com.microsoft.onnxruntime:onnxruntime-android` 1.31.1 (Maven Central), iOS the
   `onnxruntime.xcframework` inside the official NuGet package `Microsoft.ML.OnnxRuntime` 1.31.1
-  (the `onnxruntime-c` pod host is broken). Never a second copy of the library. Android `.so` files
+  (the `onnxruntime-c` pod host is broken). Never a second copy of the library. **Every ORT
+  artifact is pinned by hash** (maintainer decision, 2026-11-29): `bun.lock` integrity for npm,
+  Gradle dependency verification (`gradle/verification-metadata.xml`, sha256) for the Maven AAR,
+  a sha256 in the podspec for the NuGet package; a different file fails the build. Android `.so` files
   16 KB aligned (`-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON`), checked in CI.
 - Parity: native results on the plan 1 fixture photo must equal the web e2e results within
   1e-3 (normalized) per corner.
@@ -141,7 +144,10 @@ HybridObject<{ ios: 'c++'; android: 'c++' }> { readonly coreVersion: string }` (
   `.onnx` with `expo-asset` (Metro `assetExts` gets `onnx`); the library itself has no asset
   dependency.
 
-- [ ] **Step 1:** Pin `onnxruntime-android` 1.31.1 (same as `onnxruntime-web`). Gradle `extractOrt` task +
+- [ ] **Step 1:** Pin `onnxruntime-android` 1.31.1 (same as `onnxruntime-web`) and add Gradle
+      dependency verification for it (sha256 `d4d50660300ed2c4f38ffdfd5ab5bfa3a22f995f282dda24f42ea3ea55467b49`
+      for `onnxruntime-android-1.31.1.aar` from Maven Central, measured 2026-11-29; re-check before
+      pinning). Gradle `extractOrt` task +
       CMake `find_library(... NO_CMAKE_FIND_ROOT_PATH)`; make sure `libonnxruntime.so` is packaged in
       the APK (check with `unzip -l`).
 - [ ] **Step 2:** `OrtSession`: CPU EP, `GraphOptimizationLevel::ORT_ENABLE_ALL`, intra-op threads
