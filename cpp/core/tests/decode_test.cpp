@@ -1,0 +1,80 @@
+#include "rnscanner/decode.hpp"
+
+#include <doctest/doctest.h>
+
+#include <cmath>
+#include <vector>
+
+using namespace rnscanner;
+
+namespace {
+
+constexpr int kSize = 128;
+constexpr float kSigma = 2.f;
+
+struct Center {
+  float x, y;
+};
+
+// Four channels (TL, TR, BR, BL) of Gaussian blobs. `centers` are in heatmap pixel units, where
+// pixel i has its center at i; `peak` scales each blob.
+std::vector<float> blobs(const std::array<Center, 4>& centers,
+                         std::array<float, 4> peak = {1.f, 1.f, 1.f, 1.f}) {
+  std::vector<float> data(static_cast<size_t>(4) * kSize * kSize);
+  for (int c = 0; c < 4; ++c) {
+    for (int y = 0; y < kSize; ++y) {
+      for (int x = 0; x < kSize; ++x) {
+        const float dx = static_cast<float>(x) - centers[c].x;
+        const float dy = static_cast<float>(y) - centers[c].y;
+        data[(static_cast<size_t>(c) * kSize + y) * kSize + x] =
+            peak[c] * std::exp(-(dx * dx + dy * dy) / (2.f * kSigma * kSigma));
+      }
+    }
+  }
+  return data;
+}
+
+const std::array<Center, 4> kCorners = {
+    {{20.f, 15.f}, {105.f, 18.f}, {110.f, 100.f}, {16.f, 108.f}}};
+
+}  // namespace
+
+TEST_CASE("decodeHeatmaps recovers sub-pixel corner positions") {
+  // Offsets from the pixel grid, in both axes, of up to 0.25 px either way.
+  const float offsets[][2] = {{0.f, 0.f}, {0.2f, -0.2f}, {-0.25f, 0.15f}, {0.1f, 0.25f}};
+  for (const auto& o : offsets) {
+    std::array<Center, 4> centers = kCorners;
+    for (auto& c : centers) {
+      c.x += o[0];
+      c.y += o[1];
+    }
+    const std::vector<float> data = blobs(centers);
+    const Detection d = decodeHeatmaps(data.data(), kSize, kSize, 0.15f);
+
+    CHECK(d.found);
+    CHECK(d.confidence >= 0.95f);
+    for (int c = 0; c < 4; ++c) {
+      // Back to heatmap pixels, where pixel i is centered at i: x = decoded * w - 0.5.
+      CHECK(std::fabs(d.quad.p[c].x * kSize - 0.5f - centers[c].x) < 0.25f);
+      CHECK(std::fabs(d.quad.p[c].y * kSize - 0.5f - centers[c].y) < 0.25f);
+    }
+  }
+}
+
+TEST_CASE("decodeHeatmaps rejects a weak corner or an empty heatmap") {
+  const std::vector<float> weak = blobs(kCorners, {1.f, 1.f, 0.1f, 1.f});
+  const Detection d = decodeHeatmaps(weak.data(), kSize, kSize, 0.15f);
+  CHECK_FALSE(d.found);
+  CHECK(d.confidence == doctest::Approx(0.1f));
+
+  const std::vector<float> flat(static_cast<size_t>(4) * kSize * kSize, 0.f);
+  CHECK_FALSE(decodeHeatmaps(flat.data(), kSize, kSize, 0.15f).found);
+}
+
+TEST_CASE("decodeHeatmaps rejects peaks that do not form a quad") {
+  // Two corners swapped: a bow-tie.
+  std::array<Center, 4> centers = kCorners;
+  std::swap(centers[0], centers[1]);
+  const std::vector<float> data = blobs(centers);
+  CHECK_FALSE(decodeHeatmaps(data.data(), kSize, kSize, 0.15f).found);
+}
