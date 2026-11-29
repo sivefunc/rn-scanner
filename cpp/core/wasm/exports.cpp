@@ -112,7 +112,7 @@ EMSCRIPTEN_KEEPALIVE void rns_measure_luma(const uint8_t* rgba, int width, int h
       const uint8_t* px = rgba + 4 * i;
       lumaBuffer[i] = static_cast<uint8_t>((77 * px[0] + 150 * px[1] + 29 * px[2] + 128) >> 8);
     }
-    p = measureLuma({lumaBuffer.data(), width, 1}, width, height, {rx, ry, rw, rh});
+    p = measureLuma({lumaBuffer.data(), width, 1}, width, height, Rotation::R0, {rx, ry, rw, rh});
   }
   out[0] = p.brightness;
   out[1] = p.glare;

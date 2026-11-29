@@ -17,7 +17,7 @@ inline int sampleAt(const Plane& p, int col, int row) {
 
 }  // namespace
 
-Photometrics measureLuma(const Plane& y, int width, int height, Rect region) {
+Photometrics measureLuma(const Plane& y, int width, int height, Rotation rot, Rect region) {
   const Photometrics none{0.f, 0.f, 0.f};
   if (y.data == nullptr || width <= 0 || height <= 0) return none;
   if (!std::isfinite(region.x) || !std::isfinite(region.y) || !std::isfinite(region.w) ||
@@ -25,19 +25,42 @@ Photometrics measureLuma(const Plane& y, int width, int height, Rect region) {
     return none;
   }
 
-  // Pixel bounds [x0, x1) by [y0, y1) of the region, clamped to the plane.
-  const int x0 = std::clamp(static_cast<int>(std::floor(region.x * width)), 0, width);
-  const int x1 = std::clamp(static_cast<int>(std::ceil((region.x + region.w) * width)), 0, width);
-  const int y0 = std::clamp(static_cast<int>(std::floor(region.y * height)), 0, height);
-  const int y1 = std::clamp(static_cast<int>(std::ceil((region.y + region.h) * height)), 0, height);
+  // The region in the stored plane, normalized: the inverse of the turn by `rot`, as in
+  // preprocess. Doubles, so no sum of finite floats overflows.
+  const double ux = region.x, uy = region.y, uw = region.w, uh = region.h;
+  double sx = ux, sy = uy, sw = uw, sh = uh;
+  switch (rot) {
+    case Rotation::R0:
+      break;
+    case Rotation::R90:
+      sx = uy, sy = 1.0 - (ux + uw), sw = uh, sh = uw;
+      break;
+    case Rotation::R180:
+      sx = 1.0 - (ux + uw), sy = 1.0 - (uy + uh);
+      break;
+    case Rotation::R270:
+      sx = 1.0 - (uy + uh), sy = ux, sw = uh, sh = uw;
+      break;
+  }
+
+  // Pixel bounds [x0, x1) by [y0, y1) of the region, clamped to the plane before the conversion
+  // to int (a float outside the int range does not convert).
+  const auto bound = [](double v, int size) {
+    return static_cast<int>(std::clamp(v, 0.0, static_cast<double>(size)));
+  };
+  const int x0 = bound(std::floor(sx * width), width);
+  const int x1 = bound(std::ceil((sx + sw) * width), width);
+  const int y0 = bound(std::floor(sy * height), height);
+  const int y1 = bound(std::ceil((sy + sh) * height), height);
   const int rw = x1 - x0;
   const int rh = y1 - y0;
   if (rw <= 0 || rh <= 0) return none;
 
-  // At most kGridCells cells across the region, the same spacing (rw / cells pixels) on both
-  // axes. Sample k along an axis is at pixel offset k * rw / cells, rounded down, so the spacing is
+  // At most kGridCells cells across the region's upright width, the same spacing on both axes.
+  // Sample k along an axis is at pixel offset k * across / cells, rounded down, so the spacing is
   // a fixed fraction of the region whatever its size in pixels.
-  const long long across = rw;
+  const bool swap = rot == Rotation::R90 || rot == Rotation::R270;
+  const long long across = swap ? rh : rw;
   const long long cells = std::min<long long>(across, kGridCells);
   const int nx = static_cast<int>((rw * cells + across - 1) / across);
   const int ny = static_cast<int>((rh * cells + across - 1) / across);

@@ -43,7 +43,7 @@ constexpr Rect kAll{0.f, 0.f, 1.f, 1.f};
 
 TEST_CASE("measureLuma of a uniform mid-gray frame") {
   const auto px = scene(640, 480, [](int, int) { return 128; });
-  const Photometrics m = measureLuma(plane(px, 640), 640, 480, kAll);
+  const Photometrics m = measureLuma(plane(px, 640), 640, 480, Rotation::R0, kAll);
   CHECK(m.brightness == doctest::Approx(0.502f).epsilon(0.001));
   CHECK(m.glare == 0.f);
   CHECK(m.sharpness == 0.f);
@@ -52,23 +52,23 @@ TEST_CASE("measureLuma of a uniform mid-gray frame") {
 TEST_CASE("measureLuma reports glare as the fraction of near-white samples") {
   // The left quarter is saturated.
   const auto px = scene(640, 480, [](int x, int) { return x < 160 ? 255 : 100; });
-  const Photometrics m = measureLuma(plane(px, 640), 640, 480, kAll);
+  const Photometrics m = measureLuma(plane(px, 640), 640, 480, Rotation::R0, kAll);
   CHECK(m.glare == doctest::Approx(0.25f).epsilon(0.02));
 }
 
 TEST_CASE("measureLuma is sharp on a checkerboard and flat when blurred") {
   const auto board = checkerboard(640, 480);
-  CHECK(measureLuma(plane(board, 640), 640, 480, kAll).sharpness > 1000.f);
+  CHECK(measureLuma(plane(board, 640), 640, 480, Rotation::R0, kAll).sharpness > 1000.f);
 
   const auto ramp = scene(640, 480, [](int x, int) { return x * 255 / 639; });
-  CHECK(measureLuma(plane(ramp, 640), 640, 480, kAll).sharpness < 1.f);
+  CHECK(measureLuma(plane(ramp, 640), 640, 480, Rotation::R0, kAll).sharpness < 1.f);
 }
 
 TEST_CASE("measureLuma sharpness does not depend on the resolution") {
   const auto small = checkerboard(640, 480);
   const auto large = checkerboard(1280, 960);
-  const float a = measureLuma(plane(small, 640), 640, 480, kAll).sharpness;
-  const float b = measureLuma(plane(large, 1280), 1280, 960, kAll).sharpness;
+  const float a = measureLuma(plane(small, 640), 640, 480, Rotation::R0, kAll).sharpness;
+  const float b = measureLuma(plane(large, 1280), 1280, 960, Rotation::R0, kAll).sharpness;
   CHECK(a == doctest::Approx(b).epsilon(0.15));
 }
 
@@ -80,7 +80,7 @@ TEST_CASE("measureLuma sharpness of a blurred page does not jump with the region
   for (int w : {640, 639, 900}) {
     const int h = w * 3 / 4;
     const auto page = softSquares(w, h);
-    const float s = measureLuma(plane(page, w), w, h, kAll).sharpness;
+    const float s = measureLuma(plane(page, w), w, h, Rotation::R0, kAll).sharpness;
     if (w == 640) at640 = s;
     CHECK(s == doctest::Approx(at640).epsilon(0.1));
   }
@@ -88,10 +88,51 @@ TEST_CASE("measureLuma sharpness of a blurred page does not jump with the region
   // One image, the region widened by one pixel across the same boundary.
   const auto page = softSquares(1280, 960);
   const float narrow =
-      measureLuma(plane(page, 1280), 1280, 960, {0.f, 0.f, 639.f / 1280, 1.f}).sharpness;
+      measureLuma(plane(page, 1280), 1280, 960, Rotation::R0, {0.f, 0.f, 639.f / 1280, 1.f})
+          .sharpness;
   const float wide =
-      measureLuma(plane(page, 1280), 1280, 960, {0.f, 0.f, 640.f / 1280, 1.f}).sharpness;
+      measureLuma(plane(page, 1280), 1280, 960, Rotation::R0, {0.f, 0.f, 640.f / 1280, 1.f})
+          .sharpness;
   CHECK(narrow == doctest::Approx(wide).epsilon(0.05));
+}
+
+TEST_CASE("measureLuma takes the region in the upright image, whatever the rotation") {
+  // Upright 120 by 80: a white block in the top-left quarter (30 by 20 px) over a dark texture.
+  const int uw = 120, uh = 80;
+  const auto upright = [](int ux, int uy) {
+    return ux < 30 && uy < 20 ? 255 : (ux * 7 + uy * 13) % 50;
+  };
+  float sharpnessR0 = 0.f;
+  for (Rotation rot : {Rotation::R0, Rotation::R90, Rotation::R180, Rotation::R270}) {
+    const bool swap = rot == Rotation::R90 || rot == Rotation::R270;
+    const int w = swap ? uh : uw, h = swap ? uw : uh;  // stored size
+    // Each stored pixel takes the value of the upright pixel it turns into under `rot`.
+    const auto stored = scene(w, h, [&](int x, int y) {
+      switch (rot) {
+        case Rotation::R90:
+          return upright(h - 1 - y, x);
+        case Rotation::R180:
+          return upright(w - 1 - x, h - 1 - y);
+        case Rotation::R270:
+          return upright(y, w - 1 - x);
+        default:
+          return upright(x, y);
+      }
+    });
+    CAPTURE(static_cast<int>(rot));
+    const Photometrics block = measureLuma(plane(stored, w), w, h, rot, {0.f, 0.f, 0.25f, 0.25f});
+    CHECK(block.brightness == 1.f);
+    CHECK(block.glare == 1.f);
+    CHECK(measureLuma(plane(stored, w), w, h, rot, {0.75f, 0.75f, 0.25f, 0.25f}).glare == 0.f);
+    CHECK(measureLuma(plane(stored, w), w, h, rot, {0.f, 0.f, 0.5f, 0.5f}).glare ==
+          doctest::Approx(0.25f));
+
+    // Narrower than 320 px, so the grid is every pixel and the measurement does not depend on
+    // the rotation at all.
+    const float sharpness = measureLuma(plane(stored, w), w, h, rot, kAll).sharpness;
+    if (rot == Rotation::R0) sharpnessR0 = sharpness;
+    CHECK(sharpness == doctest::Approx(sharpnessR0).epsilon(1e-5));
+  }
 }
 
 TEST_CASE("measureLuma honors the region and the strides") {
@@ -102,9 +143,9 @@ TEST_CASE("measureLuma honors the region and the strides") {
     for (int x = 0; x < w; ++x) px[static_cast<size_t>(y) * rowStride + 2 * x] = x < 150 ? 0 : 255;
   }
   const Plane p{px.data(), rowStride, 2};
-  CHECK(measureLuma(p, w, h, {0.f, 0.f, 0.5f, 1.f}).brightness == 0.f);
-  const Photometrics right = measureLuma(p, w, h, {0.5f, 0.f, 0.5f, 1.f});
+  CHECK(measureLuma(p, w, h, Rotation::R0, {0.f, 0.f, 0.5f, 1.f}).brightness == 0.f);
+  const Photometrics right = measureLuma(p, w, h, Rotation::R0, {0.5f, 0.f, 0.5f, 1.f});
   CHECK(right.brightness == 1.f);
   CHECK(right.glare == 1.f);
-  CHECK(measureLuma(p, w, h, {0.f, 0.f, 0.f, 0.f}).brightness == 0.f);
+  CHECK(measureLuma(p, w, h, Rotation::R0, {0.f, 0.f, 0.f, 0.f}).brightness == 0.f);
 }

@@ -18,26 +18,29 @@ struct Photometrics {
 
 /// Measures the luma of a camera frame inside `region`.
 ///
-/// The luma is sampled on a grid of at most 320 cells across the region, with the same spacing
-/// on both axes (region width / cells, in pixels; 1 px for a region narrower than 320 px). The
-/// spacing is a fixed fraction of the region, so for a region at least 320 px wide the values
-/// depend on what the region shows, not on the camera resolution or on how many pixels the region
-/// spans. The Laplacian of a sample is `4 * c - left - right - up - down` between grid neighbours
-/// (scaled to the spacing where rounding puts a neighbour 1 px nearer or farther), so it is only
-/// evaluated for samples that have all four. A region with fewer than 3 samples on either axis
-/// has sharpness 0. Sampling is not low-pass filtered: detail finer than the spacing aliases, which
-/// changes the value of a sharp region but not of a blurred one.
+/// The luma is sampled on a grid of at most 320 cells across the region's upright width, with
+/// the same spacing on both axes (region width / cells, in pixels; 1 px for a region narrower than
+/// 320 px). The spacing is a fixed fraction of the region, so for a region at least 320 px wide
+/// the values depend on what the region shows, not on the camera resolution or on how many pixels
+/// the region spans. The Laplacian of a sample is `4 * c - left - right - up - down` between grid
+/// neighbours (scaled to the spacing where rounding puts a neighbour 1 px nearer or farther), so
+/// it is only evaluated for samples that have all four. A region with fewer than 3 samples on
+/// either axis has sharpness 0. Sampling is not low-pass filtered: detail finer than the spacing
+/// aliases, which changes the value of a sharp region but not of a blurred one.
 ///
-/// `region` is normalized to the stored luma plane, with no rotation: the caller passes it in the
-/// plane's own orientation. It is clamped to the plane; an empty or non-finite region, a null
+/// `region` is in the upright image, like every other coordinate of the core; it is turned into
+/// the stored plane with `rot`. It is clamped to the image; an empty or non-finite region, a null
 /// plane or a non-positive size gives all zeros.
 ///
 /// Per-frame hot path: it does not allocate and does not throw. `y` is only read.
 ///
-/// @param y      Luma plane; its `pixelStride` and `rowStride` are honored.
-/// @param width  Width in pixels of the plane.
-/// @param height Height in pixels of the plane.
-/// @param region Region to measure, normalized 0..1 in the plane; {0, 0, 1, 1} for all of it.
-Photometrics measureLuma(const Plane& y, int width, int height, Rect region);
+/// @param y      Luma plane in stored (sensor) orientation; its `pixelStride` and `rowStride` are
+///               honored.
+/// @param width  Width in pixels of the stored plane.
+/// @param height Height in pixels of the stored plane.
+/// @param rot    Clockwise rotation that makes the plane upright.
+/// @param region Region to measure, normalized 0..1 in the upright image; {0, 0, 1, 1} for all of
+///               it.
+Photometrics measureLuma(const Plane& y, int width, int height, Rotation rot, Rect region);
 
 }  // namespace rnscanner
