@@ -18,6 +18,17 @@ size_t elementCount(const std::vector<int64_t>& shape) {
   return n;
 }
 
+// ONNX Runtime 1.31.1 on Android contains Microsoft's 1DS telemetry, on by default in its official
+// builds. rn-scanner sends nothing: telemetry is turned off before any session exists (creating a
+// session is one of the events it records). The environment is one per process in ONNX Runtime,
+// so this also covers other ONNX Runtime users in the same app.
+// https://onnxruntime.ai/docs/api/c/struct_ort_api.html (DisableTelemetryEvents)
+Ort::Env environment() {
+  Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "rn-scanner");
+  env.DisableTelemetryEvents();
+  return env;
+}
+
 Ort::SessionOptions sessionOptions(int intraOpThreads) {
   if (intraOpThreads < 1) throw std::invalid_argument("intraOpThreads must be at least 1");
   // No execution provider is appended, so ONNX Runtime runs every node on its CPU provider.
@@ -31,7 +42,7 @@ Ort::SessionOptions sessionOptions(int intraOpThreads) {
 
 OrtSession::OrtSession(const std::string& modelPath, Spec spec)
     : spec_(std::move(spec)),
-      env_(ORT_LOGGING_LEVEL_WARNING, "rn-scanner"),
+      env_(environment()),
       session_(env_, modelPath.c_str(), sessionOptions(spec_.intraOpThreads)),
       memoryInfo_(Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault)),
       input_(elementCount(spec_.inputShape)),

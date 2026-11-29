@@ -31,8 +31,9 @@ class OrtSession {
     int intraOpThreads = 2;
   };
 
-  /// Loads the model with the CPU execution provider and full graph optimization
-  /// (`ORT_ENABLE_ALL`) and allocates the tensors. Takes tens to hundreds of milliseconds.
+  /// Turns ONNX Runtime's telemetry off, loads the model with the CPU execution provider and full
+  /// graph optimization (`ORT_ENABLE_ALL`) and allocates the tensors. Takes tens to hundreds of
+  /// milliseconds.
   ///
   /// @param modelPath Absolute path of the `.onnx` file.
   /// @throws Ort::Exception if ONNX Runtime cannot load the model; std::invalid_argument for an

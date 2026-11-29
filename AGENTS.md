@@ -74,6 +74,9 @@ Gotchas:
   package `Microsoft.ML.OnnxRuntime`, because the `onnxruntime-c` pod downloads from
   `download.onnxruntime.ai`, which on 2026-11-29 failed TLS. Since about 2026-11-17 the
   `microsoft/onnxruntime` GitHub repository returns 404. Change the version on all three together.
+  The Android AAR declares INTERNET, ACCESS_NETWORK_STATE and a telemetry provider; the library's
+  `android/src/main/AndroidManifest.xml` removes them and `OrtSession` disables ONNX Runtime
+  telemetry, so the library adds no permissions and sends nothing. Recheck both on a version bump.
 - Pin exact versions **and hashes**: `bun.lock` integrity (npm), a sha256 check of the AAR in
   `packages/rn-scanner/android/build.gradle` (Maven; it runs in every app's build, while Gradle's
   `verification-metadata.xml` would belong to the app's root project), sha256 in the podspec
