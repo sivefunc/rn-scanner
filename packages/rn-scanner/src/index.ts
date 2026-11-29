@@ -13,9 +13,5 @@ export {
   type UseDocumentDetectorOptions,
   useDocumentDetector,
 } from './useDocumentDetector'
-export {
-  type DocumentScanner,
-  type ScannerOptions,
-  type ScannerState,
-  useDocumentScanner,
-} from './useDocumentScanner'
+export type { ScannerOptions, ScannerState } from './scanner'
+export { type DocumentScanner, useDocumentScanner } from './useDocumentScanner'

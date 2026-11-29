@@ -10,6 +10,7 @@
     "packages/rn-scanner/src/index.ts",
     "packages/rn-scanner/src/detector.ts",
     "packages/rn-scanner/src/useDocumentDetector.ts",
+    "packages/rn-scanner/src/useDocumentScanner.ts",
     "packages/rn-scanner/src/specs"
   ]
 }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { subscribeToResults } from './resultListeners'
-import type { DocumentDetector, FrameResult } from './specs/DocumentDetector.nitro'
+
+type FrameResult = { found: boolean }
 
 function fakeDetector() {
   let calls = 0
@@ -10,11 +11,11 @@ function fakeDetector() {
       calls++
       onResult = f
     },
-  } as unknown as DocumentDetector
+  }
   return { detector, emit: (r: FrameResult) => onResult(r), setOnResultCalls: () => calls }
 }
 
-const RESULT = { found: false } as FrameResult
+const RESULT: FrameResult = { found: false }
 
 describe('subscribeToResults', () => {
   test('two subscribers both receive results, through one setOnResult', () => {

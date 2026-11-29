@@ -1,13 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import { holdMsFor } from './logic/autoCapture'
-import type { FrameResult } from './specs/DocumentDetector.nitro'
 import type { Quad } from './types'
 import {
   createScanner,
   INITIAL_SCANNER_STATE,
+  type ScannerInput,
   type ScannerOptions,
   stabilityWindowMs,
-} from './useDocumentScanner'
+} from './scanner'
 
 const PAGE: Quad = [
   { x: 0.2, y: 0.2 },
@@ -17,18 +17,17 @@ const PAGE: Quad = [
 ]
 
 /** A detection result of a 720x1280 portrait frame; every quality measurement passes. */
-function result(tMs: number, found = true, over: Partial<FrameResult> = {}): FrameResult {
+function result(tMs: number, found = true, over: Partial<ScannerInput> = {}): ScannerInput {
   return {
     found,
     quad: found ? PAGE : null,
     confidence: found ? 0.9 : 0.01,
     peaks: [0.9, 0.9, 0.9, 0.9],
-    timings: { preprocessMs: 0, inferMs: 0, decodeMs: 0 },
     photo: { brightness: 0.6, glare: 0, sharpness: 500 },
     metrics: found ? { coverage: 0.5, maxAngleDevDeg: 2, touchesEdge: false } : null,
-    frame: { width: 720, height: 1280, timestampMs: tMs, rotation: 90, mirrored: false },
+    frame: { width: 720, height: 1280, timestampMs: tMs, mirrored: false },
     ...over,
-  } as FrameResult
+  }
 }
 
 /** Fires of a still page, one result every `dt` ms until `untilMs`; `miss(t)` drops a detection. */
@@ -131,7 +130,7 @@ describe('createScanner', () => {
     expect(state.viewQuad?.[2].x).toBeCloseTo(0.8 * 360, 6)
     const front = createScanner().push(
       result(0, true, {
-        frame: { width: 720, height: 1280, timestampMs: 0, rotation: 90, mirrored: true },
+        frame: { width: 720, height: 1280, timestampMs: 0, mirrored: true },
       }),
       { view },
     ).state
@@ -197,7 +196,7 @@ describe('createScanner', () => {
     for (let t = 0; t <= 300; t += 30) scanner.push(result(t))
     const landscape = scanner.push(
       result(330, true, {
-        frame: { width: 1280, height: 720, timestampMs: 330, rotation: 0, mirrored: false },
+        frame: { width: 1280, height: 720, timestampMs: 330, mirrored: false },
       }),
     )
     expect(landscape.state.stability).toBe(0.5)

@@ -1,23 +1,27 @@
 // `DocumentDetector.setOnResult` keeps one function, so two hooks on the same detector would
 // replace each other's. Hooks subscribe here instead, and one function fans the results out.
 
-import type { DocumentDetector, FrameResult } from './specs/DocumentDetector.nitro'
+/** The part of a `DocumentDetector` this needs. */
+interface ResultSource<R> {
+  setOnResult(onResult: (result: R) => void): void
+}
 
-type Listener = (result: FrameResult) => void
-
-const listeners = new WeakMap<DocumentDetector, Set<Listener>>()
+const listeners = new WeakMap<object, Set<(result: never) => void>>()
 
 /**
  * Calls `listener` with every result of `detector`'s camera frames, on the JS thread. Returns the
  * function that stops it. Do not call `detector.setOnResult` yourself on a detector that hooks
  * use: it would replace this fan-out.
  */
-export function subscribeToResults(detector: DocumentDetector, listener: Listener): () => void {
-  let set = listeners.get(detector)
+export function subscribeToResults<R>(
+  detector: ResultSource<R>,
+  listener: (result: R) => void,
+): () => void {
+  let set = listeners.get(detector) as Set<(result: R) => void> | undefined
   if (set === undefined) {
-    const all = new Set<Listener>()
+    const all = new Set<(result: R) => void>()
     set = all
-    listeners.set(detector, all)
+    listeners.set(detector, all as Set<(result: never) => void>)
     detector.setOnResult((result) => {
       for (const l of all) l(result)
     })
