@@ -10,7 +10,8 @@
     "fmt:check": "bun fmt --no-script --check",
     "lint": "biome lint",
     "check": "bun check",
-    "test": "bun test --pass-with-no-tests"
+    "test": "bun test --pass-with-no-tests",
+    "cpp:test": "cmake -S cpp/core -B build -G Ninja && cmake --build build && ctest --test-dir build --output-on-failure"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9"
