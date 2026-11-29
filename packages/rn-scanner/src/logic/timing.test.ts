@@ -72,6 +72,13 @@ describe('decision layer in time', () => {
       expect(firstFire({ rate, drift: 0.1 })).toBeNull()
     })
 
+    // Near the 0.75 stability cutoff of `ready`: the page stays within the 0.02 tolerance of its
+    // latest position for 80% (480 ms) or 70% (420 ms) of the 600 ms window.
+    test(`${rate} Hz: a drift steady for 80% of the window is captured, 70% never is`, () => {
+      expect(firstFire({ rate, drift: 0.02 / 0.48 })).not.toBeNull()
+      expect(firstFire({ rate, drift: 0.02 / 0.42 })).toBeNull()
+    })
+
     test(`${rate} Hz: one missed detection every 700 ms does not prevent the capture`, () => {
       const t = firstFire({ rate, missEveryMs: 700 })
       expect(t).not.toBeNull()

@@ -121,8 +121,31 @@ describe('createStabilizer', () => {
     const portrait = createStabilizer({ windowMs: 100, aspect: 3 / 4 })
     portrait.push(det(A), 0)
     expect(portrait.push(det(shifted), 33).stability).toBe(1)
+    // At aspect 1 the start of the 33 ms between the two is out of tolerance.
     const square = createStabilizer({ windowMs: 100, aspect: 1 })
     square.push(det(A), 0)
-    expect(square.push(det(shifted), 33).stability).toBe(0.5)
+    expect(square.push(det(shifted), 33).stability).toBeLessThan(1)
+  })
+
+  test('a steady drift gives the same stability at any detection rate', () => {
+    // 4.5% of the diagonal per second: within the 0.02 tolerance of the latest position for the
+    // last 444 ms of the 600 ms window, 0.74 of it. Counting detections instead gave 0.75 at
+    // 5 Hz, 0.71 at 10 Hz and 0.74 at 30 Hz.
+    const aspect = 3 / 4
+    const xPerDiagonal = Math.hypot(aspect, 1) / aspect
+    const at2s = (rate: number): number => {
+      const s = createStabilizer({ aspect })
+      let stability = 0
+      for (let i = 0; i <= 2 * rate; i++) {
+        const t = (i * 1000) / rate
+        const dx = ((0.045 * t) / 1000) * xPerDiagonal
+        stability = s.push(
+          det(A.map((p) => ({ x: p.x + dx, y: p.y })) as unknown as Quad),
+          t,
+        ).stability
+      }
+      return stability
+    }
+    for (const rate of [5, 10, 30]) expect(at2s(rate)).toBeCloseTo(0.02 / 0.045 / 0.6, 6)
   })
 })

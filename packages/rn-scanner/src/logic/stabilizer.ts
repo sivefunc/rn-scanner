@@ -10,7 +10,7 @@ export interface StabilizerOptions {
   /**
    * Milliseconds of recent detections that stability is measured over. Default 600. Keep it no
    * longer than the auto-capture hold (600 ms at the highest sensitivity): before the window has
-   * filled, stability is judged on fewer detections.
+   * filled, stability is judged on the shorter time since the first detection.
    */
   readonly windowMs?: number
   /**
@@ -46,8 +46,10 @@ export interface StableState {
    */
   readonly displayQuad: Quad | null
   /**
-   * 0..1: the share of the detections of the last `windowMs` (the latest included) whose every
-   * corner lies within `tolerance` of the latest one, counted out of at least 2. A document's
+   * 0..1: the share of the last `windowMs` (of the time since the first detection, until the
+   * window has filled) during which every corner lay within `tolerance` of the latest quad's.
+   * Between two detections the distance is taken to change linearly, so a steady motion gives the
+   * same value at any detection rate, and a missed detection counts neither way. A document's
    * first detection gives 0.5, a second one in the same place 1.
    */
   readonly stability: number
@@ -67,8 +69,8 @@ export interface Stabilizer {
 
 const NOTHING: StableState = { quad: null, displayQuad: null, stability: 0 }
 
-/** Fewest detections stability is counted out of, so one detection alone is not "stable". */
-const MIN_COUNT = 2
+/** Stability of a first detection, which covers no time yet: one detection alone is not "stable". */
+const FIRST_STABILITY = 0.5
 
 /**
  * Creates a stabilizer. Defaults: `windowMs` 600, `tolerance` 0.02 of the image diagonal,
@@ -106,14 +108,32 @@ export function createStabilizer(o: StabilizerOptions = {}): Stabilizer {
     return Math.hypot((p.x - q.x) * aspect, p.y - q.y) / diagonal
   }
 
-  /** True when every corner of `a` is within tolerance of `b`'s, for some start of `b`'s list. */
-  function near(a: Quad, b: Quad): boolean {
+  /** Largest corner distance between `a` and `b`, for the start of `b`'s list that minimizes it. */
+  function distance(a: Quad, b: Quad): number {
+    let best = Number.POSITIVE_INFINITY
     for (let k = 0; k < 4; k++) {
-      let all = true
-      for (let i = 0; i < 4 && all; i++) all = gap(a, b, i, k) <= tolerance
-      if (all) return true
+      const worst = Math.max(gap(a, b, 0, k), gap(a, b, 1, k), gap(a, b, 2, k), gap(a, b, 3, k))
+      best = Math.min(best, worst)
     }
-    return false
+    return best
+  }
+
+  /**
+   * Milliseconds of [max(ta, from), tb] during which the distance, going linearly from `ea` at
+   * `ta` to `eb` at `tb`, is within tolerance.
+   */
+  function nearTime(ta: number, ea: number, tb: number, eb: number, from: number): number {
+    if (tb <= ta || tb <= from) return 0
+    if (ta < from) {
+      ea += ((eb - ea) * (from - ta)) / (tb - ta)
+      ta = from
+    }
+    const inA = ea <= tolerance
+    const inB = eb <= tolerance
+    if (inA === inB) return inA ? tb - ta : 0
+    // Where the distance crosses the tolerance, as a fraction of the way from ta to tb.
+    const cross = (tolerance - ea) / (eb - ea)
+    return (tb - ta) * (inA ? cross : 1 - cross)
   }
 
   /** `q` with its corner list started where it best matches `ref`. */
@@ -141,10 +161,18 @@ export function createStabilizer(o: StabilizerOptions = {}): Stabilizer {
       lastFoundMs = tMs
 
       const quad = d.quad
+      const from = tMs - windowMs
       history.push({ quad, tMs })
-      while ((history[0]?.tMs ?? tMs) < tMs - windowMs) history.shift()
-      let matches = 0
-      for (const h of history) if (near(h.quad, quad)) matches++
+      // One detection at or before the window start is kept, so the window is covered from there.
+      while ((history[1]?.tMs ?? tMs) <= from && history.length > 1) history.shift()
+      let near = 0
+      let prev: { tMs: number; e: number } | null = null
+      for (const h of history) {
+        const e = distance(h.quad, quad)
+        if (prev !== null) near += nearTime(prev.tMs, prev.e, h.tMs, e, from)
+        prev = { tMs: h.tMs, e }
+      }
+      const covered = tMs - Math.max(history[0]?.tMs ?? tMs, from)
 
       const aligned = drawn === null ? quad : alignTo(drawn, quad)
       drawn = aligned
@@ -155,7 +183,11 @@ export function createStabilizer(o: StabilizerOptions = {}): Stabilizer {
         return { x: fx(p.x, tMs), y: fy(p.y, tMs) }
       }
       const displayQuad: Quad = [smooth(0), smooth(1), smooth(2), smooth(3)]
-      last = { quad, displayQuad, stability: matches / Math.max(history.length, MIN_COUNT) }
+      last = {
+        quad,
+        displayQuad,
+        stability: covered > 0 ? Math.min(1, near / covered) : FIRST_STABILITY,
+      }
       return last
     },
     reset: clear,
