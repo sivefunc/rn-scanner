@@ -55,6 +55,10 @@ inline Rgb sample(const ImageView& src, float x, float y) {
     const Plane& p = src.planes[0];
     return {bilinear(p, tx, ty, 0), bilinear(p, tx, ty, 1), bilinear(p, tx, ty, 2)};
   }
+  if (src.format == PixelFormat::Bgra8) {
+    const Plane& p = src.planes[0];
+    return {bilinear(p, tx, ty, 2), bilinear(p, tx, ty, 1), bilinear(p, tx, ty, 0)};
+  }
   const float luma = bilinear(src.planes[0], tx, ty, 0);
   // Chroma has half the resolution; nearest neighbor on the pixel that contains (x, y).
   const int cx = static_cast<int>(clampF(x, static_cast<float>(src.width - 1))) / 2;
