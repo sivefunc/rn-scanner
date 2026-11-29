@@ -4,3 +4,5 @@ dist/
 .cxx/
 *.onnx
 .DS_Store
+build-wasm/
+packages/rn-scanner/wasm/

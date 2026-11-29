@@ -11,9 +11,12 @@
     "lint": "biome lint",
     "check": "bun check",
     "test": "bun test --pass-with-no-tests",
-    "cpp:test": "cmake -S cpp/core -B build -G Ninja && cmake --build build && ctest --test-dir build --output-on-failure"
+    "cpp:test": "cmake -S cpp/core -B build -G Ninja && cmake --build build && ctest --test-dir build --output-on-failure",
+    "wasm:build": "emcmake cmake -S cpp/core/wasm -B build-wasm -G Ninja && cmake --build build-wasm",
+    "wasm:test": "bun packages/rn-scanner/wasm/core_tests.js && REQUIRE_WASM=1 bun test packages/rn-scanner/src/web"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9"
+    "@biomejs/biome": "2.6.9",
+    "@types/bun": "1.4.5"
   }
 }

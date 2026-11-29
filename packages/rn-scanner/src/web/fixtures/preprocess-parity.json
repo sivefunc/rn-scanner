@@ -1,0 +1,38 @@
+{
+  "width": 37,
+  "height": 29,
+  "cases": [
+    {
+      "name": "stretch-bgr-nchw",
+      "tensor": "stretch-bgr-nchw.f32",
+      "spec": {
+        "width": 16,
+        "height": 16,
+        "layout": "NCHW",
+        "channels": "BGR",
+        "scale": 0.00392156886,
+        "mean": [0, 0, 0],
+        "std": [1, 1, 1],
+        "resize": "stretch",
+        "pad": 0
+      },
+      "transform": { "sx": 1, "sy": 1, "tx": 0, "ty": 0 }
+    },
+    {
+      "name": "letterbox-rgb-nhwc",
+      "tensor": "letterbox-rgb-nhwc.f32",
+      "spec": {
+        "width": 20,
+        "height": 12,
+        "layout": "NHWC",
+        "channels": "RGB",
+        "scale": 0.00392156886,
+        "mean": [0.485000014, 0.456, 0.405999988],
+        "std": [0.229000002, 0.224000007, 0.224999994],
+        "resize": "letterbox",
+        "pad": 114
+      },
+      "transform": { "sx": 1.30630624, "sy": 1, "tx": -0.153153107, "ty": 0 }
+    }
+  ]
+}
