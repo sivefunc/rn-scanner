@@ -1,0 +1,21 @@
+{
+  "name": "rn-scanner-monorepo",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "packages/models/*"
+  ],
+  "scripts": {
+    "fmt": "bun fmt --no-script",
+    "fmt:check": "bun fmt --no-script --check",
+    "lint": "biome lint",
+    "check": "bun check",
+    "test": "bun test --pass-with-no-tests",
+    "cpp:test": "cmake -S cpp/core -B build -G Ninja && cmake --build build && ctest --test-dir build --output-on-failure",
+    "wasm:build": "echo 'wasm:build is added with the WASM build task' && exit 1",
+    "wasm:test": "echo 'wasm:test is added with the WASM build task' && exit 1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9"
+  }
+}
