@@ -1,6 +1,10 @@
 # Engineering rules
 
-These apply to every change, human or agent (spec: `docs/superpowers/specs/`, section 7b).
+These apply to every change, human or agent. The design is in `docs/superpowers/specs/`; the
+implementation plans are in `docs/superpowers/plans/`. Read the spec section you touch before
+changing it.
+
+## Rules
 
 - **Less is more.** Smallest public API that covers the view and headless levels. No option
   without a real use. No dependency the code can do without; the C++ core has none beyond the
@@ -12,17 +16,64 @@ These apply to every change, human or agent (spec: `docs/superpowers/specs/`, se
   fixtures, screenshots or benchmark data. Test images come from public datasets (license and
   source listed in the fixtures README) or are synthetic.
 - **Neutral, factual wording.** The repo is public: no people's names, internal project names or
-  private paths. Other software is described by facts (license, how to plug in, their published
-  numbers labeled as theirs), never disparaged.
-- **Pull requests only.** `main` is protected. Every change lands through a PR with CI green and a
-  CodeRabbit review. Commits follow Conventional Commits.
+  private paths, and no quoting of private conversations. Other software is described by facts
+  (license, how to plug in, their published numbers labeled as theirs), never disparaged.
 - **Hot path.** No heap allocation, no exceptions and no JS inside per-frame code
-  (`preprocess`, `decode*`, `measureLuma`, the frame thread).
-- **Coordinates.** Quads are normalized to the upright frame, ordered TL, TR, BR, BL.
-- **Tooling.** Bun 1.4.5. Before pushing run the CI commands: `bun install`,
-  `bun run fmt:check`, `bun run lint`, `bun run check`, `bun run test`. Lint is Biome (lint only);
-  formatting is `bun fmt` (C++: `.clang-format`).
-- **Agent skills** live in `.claude/skills` and `.agents/skills` (vendored, see
-  `skills-lock.json`). Do not edit them by hand.
+  (`preprocess`, `decode*`, `measureLuma`, the frame thread). Allocation happens once, outside.
+- **Coordinates.** Quads are normalized to the upright image, ordered TL, TR, BR, BL, everywhere.
+- **Parity.** iOS, Android and Web run the same C++ core and the same model by default; behavior
+  must not differ by platform. Platform-only detectors (Apple Vision) are opt-in providers.
+- **Tests where a defect would be silent:** pixel math, coordinates, corner order, decoding, state
+  machines, native-vs-wasm parity. No test ceremony beyond that.
 - **Releases.** Semantic versioning, changelog, the Android 16 KB ELF check and a 30-minute soak
   on a budget Android device before 1.0.
+
+## How work lands
+
+- `main` is protected: required checks `js`, `cpp`, `wasm`; no force pushes. Every change is a PR;
+  commits follow Conventional Commits.
+- CodeRabbit reviews PRs, but on this repo's free tier only **about one review per hour**, and it
+  must be **triggered by hand** (comment `@coderabbitai review`; under 10 stars there are no
+  automatic reviews). Spend it on code, one PR at a time. For a stack of PRs, open one draft PR
+  with the whole stack against `main`, have it reviewed once, fix on the stack, close the draft.
+  PRs that only format or edit docs merge on green CI.
+- Stacked PRs merge bottom-up with merge commits (not squash or rebase, which would duplicate the
+  lower commits in the PRs above). Merged branches are deleted, so the next PR retargets to `main`.
+- `.coderabbit.yaml` holds the review rules per path; keep it in sync with this file.
+
+## Commands
+
+Bun 1.4.5 runs everything it can. Before pushing, run what CI runs:
+
+| Command                              | What it does                                                                                          |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `bun run fmt` / `fmt:check`          | Format TS, JSON, YAML, Markdown (`bun fmt`; C++ uses `.clang-format`, CI checks with clang-format 18) |
+| `bun run lint`                       | Biome, lint only (`bun lint` is not in a Bun release yet)                                             |
+| `bun run check`                      | Type check (`bun check`)                                                                              |
+| `bun run test`                       | All TS tests; wasm and model tests skip if their files are missing                                    |
+| `bun run cpp:test`                   | C++ core, native build + doctest                                                                      |
+| `bun run wasm:build` / `wasm:test`   | Core with Emscripten 7.0.1 (same version as CI); C++ suite and wrapper tests on it                    |
+| `bun run fetch` (in a model package) | Download the model from the GitHub release, check its sha256                                          |
+
+Gotchas:
+
+- `bun fmt` runs a package.json script named `fmt` if one exists; the scripts pass `--no-script`.
+- Local build directories (`build/`, `build-wasm/`) are git-ignored, but `bun fmt --check` with no
+  path also scans them when they exist; check your own files or delete those directories.
+- The parity reference tensors in `packages/rn-scanner/src/web/fixtures/` come from the native
+  build (`cpp/core/tools/parity_fixture.cpp`); regenerate them only when preprocessing changes on
+  purpose (see that folder's README).
+- Model files (`*.onnx`) are never committed. A model package's `manifest.json` pins the file's
+  sha256, and the library refuses a manifest without license or sha256.
+
+## Dependencies to watch
+
+- **ONNX Runtime.** Since about 2026-11-17 the `microsoft/onnxruntime` GitHub repository returns 404. npm (`onnxruntime-web`) and Maven Central (`onnxruntime-android`) still serve packages; the
+  iOS pod (`onnxruntime-c`) downloads from `download.onnxruntime.ai`, which on 2026-11-29 failed
+  TLS (certificate for another host). Check again before adding the iOS native build.
+- Pin exact versions of ONNX Runtime on every platform; unpinned pods float silently.
+
+## Agent skills
+
+Vendored in `.claude/skills` and `.agents/skills` (see `skills-lock.json`); do not edit them by
+hand. Local agent working notes go in `.superpowers/`, which is git-ignored.

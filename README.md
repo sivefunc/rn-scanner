@@ -7,7 +7,72 @@ the camera preview with a swappable detector, applies one shared decision layer 
 checks, auto-capture) and provides image functions for cropping and enhancing the result. The
 detection core is C++, shared across platforms and compiled to WebAssembly for the web.
 
-Status: **under construction**. Nothing is published yet. The design is in
+**Status: under construction. Nothing is published yet.** The design is in
 [docs/superpowers/specs/2026-11-28-document-scanner-library-design.md](docs/superpowers/specs/2026-11-28-document-scanner-library-design.md).
 
-License: [MIT](LICENSE).
+## What works today
+
+The foundation (plan 1) is done and tested on desktop and in CI. It is not yet wired to a camera,
+a React Native app or a phone.
+
+| Part                                         | Where                                                                          | State                                                              |
+| -------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| C++ core: preprocess, decode, geometry       | `cpp/core`                                                                     | Done. Host tests, sanitizers in CI                                 |
+| C++ core: photometrics, warp, enhance        | `cpp/core`                                                                     | Done                                                               |
+| The same core as WebAssembly                 | `cpp/core/wasm`, `packages/rn-scanner/src/web`                                 | Done. Same results as the native build (parity test)               |
+| Model manifest and DocAligner package        | `packages/rn-scanner/src/manifest.ts`, `packages/models/docaligner-fastvit-t8` | Done. End-to-end test on a real photo                              |
+| Decision layer (TypeScript)                  | `packages/rn-scanner/src/logic`                                                | Done: stabilizer, quality, guidance, auto-capture, coordinates     |
+| Native module (Nitro, iOS/Android)           |                                                                                | Next (plan 2), starting with `detectImage(image)` without a camera |
+| Camera, view, hooks, web camera, example app |                                                                                | Plan 2                                                             |
+| Benchmark, providers list, release           |                                                                                | Plan 3                                                             |
+
+## How detection works
+
+```
+image ─▶ C++ preprocess ─▶ model (ONNX Runtime) ─▶ C++ decode ─▶ 4 corners + confidence
+          crop, resize,       4 heatmaps of           peak of each
+          channel order       128x128 (DocAligner)    heatmap, mapped back
+                                                       to the image
+                                   ─▶ TypeScript: stabilizer ─▶ quality ─▶ guidance ─▶ auto-capture
+```
+
+- Corners are normalized to the upright image (0..1), ordered top-left, top-right, bottom-right,
+  bottom-left.
+- Everything model-specific (input size, channel order, tensor names, threshold) is in the model's
+  `manifest.json`. A model with a new output kind needs a new decoder; nothing else changes.
+- On a phone the model runs in a native worker thread; only the corners reach JavaScript.
+
+## Repository layout
+
+```
+cpp/core/            C++20 core, standard library only (tests use doctest)
+  include/rnscanner/ public headers: types, preprocess, decode, geometry, photometrics, imageops
+  wasm/              C ABI and the WebAssembly build
+  tools/             parity fixture generator
+packages/rn-scanner/ the library package (TypeScript)
+  src/logic/         decision layer
+  src/web/           typed wrapper over the WebAssembly core
+  fixtures/          test photos (CC0) and their annotations
+packages/models/*/   one package per model: manifest, license, fetch script (the .onnx is a release asset)
+docs/superpowers/    design (specs/) and implementation plans (plans/)
+```
+
+## Development
+
+Requirements: [Bun](https://bun.com) 1.4.5, CMake ≥ 3.21, Ninja, a C++20 compiler, and
+[Emscripten](https://emscripten.org) 7.0.1 for the WebAssembly build.
+
+```sh
+bun install
+bun run fmt:check && bun run lint && bun run check && bun run test   # what CI's js job runs
+bun run cpp:test                                                      # C++ core, native
+bun run wasm:build && bun run wasm:test                               # C++ core as WebAssembly
+(cd packages/models/docaligner-fastvit-t8 && bun run fetch)          # model file, checked by sha256
+bun test packages/rn-scanner/src/e2e.test.ts                          # photo → corners with the model
+```
+
+Contributions go through pull requests; read [AGENTS.md](AGENTS.md) first.
+
+## License
+
+[MIT](LICENSE). Model weights carry their own license, stated in each model package.
