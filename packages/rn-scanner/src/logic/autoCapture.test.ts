@@ -27,16 +27,33 @@ describe('createAutoCapture', () => {
     expect(fires).toBe(1)
   })
 
-  test('one moving mid-countdown goes back to locking and nothing fires early', () => {
+  test('a problem shorter than graceMs pauses the countdown', () => {
     const a = createAutoCapture()
     for (let t = 0; t < 600; t += 30) expect(a.update('ready', t).fire).toBe(false)
-    const hit = a.update('moving', 600)
-    expect(hit).toEqual({ state: 'locking', progress: 0, fire: false })
+    // Last ready at 570: the progress stays there while the problem lasts.
+    const paused = a.update('moving', 600)
+    expect(paused).toEqual({ state: 'countdown', progress: 570 / HOLD, fire: false })
+    expect(a.update('no-document', 1000).state).toBe('countdown')
+    // Ready again within 500 ms of the last ready: the countdown kept its start, so it fires now.
+    let firedAt = -1
+    for (let t = 1060; firedAt < 0 && t < 3000; t += 30) if (a.update('ready', t).fire) firedAt = t
+    expect(firedAt).toBe(1060)
+  })
+
+  test('a problem longer than graceMs cancels the countdown', () => {
+    const a = createAutoCapture()
+    for (let t = 0; t < 600; t += 30) a.update('ready', t)
+    expect(a.update('moving', 600).state).toBe('countdown')
+    expect(a.update('moving', 1080)).toEqual({ state: 'locking', progress: 0, fire: false })
     // The countdown restarts: ready for less than holdMs after the interruption does not fire.
-    for (let t = 630; t < 600 + HOLD; t += 30) expect(a.update('ready', t).fire).toBe(false)
-    let fired = false
-    for (let t = 600 + HOLD; t < 600 + HOLD + 90; t += 30) fired ||= a.update('ready', t).fire
-    expect(fired).toBe(true)
+    for (let t = 1110; t < 1110 + HOLD; t += 30) expect(a.update('ready', t).fire).toBe(false)
+    expect(a.update('ready', 1110 + HOLD).fire).toBe(true)
+  })
+
+  test('a ready after a pause longer than graceMs starts a new countdown', () => {
+    const a = createAutoCapture()
+    expect(a.update('ready', 0).fire).toBe(false)
+    expect(a.update('ready', 60_000)).toEqual({ state: 'countdown', progress: 0, fire: false })
   })
 
   test('no-document is searching, any other problem is locking', () => {
@@ -54,13 +71,14 @@ describe('createAutoCapture', () => {
     }
   })
 
-  test('after done, cooldown blocks for 1500 ms, then a fresh countdown is needed', () => {
+  test('after done, cooldown blocks for 1500 ms on the update clock, then a fresh countdown', () => {
     const a = createAutoCapture()
-    let t = 0
+    // Epoch milliseconds: the cooldown only uses the times given to update.
+    let t = 1.7e12
     while (!a.update('ready', t).fire) t += 30
     expect(a.update('ready', t + 30).state).toBe('capturing')
+    a.done()
     const doneAt = t + 100
-    a.done(doneAt)
     for (let u = doneAt; u < doneAt + 1500; u += 30) {
       const r = a.update('ready', u)
       expect(r.state).toBe('cooldown')
@@ -77,8 +95,7 @@ describe('createAutoCapture', () => {
 
   test('sensitivity sets the hold time', () => {
     const a = createAutoCapture({ sensitivity: 1 })
-    expect(a.update('ready', 0).fire).toBe(false)
-    expect(a.update('ready', 599).fire).toBe(false)
+    for (let t = 0; t < 600; t += 50) expect(a.update('ready', t).fire).toBe(false)
     expect(a.update('ready', 600).fire).toBe(true)
   })
 
