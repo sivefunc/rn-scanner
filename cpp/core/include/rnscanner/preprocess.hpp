@@ -64,8 +64,9 @@ struct InputSpec {
 /// @param spec Model input description.
 /// @param out  Caller-owned buffer of `spec.width * spec.height * 3` floats.
 /// @return The transform from model-input coordinates back to the upright image. If any size in
-///         `src`, `crop` or `spec` is not positive, nothing is written and the identity is
-///         returned.
+///         `src`, `crop` or `spec` is not positive, or a value of `crop` is not finite (a crop
+///         computed from a view not laid out yet), nothing is written and the identity is
+///         returned. A finite crop reaching outside the image repeats its edge pixels.
 InputTransform preprocess(const ImageView& src, Rotation rot, Rect crop, const InputSpec& spec,
                           float* out);
 

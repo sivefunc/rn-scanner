@@ -29,6 +29,13 @@ jobs:
       - run: cmake -S cpp/core -B build -G Ninja
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
+      # The same suite under AddressSanitizer and UndefinedBehaviorSanitizer. On x86-64 a float
+      # out of the int range does not saturate when converted, so such a conversion must never run.
+      - run: >-
+          cmake -S cpp/core -B build-sanitize -G Ninja -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
+      - run: cmake --build build-sanitize
+      - run: ctest --test-dir build-sanitize --output-on-failure
       - run: find cpp -name '*.hpp' -o -name '*.cpp' | xargs clang-format --dry-run -Werror
   # The core compiled to WebAssembly: the C++ suite, the TypeScript wrapper tests and the
   # end-to-end model test run on it. Independent of `js`, which skips those when the build or the

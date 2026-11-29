@@ -149,3 +149,14 @@ TEST_CASE("measureLuma honors the region and the strides") {
   CHECK(right.glare == 1.f);
   CHECK(measureLuma(p, w, h, Rotation::R0, {0.f, 0.f, 0.f, 0.f}).brightness == 0.f);
 }
+
+TEST_CASE("measureLuma clamps a region far outside the plane before converting it") {
+  // 1e30 * width does not fit an int; converting it before clamping is undefined.
+  const auto px = scene(16, 16, [](int, int) { return 90; });
+  for (Rotation rot : {Rotation::R0, Rotation::R90}) {
+    CHECK(measureLuma(plane(px, 16), 16, 16, rot, {1e30f, 0.f, 1.f, 1.f}).brightness == 0.f);
+    const Photometrics all =
+        measureLuma(plane(px, 16), 16, 16, rot, {-1e30f, -1e30f, 3e38f, 3e38f});
+    CHECK(all.brightness == doctest::Approx(90.f / 255.f));
+  }
+}
