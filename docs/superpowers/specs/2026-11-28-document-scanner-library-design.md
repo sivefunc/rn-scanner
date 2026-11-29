@@ -11,6 +11,7 @@ layered API so an app can embed a customizable view or go fully headless (a read
 later).
 
 Requirements:
+
 - Fully customizable, with a layered API (view, headless).
 - Runs on iOS, Android and Web, including simulators and emulators.
 - Performance-first native design, small and well-documented code.
@@ -23,6 +24,7 @@ Requirements:
 ## 2. Goals, non-goals, anti-goals
 
 **Goals**
+
 1. Live quad detection at ≥5 detections/s on a budget Android device (MediaTek Helio G99 class)
    with the default model, and an overlay that updates smoothly between detections.
 2. Same detections and same behavior on iOS, Android and Web from **one model file** and **one
@@ -38,6 +40,7 @@ Requirements:
 7. Ships a reproducible benchmark; `PROVIDERS.md` numbers come only from it.
 
 **Non-goals (v1)**
+
 - The ready-to-use screen (review, corner editor, filters, multi-page): v2.
 - OCR, PDF generation, document type classification, ID/MRZ reading. Apps add these.
 - Curved-page dewarping (UVDoc-class models).
@@ -48,6 +51,7 @@ Requirements:
   implement VisionCamera's Swift/Kotlin output protocols from C++; revisit later.
 
 **Anti-goals (failures even if the feature runs)**
+
 - Any heavy work on VisionCamera's frame thread or any SharedValue touched by the frame worklet
   (an earlier prototype crashed this way after ~28 min of scanning: GC `SuspendAll` SIGABRT).
 - Pixels or tensors crossing into JS on the live path.
@@ -75,11 +79,11 @@ Requirements:
 
 ## 4. Approaches considered
 
-| | Approach | Trade-off | Decision |
-|---|---|---|---|
+|       | Approach                                                                                                                                                                                                                         | Trade-off                                                                                                                                                              | Decision               |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
 | **A** | Shared C++ core for iOS/Android (Nitro HybridObject, ONNX Runtime C++ API in a native worker). Same C++ core compiled to WebAssembly for Web, inference there via onnxruntime-web. Decision logic in TypeScript shared by all 3. | One model, one behavior everywhere; builds on a pattern already proven in a prototype. iOS doesn't use the Neural Engine for our own model (Apple Vision covers that). | **Chosen, 2026-11-28** |
-| B | Separate native code per platform (Swift+CoreML, Kotlin+LiteRT, TS+ORT web) | Best per-platform acceleration; three formats, three implementations that drift, 3× tests | Rejected |
-| C | JS-driven (onnxruntime-react-native / fast-tflite called from JS) | Fastest to start; tensor crosses JS, and it's the pattern that crashed and was slow in a prototype | Rejected |
+| B     | Separate native code per platform (Swift+CoreML, Kotlin+LiteRT, TS+ORT web)                                                                                                                                                      | Best per-platform acceleration; three formats, three implementations that drift, 3× tests                                                                              | Rejected               |
+| C     | JS-driven (onnxruntime-react-native / fast-tflite called from JS)                                                                                                                                                                | Fastest to start; tensor crosses JS, and it's the pattern that crashed and was slow in a prototype                                                                     | Rejected               |
 
 ## 5. Architecture
 
@@ -110,6 +114,7 @@ Requirements:
 ```
 
 ### 5.1 C++ core (`cpp/core`)
+
 Pure C++20, no React Native, Nitro, ORT or platform headers. Operates on plain buffers
 (`PlaneView` with bytes/rowStride/pixelStride; RGBA buffers). Contains everything that defines
 behavior and must be identical on all platforms: preprocessing, decoders, geometry, photometrics,
@@ -117,6 +122,7 @@ warp, enhance. Built three ways: into the RN module (Android CMake, iOS podspec)
 `core.wasm` (Emscripten) for Web, and as a host library for native unit tests.
 
 ### 5.2 Native module (`packages/rn-scanner`, Nitro, C++ HybridObjects)
+
 - `DocumentDetector` HybridObject: `enqueue(frame, options)`, `setOnResult(cb)`,
   `detectImage(image)`, `release()`. The frame worklet only calls `enqueue`: it copies planes into a
   preallocated slot (sub-ms; pattern proven in a prototype), returns a boolean, and the caller
@@ -132,6 +138,7 @@ warp, enhance. Built three ways: into the RN module (Android CMake, iOS podspec)
   Its results differ from the ONNX model's; apps choosing it trade parity for no bundled model.
 
 ### 5.3 Model providers (manifest + decoder)
+
 A provider = model file + manifest. Manifest (JSON, validated):
 `id, version, sha256, file, format: 'onnx', license (code + weights), source URL, training data
 provenance, input {width, height, layout NCHW|NHWC, channels RGB|BGR|GRAY, dtype, normalize
@@ -140,11 +147,13 @@ output {kind: heatmap|coords|mask, tensor names, shape}, decoder params (thresho
 confidence semantics, recommended thresholds`.
 Adding a model = new manifest + file, no code, unless its output kind is new.
 Built-in providers are separate npm packages so apps only download what they use:
+
 - `rn-scanner-model-docaligner-fastvit-t8` (Apache-2.0 weights per docsaid.org/en/licensing; 13 MB)
 - `rn-scanner-model-makeacopy-docquad` (Apache-2.0; heatmap + mask) — after the bake-off confirms it.
-The library refuses to load a manifest missing license or sha256.
+  The library refuses to load a manifest missing license or sha256.
 
 ### 5.4 TypeScript layer (shared by all platforms)
+
 - `stabilizer`: WeScan-style vote over the last N quads for stability decisions; One-Euro filter
   for the displayed quad only. Works in normalized coordinates and milliseconds, not pixels/frames.
 - `quality`: per-check scores 0..1 (coverage, angle, aspect, sharpness, brightness, glare, partial),
@@ -157,12 +166,14 @@ The library refuses to load a manifest missing license or sha256.
 - Runs on the JS thread at detection rate (5–30 Hz); no worklets needed.
 
 ### 5.5 Web (`*.web.ts(x)`)
+
 `<DocumentScannerView>` web version owns a `<video>` from `getUserMedia`. A Web Worker holds
 `core.wasm` + onnxruntime-web (WebGPU when available, else WASM SIMD/threads). Frames go to the
 worker as `VideoFrame`/`ImageBitmap` (transferable, no copy into JS arrays on the main thread).
 Same TS decision layer on the main thread. Requires HTTPS (camera permission).
 
 ### 5.6 No camera: still images and replay
+
 - `detectImage(image)` on all platforms (native: `react-native-nitro-image` `Image`, as VisionCamera
   stills use; web: `ImageBitmap`/`HTMLImageElement`).
 - `useReplaySource(images, { fps })` pushes an image sequence through the same pipeline and
@@ -194,6 +205,7 @@ const result = await startDocumentScanner({ pages: 'multiple', filters: ['color'
 // Image ops (all platforms)
 detectImage(image) · warpPerspective(image, quad) · enhance(image, 'bw' | 'gray' | 'color')
 ```
+
 `page = { originalUri, croppedUri, quad (re-detected on the full-res photo), filter, detectorId }`.
 
 ## 7. Repository layout (Bun workspaces)
@@ -207,6 +219,7 @@ tools/benchmark/          bun CLI: accuracy over datasets (ORT Node + core.wasm)
 docs/PROVIDERS.md         generated from tools/benchmark results; lists third-party providers with
                           license notes and integration steps (we never redistribute them)
 ```
+
 Tooling: Bun 1.4.5+ (install, scripts, `bun test`, `bun build`, `bun fmt` for formatting,
 `bun check` for type checking). Lint: `bun lint` is documented but canary-only as of Bun 1.4.5
 (oven-sh/bun#46438); until it ships in a release, Biome in lint-only mode (maintainer decision,
@@ -221,7 +234,7 @@ WASM), host C++ tests, Android example build + 16 KB ELF check, iOS example buil
   a real use; no dependency the core can do without (the C++ core has none beyond the standard
   library).
 - **Good comments.** Every public symbol has a doc comment (what, units, coordinate space,
-  threading). Hot-path and platform quirks get a comment saying *why* (e.g. NV12 has 2 planes,
+  threading). Hot-path and platform quirks get a comment saying _why_ (e.g. NV12 has 2 planes,
   Android row stride), with the source. No comments that restate the code.
 - **No PII, ever.** No real ID cards, faces, names, addresses or phone photos of people in the repo,
   fixtures, screenshots or benchmark data. Test images come from public datasets (§8) or are
