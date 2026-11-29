@@ -29,10 +29,13 @@ Requirements:
    decision logic** (stabilizer, quality, auto-capture).
 3. Detector is swappable: built-in ONNX models, Apple Vision on iOS, and third-party detectors,
    all behind one public contract (classical fallback later, see §10).
-4. Two API levels in v1 (§6): embeddable view and headless, plus image functions. The ready-to-use
+4. **Cross-platform parity first.** The default provider is the same ONNX model on iOS, Android and
+   Web, so a document scans the same everywhere. Platform-only providers (Apple Vision) are opt-in
+   and never the default (maintainer decision, 2026-11-28).
+5. Two API levels in v1 (§6): embeddable view and headless, plus image functions. The ready-to-use
    screen is **v2** (maintainer decision, 2026-11-28).
-5. Works without a camera: still-image detection and frame replay (simulators, tests, benchmark).
-6. Ships a reproducible benchmark; `PROVIDERS.md` numbers come only from it.
+6. Works without a camera: still-image detection and frame replay (simulators, tests, benchmark).
+7. Ships a reproducible benchmark; `PROVIDERS.md` numbers come only from it.
 
 **Non-goals (v1)**
 - The ready-to-use screen (review, corner editor, filters, multi-page): v2.
@@ -124,8 +127,9 @@ warp, enhance. Built three ways: into the RN module (Android CMake, iOS podspec)
 - ORT: C++ API, CPU execution provider by default, graph optimization `all`, intra-op threads
   configurable. Other execution providers (XNNPACK, CoreML EP) are opt-in per model manifest,
   never assumed (XNNPACK was ~40% slower on a Helio G99-class device in a prototype).
-- `AppleVisionDetector` (iOS only, Swift HybridObject): same TS-facing contract, uses
-  `VNDetectDocumentSegmentationRequest` on the frame's `CVPixelBuffer`.
+- `AppleVisionDetector` (iOS only, Swift HybridObject, opt-in provider, never the default): same
+  TS-facing contract, uses `VNDetectDocumentSegmentationRequest` on the frame's `CVPixelBuffer`.
+  Its results differ from the ONNX model's; apps choosing it trade parity for no bundled model.
 
 ### 5.3 Model providers (manifest + decoder)
 A provider = model file + manifest. Manifest (JSON, validated):
