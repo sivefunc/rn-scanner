@@ -19,6 +19,18 @@ def getExtOrIntegerDefault(name) {
   return getExtOrDefault(name).toInteger()
 }
 
+// ONNX Runtime for Android, pinned by version and by the sha256 of its AAR (Maven Central): a
+// different file fails the build instead of being used. Keep the version equal to onnxruntime-web
+// and to the iOS package (see AGENTS.md).
+def ortVersion = "1.31.1"
+def ortAarSha256 = "d4d50660300ed2c4f38ffdfd5ab5bfa3a22f995f282dda24f42ea3ea55467b49"
+def ortDir = layout.buildDirectory.dir("onnxruntime").get().asFile
+
+configurations {
+  // The AAR file itself, unpacked by `extractOrt` for CMake.
+  onnxruntimeAar
+}
+
 android {
   namespace "com.margelo.nitro.rnscanner"
 
@@ -35,7 +47,8 @@ android {
         // c++_shared: one C++ runtime shared with React Native and NitroModules.
         // Flexible page sizes: 16 KB aligned ELF segments, required by Android 15+ devices with
         // 16 KB pages (https://developer.android.com/guide/practices/page-sizes).
-        arguments "-DANDROID_STL=c++_shared", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
+        arguments "-DANDROID_STL=c++_shared", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
+          "-DRNSCANNER_ORT_DIR=${ortDir}"
         abiFilters(*reactNativeArchitectures())
       }
     }
@@ -47,12 +60,14 @@ android {
     }
   }
 
-  // Shared libraries of React Native and NitroModules: the app packages one copy of each.
+  // Shared libraries of React Native, NitroModules and ONNX Runtime: the app packages one copy of
+  // each, from their own dependencies.
   packagingOptions {
     excludes = [
       "META-INF",
       "META-INF/**",
       "**/libc++_shared.so",
+      "**/libonnxruntime.so",
       "**/libNitroModules.so",
       "**/libfbjni.so",
       "**/libjsi.so",
@@ -80,4 +95,37 @@ dependencies {
   //noinspection GradleDynamicVersion
   implementation "com.facebook.react:react-native:+"
   implementation project(":react-native-nitro-modules")
+  implementation project(":react-native-nitro-image")
+  // Packages libonnxruntime.so into the app. An app that also uses onnxruntime-react-native
+  // resolves the same coordinate to one version, so there is one copy of the library.
+  implementation "com.microsoft.onnxruntime:onnxruntime-android:${ortVersion}"
+  onnxruntimeAar "com.microsoft.onnxruntime:onnxruntime-android:${ortVersion}@aar"
+}
+
+// Checks the AAR's sha256, then extracts its C/C++ headers and libonnxruntime.so per ABI into
+// build/onnxruntime for CMake (RNSCANNER_ORT_DIR). The AAR has no prefab.
+def extractOrt = tasks.register("extractOrt", Sync) {
+  def aar = configurations.onnxruntimeAar
+  inputs.files(aar)
+  from({ zipTree(aar.singleFile) }) {
+    include "headers/*.h", "jni/*/libonnxruntime.so"
+  }
+  into ortDir
+  doFirst {
+    def file = aar.singleFile
+    def digest = java.security.MessageDigest.getInstance("SHA-256")
+    file.eachByte(1 << 16) { buffer, length -> digest.update(buffer, 0, length) }
+    def sha256 = digest.digest().encodeHex().toString()
+    if (sha256 != ortAarSha256) {
+      throw new GradleException("rn-scanner: ${file.name} has sha256 ${sha256}, expected " +
+        "${ortAarSha256}. The ONNX Runtime AAR is pinned by hash; a different file is not used.")
+    }
+  }
+}
+
+// CMake configures and links against the extracted files.
+tasks.configureEach { task ->
+  if (task.name.startsWith("configureCMake") || task.name.startsWith("buildCMake")) {
+    task.dependsOn(extractOrt)
+  }
 }

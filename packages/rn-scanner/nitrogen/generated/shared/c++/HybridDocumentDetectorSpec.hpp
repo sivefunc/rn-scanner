@@ -13,9 +13,19 @@
 #error NitroModules cannot be found! Are you sure you installed NitroModules properly?
 #endif
 
-
+// Forward declaration of `DetectorModel` to properly resolve imports.
+namespace margelo::nitro::rnscanner { struct DetectorModel; }
+// Forward declaration of `DetectionResult` to properly resolve imports.
+namespace margelo::nitro::rnscanner { struct DetectionResult; }
+// Forward declaration of `HybridImageSpec` to properly resolve imports.
+namespace margelo::nitro::image { class HybridImageSpec; }
 
 #include <string>
+#include <NitroModules/Promise.hpp>
+#include "DetectorModel.hpp"
+#include "DetectionResult.hpp"
+#include <memory>
+#include <NitroImage/HybridImageSpec.hpp>
 
 namespace margelo::nitro::rnscanner {
 
@@ -48,7 +58,9 @@ namespace margelo::nitro::rnscanner {
 
     public:
       // Methods
-      
+      virtual std::shared_ptr<Promise<void>> configure(const DetectorModel& model, const std::string& modelPath) = 0;
+      virtual std::shared_ptr<Promise<DetectionResult>> detectImage(const std::shared_ptr<margelo::nitro::image::HybridImageSpec>& image) = 0;
+      virtual void release() = 0;
 
     protected:
       // Hybrid Setup

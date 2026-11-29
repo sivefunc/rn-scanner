@@ -29,30 +29,39 @@ export interface Rect {
   readonly h: number
 }
 
+/**
+ * Order of the values in a tensor: `NCHW` is all of channel 0, then 1, then 2; `NHWC` keeps the
+ * three channels of a pixel adjacent.
+ */
+export type TensorLayout = 'NCHW' | 'NHWC'
+
+/** Channel order of a tensor. */
+export type ChannelOrder = 'RGB' | 'BGR'
+
+/**
+ * How an image is fitted into the model input: `stretch` fills the whole input and changes the
+ * aspect ratio; `letterbox` keeps it, centers the image and fills the border with `pad`.
+ */
+export type ResizeMode = 'stretch' | 'letterbox'
+
 /** What a model expects as input. */
 export interface InputSpec {
   /** Input width in pixels. */
   readonly width: number
   /** Input height in pixels. */
   readonly height: number
-  /**
-   * Order of the values: `NCHW` is all of channel 0, then 1, then 2; `NHWC` keeps the three
-   * channels of a pixel adjacent.
-   */
-  readonly layout: 'NCHW' | 'NHWC'
+  /** Order of the values in the tensor. */
+  readonly layout: TensorLayout
   /** Channel order of the tensor. */
-  readonly channels: 'RGB' | 'BGR'
+  readonly channels: ChannelOrder
   /** Multiplies each 0..255 pixel value before `mean` is subtracted (1/255 maps to 0..1). */
   readonly scale: number
   /** Subtracted from the scaled value of each channel, in output channel order. */
   readonly mean: readonly [number, number, number]
   /** The scaled, mean-subtracted value of each channel is divided by this; non-zero. */
   readonly std: readonly [number, number, number]
-  /**
-   * `stretch` fills the whole input and changes the aspect ratio; `letterbox` keeps it, centers
-   * the image and fills the border with `pad`.
-   */
-  readonly resize: 'stretch' | 'letterbox'
+  /** How the image is fitted into the input. */
+  readonly resize: ResizeMode
   /** Source value 0..255 of the letterbox border, normalized like any other pixel. */
   readonly pad: number
 }
