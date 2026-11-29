@@ -74,7 +74,9 @@ Gotchas:
   package `Microsoft.ML.OnnxRuntime`, because the `onnxruntime-c` pod downloads from
   `download.onnxruntime.ai`, which on 2026-11-29 failed TLS. Since about 2026-11-17 the
   `microsoft/onnxruntime` GitHub repository returns 404. Change the version on all three together.
-- Pin exact versions; unpinned pods float silently. Binaries are never committed.
+- Pin exact versions **and hashes**: `bun.lock` integrity (npm), Gradle dependency verification
+  (Maven), sha256 in the podspec (NuGet). A changed file fails the build instead of being used.
+  Unpinned pods float silently. Binaries are never committed.
 
 ## Agent skills
 
