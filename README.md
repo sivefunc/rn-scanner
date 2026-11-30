@@ -12,25 +12,290 @@ detection core is C++, shared across platforms and compiled to WebAssembly for t
 
 ## What works today
 
-The foundation (plan 1) is done and tested on desktop and in CI. The native module runs on the
-Android emulator and on the iOS simulator (example app in `apps/example`); it has not been checked
-on an iPhone yet. The web build of the example compiles in CI; it has not been checked in a browser
-yet.
+The same API on every platform: a ready-made scanner view, a headless hook, and still-image
+detection. Each platform runs the same C++ core and the same model by default.
 
-| Part                                   | Where                                                                          | State                                                                                                  |
-| -------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| C++ core: preprocess, decode, geometry | `cpp/core`                                                                     | Done. Host tests, sanitizers in CI                                                                     |
-| C++ core: photometrics, warp, enhance  | `cpp/core`                                                                     | Done                                                                                                   |
-| The same core as WebAssembly           | `cpp/core/wasm`, `packages/rn-scanner/src/web`                                 | Done. Same results as the native build (parity test)                                                   |
-| Model manifest and DocAligner package  | `packages/rn-scanner/src/manifest.ts`, `packages/models/docaligner-fastvit-t8` | Done. End-to-end test on a real photo                                                                  |
-| Decision layer (TypeScript)            | `packages/rn-scanner/src/logic`                                                | Done: stabilizer, quality, guidance, auto-capture, coordinates                                         |
-| Native module (Nitro, iOS/Android)     | `packages/rn-scanner/cpp`, `packages/rn-scanner/src`                           | `detectImage(image)` and live frames (`useDocumentDetector`). Android emulator; iOS simulator (replay) |
-| Scanner hook (headless)                | `packages/rn-scanner/src/useDocumentScanner.ts`                                | `useDocumentScanner`: quad in view pixels, guidance, auto-capture. Tested; not yet on a device         |
-| Scanner view and capture               | `packages/rn-scanner/src/DocumentScannerView.tsx`, `capture.ts`                | `<DocumentScannerView>`: camera, overlay, auto-capture, photo to straightened page. Android emulator   |
-| Replay source (no camera)              | `packages/rn-scanner/src/useReplaySource.ts`                                   | `useReplaySource`, `source={{ replay }}`: still images, same pipeline. Android emulator                |
-| Web                                    | `packages/rn-scanner/src/*.web.ts(x)`, `src/web`                               | Same API: detector in a Web Worker (core in WebAssembly, ONNX Runtime Web), webcam view, replay        |
-| Apple Vision provider (iOS, opt-in)    | `packages/rn-scanner/ios`, `src/providers/appleVision.ts`                      | `useAppleVisionDetector`, `provider="apple-vision"`. Tested on macOS's Vision; not on an iPhone        |
-| Benchmark, providers list, release     |                                                                                | Plan 3                                                                                                 |
+| Platform                       | Checked on                                                                                                                                                                    | Not checked yet                                                       |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Android                        | Emulator (API 36, arm64). A budget Android phone: self-test equal to the reference, live outline on the page held upright and in landscape (5–6 detections a second), capture | A page lying flat under the phone; the 30-minute soak test            |
+| iOS                            | Simulator: self-test equal to the reference, replay, capture                                                                                                                  | A real iPhone: live camera frames, photo capture                      |
+| Web                            | Chromium: self-test equal to the reference (WebGPU), replay outline                                                                                                           | A webcam (Live camera and Scanner tabs), the WebAssembly-only backend |
+| Apple Vision provider (opt-in) | macOS's Vision framework (`bun run native:test`): still images, crops, camera frames in each orientation                                                                      | A real iPhone; the iOS simulator's Vision cannot be used (see below)  |
+
+"Self-test equal to the reference": the example app's Self-test tab runs the detector on a test
+photo and compares its corners with the ones the web pipeline gives on desktop (largest difference
+1.2e-7 on Android and iOS, 8.9e-8 in Chromium).
+
+| Part                                   | Where                                                                          | State                                                                         |
+| -------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| C++ core: preprocess, decode, geometry | `cpp/core`                                                                     | Done. Host tests, sanitizers in CI                                            |
+| C++ core: photometrics, warp, enhance  | `cpp/core`                                                                     | Done                                                                          |
+| The same core as WebAssembly           | `cpp/core/wasm`, `packages/rn-scanner/src/web`                                 | Done. Same results as the native build (parity test)                          |
+| Model manifest and DocAligner package  | `packages/rn-scanner/src/manifest.ts`, `packages/models/docaligner-fastvit-t8` | Done. End-to-end test on a real photo                                         |
+| Decision layer (TypeScript)            | `packages/rn-scanner/src/logic`                                                | Done: stabilizer, quality, guidance, auto-capture, coordinates                |
+| Native module (Nitro, iOS and Android) | `packages/rn-scanner/cpp`, `android`, `ios`                                    | `detectImage`, `warpImage`, live frames (`useDocumentDetector`)               |
+| Scanner hook (headless)                | `packages/rn-scanner/src/useDocumentScanner.ts`                                | `useDocumentScanner`: quad in view pixels, guidance, auto-capture             |
+| Scanner view and capture               | `packages/rn-scanner/src/DocumentScannerView.tsx`, `capture.ts`                | `<DocumentScannerView>`: camera, overlay, auto-capture, straightened page     |
+| Replay source (no camera)              | `packages/rn-scanner/src/useReplaySource.ts`                                   | `useReplaySource`, `source={{ replay }}`: still images through the same steps |
+| Web                                    | `packages/rn-scanner/src/*.web.ts(x)`, `src/web`                               | Detector in a Web Worker (core in WebAssembly, ONNX Runtime Web), webcam view |
+| Apple Vision provider (iOS, opt-in)    | `packages/rn-scanner/ios`, `src/providers/appleVision.ts`                      | `useAppleVisionDetector`, `provider="apple-vision"`                           |
+| Benchmark, providers list, release     |                                                                                | Plan 3                                                                        |
+
+## Install
+
+Nothing is on npm yet: use the packages from this repository (the example app links them as Bun
+workspaces). The library is `packages/rn-scanner`; a model comes in its own package, today
+`packages/models/docaligner-fastvit-t8`.
+
+1. The library's peer dependencies (versions the example app uses):
+
+   | Package                                                                   | Version                         | For                                    |
+   | ------------------------------------------------------------------------- | ------------------------------- | -------------------------------------- |
+   | `react-native-vision-camera`                                              | 5.2.5                           | camera, frames, photos (iOS, Android)  |
+   | `react-native-vision-camera-worklets`, `react-native-worklets`            | 5.2.5, 0.13.0                   | VisionCamera's frame output            |
+   | `react-native-nitro-modules`, `react-native-nitro-image`                  | 0.37.2, 0.15.2                  | the native module and its still images |
+   | `react-native-svg`                                                        | 15.16.0                         | the view's default overlay             |
+   | `onnxruntime-web`, `react-native-web`, `react-dom`, `@expo/metro-runtime` | 1.31.1, 0.21.4, 19.3.0, 58.0.17 | web only                               |
+
+2. The model file. It is not in git; the model package downloads it from this repository's GitHub
+   release and checks its sha256:
+
+   ```sh
+   (cd packages/models/docaligner-fastvit-t8 && bun run fetch)
+   ```
+
+3. Metro bundles the model as an asset; on the web also the WebAssembly files:
+
+   ```js
+   // metro.config.js
+   const { getDefaultConfig } = require('expo/metro-config')
+   const config = getDefaultConfig(__dirname)
+   config.resolver.assetExts.push('onnx', 'wasm')
+   module.exports = config
+   ```
+
+4. Per platform:
+   - **Android:** nothing to add. Gradle fetches `onnxruntime-android` 1.31.1 from Maven Central
+     and stops the build if the AAR's sha256 differs from the pinned one. The app needs the
+     `CAMERA` permission.
+   - **iOS:** `pod install` runs `RnScanner.podspec`, which downloads ONNX Runtime 1.31.1 for iOS
+     once (the NuGet package `Microsoft.ML.OnnxRuntime`, 160 MB) into
+     `~/Library/Caches/rn-scanner` (or `$RNSCANNER_CACHE_DIR`), checks its sha256, and links it
+     statically. The app needs `NSCameraUsageDescription`. Not tested: an app that also links
+     another copy of ONNX Runtime (for example `onnxruntime-react-native`).
+   - **Web:** see [Web](#web).
+
+ONNX Runtime's telemetry is off by default on both native platforms; see
+[ONNX Runtime telemetry](#onnx-runtime-telemetry).
+
+## Use it
+
+### The scanner view
+
+`DocumentScannerView` opens the back camera, draws the page's outline, tells the user what to fix,
+and captures on its own when the page has been held steady. Every capture gives a `Page`: the
+straightened page and the whole photo as JPEG files, and the page's corners in the photo. It
+needs camera permission (VisionCamera's `useCameraPermission`).
+
+```tsx
+import { Asset } from 'expo-asset'
+import { useEffect, useState } from 'react'
+import { DocumentScannerView, type Page } from 'rn-scanner'
+
+const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
+const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp32.onnx')
+
+/** The bundled model as a file; the detector wants a path without `file://`. */
+async function modelFile(): Promise<string> {
+  const [asset] = await Asset.loadAsync(MODEL)
+  if (!asset?.localUri) throw new Error('the model has no local file')
+  return decodeURIComponent(asset.localUri.replace(/^file:\/\//, ''))
+}
+
+export function Scan({ onPage }: { onPage: (page: Page) => void }) {
+  const [modelPath, setModelPath] = useState<string | null>(null)
+  useEffect(() => {
+    modelFile().then(setModelPath)
+  }, [])
+  if (!modelPath) return null
+  return (
+    <DocumentScannerView
+      style={{ flex: 1 }}
+      manifest={MANIFEST}
+      modelPath={modelPath}
+      onCapture={onPage}
+      onError={(e) => console.warn(e.message)}
+    />
+  )
+}
+```
+
+Its `ref` (`DocumentScannerViewRef`) has `capture()` for a capture button and `setTorch(on)`.
+
+| Prop                                  | Default                                                            | What it does                                                                                                |
+| ------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `manifest`, `modelPath`               | required for the model                                             | The model's `manifest.json` and the path of its `.onnx` file (on the web, its URL)                          |
+| `provider`                            | `'model'`                                                          | `'apple-vision'`: Apple Vision instead of the model, iOS only; see [Apple Vision](#apple-vision-ios-opt-in) |
+| `source`                              | `'camera'`                                                         | `{ replay: images }`: still images instead of the camera, no permission (simulator, tests, demos)           |
+| `autoCapture`                         | `{ enabled: true, sensitivity: 0.7 }`                              | Sensitivity 0..1: the page must be held 2000 ms at 0, 600 ms at 1                                           |
+| `quality`                             | `'balanced'`                                                       | `'strict'`, `'permissive'`, or your own limits (`QualityThresholds`)                                        |
+| `filter`                              | `'color'`                                                          | The look of the page: `'color'`, `'gray'`, `'bw'`                                                           |
+| `capture`                             | `{ redetect: 'around-live', margin: 0.15, photoSize: 'document' }` | How a capture finds the page on the photo; see below                                                        |
+| `overlay`, `renderOverlay`            | the built-in overlay                                               | Colors and guidance texts of the built-in overlay, or a function that draws your own                        |
+| `onDetection`, `onCapture`, `onError` |                                                                    | Every scanner state; every auto-captured page; model, camera and capture errors                             |
+| `isActive`                            | `true`                                                             | `false` stops the camera, for example while the app shows a page                                            |
+| `web`                                 |                                                                    | Web only, required there: the WebAssembly files' URLs                                                       |
+
+The library has no texts of its own: `overlay.guidance` maps each guidance (`'partial'`,
+`'too-dark'`, `'hold-still'`, ...) to the app's words, as `apps/example/src/ScannerScreen.tsx`
+does.
+
+### Capture settings
+
+A capture takes a photo, finds the page on it again, straightens it and saves both images. The
+`capture` prop (`CaptureSettings`) sets how:
+
+| Field       | Values                                                     | Default         |
+| ----------- | ---------------------------------------------------------- | --------------- |
+| `redetect`  | `'around-live'`, `'whole-photo'`, `'off'`                  | `'around-live'` |
+| `margin`    | fraction of the live quad's box added on each side         | 0.15            |
+| `photoSize` | `'document'` (about 5 MP), `'max'`, or `{ width, height }` | `'document'`    |
+
+- `'around-live'` runs the model on the live quad's bounding box plus the margin, cut from the
+  photo. The model's input is 256x256: on a 12.5 MP photo from a budget phone the whole photo,
+  shrunk to it, gave a confidence of 0.17 (and nothing at all from a 768x1024 copy), the box
+  around the live quad 0.84.
+- If that finds nothing it tries the whole photo, then keeps the live quad mapped onto the photo,
+  and with no live quad takes the whole photo as the page. `Page.quadSource` says which one gave
+  the corners.
+- `'whole-photo'` searches only the whole photo; `'off'` skips the search and uses the live quad.
+- On the web the photo is the camera frame on show, so `photoSize` is ignored.
+
+### Apple Vision (iOS, opt-in)
+
+On iOS the detector can be Apple's `VNDetectDocumentSegmentationRequest` instead of the model:
+`<DocumentScannerView provider="apple-vision" />`, or `useAppleVisionDetector()` for the headless
+hook (pass its `detector` to `useDocumentScanner`). It needs no bundled model; `manifest` and
+`modelPath` are ignored. It is never the default, because its results differ from the model's, so
+a page does not scan the same on iOS as on Android and the web. It throws on Android and the web.
+
+What differs in its results: `confidence` is Vision's single score for the page (`peaks` repeats
+it), a page counts as found from `minConfidence` (default 0.5, `DEFAULT_MIN_CONFIDENCE`, a value of
+ours: Apple documents no threshold), and the quad starts at the image's top-left corner rather
+than the page's own (Vision names corners by position). Metrics, photometrics, the warp and
+capture are the same code as the model's. Pages get the `detectorId` `'apple-vision'`.
+
+The iOS simulator cannot show it working: there Vision's document request runs on the CPU only and
+answers the same outline (a band at the bottom of the image) for every image. Its code is checked
+on macOS instead, with the real Vision framework (`bun run native:test` on a Mac): still images,
+crops, and camera frames in each of the four orientations.
+
+### Headless: your own camera and UI
+
+`useDocumentDetector` loads the model and gives a VisionCamera frame output; `useDocumentScanner`
+turns its results into the scanner state (quad, guidance, stability, auto-capture). Draw it as you
+like; `capturePage` makes a page from a photo output.
+
+```tsx
+import { useState } from 'react'
+import { StyleSheet, Text, View } from 'react-native'
+import { Camera, usePhotoOutput } from 'react-native-vision-camera'
+import {
+  capturePage,
+  type Page,
+  photoResolution,
+  useDocumentDetector,
+  useDocumentScanner,
+} from 'rn-scanner'
+
+const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
+
+export function MyScanner({ modelPath, onPage }: { modelPath: string; onPage: (p: Page) => void }) {
+  const { detector, frameOutput, result, error } = useDocumentDetector({
+    manifest: MANIFEST,
+    modelPath,
+  })
+  const photoOutput = usePhotoOutput({ targetResolution: photoResolution('document') })
+  const [view, setView] = useState({ width: 0, height: 0 })
+  const { state, reset } = useDocumentScanner(detector, {
+    view: { ...view, mode: 'cover' }, // for state.viewQuad, in this view's pixels
+    onCapture: () => {
+      const live = state.quad && result ? { quad: state.quad, frame: result.frame } : null
+      const detectorId = `${MANIFEST.id}@${MANIFEST.version}`
+      capturePage(photoOutput, detector, { filter: 'color', detectorId, live }).then(onPage, reset)
+    },
+  })
+  return (
+    <View style={{ flex: 1 }} onLayout={(e) => setView(e.nativeEvent.layout)}>
+      <Camera
+        style={StyleSheet.absoluteFill}
+        device="back"
+        isActive
+        outputs={[frameOutput, photoOutput]}
+        orientationSource="interface"
+        resizeMode="cover"
+      />
+      <Text>{error ?? state.guidance}</Text>
+    </View>
+  )
+}
+```
+
+- The camera must use `orientationSource="interface"`, so frames are upright relative to the
+  screen.
+- When the preview stream's aspect differs from the frames' (the frames are 4:3), pass its size
+  as `view.preview`, or `viewQuad` is offset; `DocumentScannerView` reads it from its own preview
+  output.
+- Corners are normalized 0..1 in the upright frame, ordered top-left, top-right, bottom-right,
+  bottom-left.
+
+### Still images
+
+```ts
+import { Images } from 'react-native-nitro-image'
+import { loadDetector } from 'rn-scanner'
+
+const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
+
+export async function findPage(modelPath: string, photoPath: string) {
+  const detector = await loadDetector(MANIFEST, modelPath)
+  try {
+    const image = await Images.loadFromFileAsync(photoPath)
+    const result = await detector.detectImage(image)
+    if (!result.found || !result.quad) return null
+    const page = await detector.warpImage(image, result.quad, 'color') // RGBA pixels
+    return { quad: result.quad, confidence: result.confidence, page }
+  } finally {
+    detector.release()
+  }
+}
+```
+
+`detectImage` never rejects for a missing page: `found` is false and `quad` null. `warpImage`
+returns `{ buffer, width, height }`; `pageFromImage` does the whole capture (search, warp, JPEG
+files) for an image that did not come from the camera.
+
+## Web
+
+The API is the one of iOS and Android, with these differences:
+
+- `modelPath` is the model's URL, and the detector needs the URLs of two WebAssembly files, passed
+  as `web: { coreWasm, ortWasm }` (`DetectorOptions`, `useDocumentDetector`, and the `web` prop of
+  `DocumentScannerView`): `wasm/core.wasm` of this package and
+  `onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm`. With Metro (Expo), add `wasm` and `onnx` to
+  `resolver.assetExts` and take the URLs with expo-asset (`apps/example/src/platform.web.tsx`).
+- The worker is a prebuilt script inside the package (`wasm/worker-source.js`, built by
+  `bun run web:build`), started from a `blob:` URL, so the app's bundler never processes ONNX
+  Runtime Web. A Content Security Policy must allow `worker-src blob:`. The detector resolves the
+  model and WebAssembly URLs against the page before handing them to the worker, since a `blob:`
+  worker has no base for relative URLs.
+- ONNX Runtime Web uses WebGPU when the browser has it, else WebAssembly. Its binary is 29.5 MB,
+  downloaded on first use.
+- `useDocumentDetector` returns `frameOutput` as a ref for a `<video>` that plays a camera stream;
+  `DocumentScannerView` opens the camera itself (`getUserMedia`). The camera needs HTTPS or
+  localhost.
+- `detectImage` and replay sources take an `ImageBitmap` or an `<img>`. Captured pages are JPEG
+  object URLs (`blob:`); the photo is the camera frame on show, so `photoSize` is ignored.
 
 ## How detection works
 
@@ -55,25 +320,6 @@ image ─▶ C++ preprocess ─▶ model (ONNX Runtime) ─▶ C++ decode ─▶
   TypeScript decision layer.
 - ONNX Runtime's official builds for Android and iOS contain a telemetry client. rn-scanner turns
   it off unless the app opts in when it builds; see [ONNX Runtime telemetry](#onnx-runtime-telemetry).
-
-## Apple Vision (iOS, opt-in)
-
-On iOS the detector can be Apple's `VNDetectDocumentSegmentationRequest` instead of the model:
-`useAppleVisionDetector()` for the headless hook (pass its `detector` to `useDocumentScanner`),
-or `<DocumentScannerView provider="apple-vision" />`. It needs no bundled model. It is never the
-default, because its results differ from the model's, so a page does not scan the same on iOS as
-on Android and the web. It throws on Android and the web.
-
-What differs in its results: `confidence` is Vision's single score for the page (`peaks` repeats
-it), a page counts as found from `minConfidence` (default 0.5, a value of ours: Apple documents no
-threshold), and the quad starts at the image's top-left corner rather than the page's own (Vision
-names corners by position). Metrics, photometrics, the warp and capture are the same code as the
-model's.
-
-The iOS simulator cannot show it working: there Vision's document request runs on the CPU only and
-answers the same outline for every image. Its code is checked on macOS instead, with the real
-Vision framework (`bun run native:test` on a Mac): still images, crops, and camera frames in each
-of the four orientations.
 
 ## ONNX Runtime telemetry
 
@@ -140,20 +386,45 @@ module.exports = function withOrtTelemetry(config) {
 }
 ```
 
+## The example app
+
+`apps/example` is an Expo app with four tabs: **Self-test** (the detector on a test photo,
+compared with the reference corners), **Live camera** (the raw detections and their timings),
+**Scanner** (`DocumentScannerView`) and **Replay** (the scanner on still images, no camera; on iOS
+a button switches it to Apple Vision). Its `android/` and `ios/` folders are generated by
+`expo prebuild` and not in git.
+
+First, from the repository root: `bun install`, then
+`(cd packages/models/docaligner-fastvit-t8 && bun run fetch)`.
+
+| Platform                      | Run (from `apps/example`)                                                                                                                                      | Needs                                                                |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Android (emulator or a phone) | `npx expo run:android` (`--device <name>` picks one)                                                                                                           | Android SDK, Java 17 (as CI)                                         |
+| iOS simulator                 | `bunx expo run:ios`, or `bunx expo prebuild --platform ios`, `pod install` in `ios/`, then build `ios/rnscannerexample.xcworkspace` with Xcode or `xcodebuild` | macOS, Xcode, CocoaPods; the first `pod install` downloads 160 MB    |
+| Web                           | `bunx expo start --web`, then open the printed URL                                                                                                             | `bun run wasm:build` and `bun run web:build` first (repository root) |
+
+- The iOS simulator and the Android emulator without a camera: use the Self-test and Replay tabs.
+- `bunx expo export --platform web` writes a static web build to `apps/example/dist`.
+- The camera on the web needs HTTPS or localhost.
+
 ## Repository layout
 
 ```
-cpp/core/            C++20 core, standard library only (tests use doctest)
-  include/rnscanner/ public headers: types, preprocess, decode, geometry, luma, imageops
-  wasm/              C ABI and the WebAssembly build
-  tools/             parity fixture generator
-packages/rn-scanner/ the library package (TypeScript; C++ module in cpp/, android/, ios/)
-  src/logic/         decision layer
-  src/web/           the WebAssembly core's wrapper, the web detector's pipeline and its worker
-  wasm/              build output: core.{js,wasm} and the worker script (`*.d.ts` are committed)
-  fixtures/          test photos (CC0) and their annotations
-packages/models/*/   one package per model: manifest, license, fetch script (the .onnx is a release asset)
-docs/superpowers/    design (specs/) and implementation plans (plans/)
+cpp/core/                C++20 core, standard library only (tests use doctest)
+  include/rnscanner/     public headers: types, preprocess, decode, geometry, luma, imageops
+  wasm/                  C ABI and the WebAssembly build
+  tools/                 parity fixture generator
+packages/rn-scanner/     the library package
+  src/                   TypeScript: hooks, view, capture, detector wrappers
+  src/logic/             decision layer
+  src/web/               the WebAssembly core's wrapper, the web detector's pipeline and its worker
+  cpp/                   the native module (Nitro HybridObjects, ONNX Runtime session, frame thread)
+  android/, ios/         platform builds (Gradle with CMake; podspec, Apple Vision runner)
+  wasm/                  build output: core.{js,wasm} and the worker script (`*.d.ts` are committed)
+  fixtures/              test photos (CC0) and their annotations
+packages/models/*/       one package per model: manifest, license, fetch script (the .onnx is a release asset)
+apps/example/            Expo example app (iOS, Android, Web)
+docs/superpowers/        design (specs/) and implementation plans (plans/)
 ```
 
 ## Development
@@ -165,37 +436,12 @@ Requirements: [Bun](https://bun.com) 1.4.5, CMake ≥ 3.21, Ninja, a C++20 compi
 bun install
 bun run fmt:check && bun run lint && bun run check && bun run test   # what CI's js job runs
 bun run cpp:test                                                      # C++ core, native
+bun run native:test                                                   # native module's portable C++ (+ Apple Vision on macOS)
 bun run wasm:build && bun run wasm:test                               # C++ core as WebAssembly
 (cd packages/models/docaligner-fastvit-t8 && bun run fetch)          # model file, checked by sha256
 bun test packages/rn-scanner/src/e2e.test.ts                          # photo → corners with the model
 bun run web:build                                                     # the web detector's worker
 ```
-
-The example app on the iOS simulator (macOS with Xcode and CocoaPods; the first `pod install`
-downloads ONNX Runtime for iOS, 160 MB, into `~/Library/Caches/rn-scanner`):
-`cd apps/example && bunx expo run:ios`, or `bunx expo prebuild --platform ios`, then build
-`ios/rnscannerexample.xcworkspace` with Xcode or `xcodebuild`. The simulator has no camera: use the
-Self-test and Replay tabs.
-
-The example app on the web (after `wasm:build`, `fetch` and `web:build`):
-`cd apps/example && bunx expo start --web`, then open the printed URL (localhost: the camera needs
-HTTPS or localhost). `bunx expo export --platform web` writes a static build to `apps/example/dist`.
-
-### Using the web detector
-
-The API is the one of iOS and Android, with these differences:
-
-- `modelPath` is the model's URL, and the detector needs the URLs of two WebAssembly files, passed
-  as `web: { coreWasm, ortWasm }` (`DetectorOptions`, `useDocumentDetector`, and the `web` prop of
-  `DocumentScannerView`): `wasm/core.wasm` of this package and
-  `onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm`. With Metro (Expo), add `wasm` and `onnx` to
-  `resolver.assetExts` and take the URLs with expo-asset (`apps/example/src/platform.web.tsx`).
-- The worker is a prebuilt script inside the package, started from a `blob:` URL, so the app's
-  bundler never processes ONNX Runtime Web. A Content Security Policy must allow `worker-src blob:`.
-- `useDocumentDetector` returns `frameOutput` as a ref for a `<video>` that plays a camera stream;
-  `DocumentScannerView` opens the camera itself (`getUserMedia`).
-- `detectImage` and replay sources take an `ImageBitmap` or an `<img>`. Captured pages are JPEG
-  object URLs (`blob:`); the photo is the camera frame on show, so `photoSize` is ignored.
 
 Contributions go through pull requests; read [AGENTS.md](AGENTS.md) first.
 
