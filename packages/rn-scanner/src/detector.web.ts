@@ -15,6 +15,7 @@ import type {
 } from './types'
 import workerSource from '../wasm/worker-source.js'
 import { failure } from './web/engine'
+import { absoluteUrls } from './web/urls'
 import type { Configured, WorkerMessage, WorkerRequest } from './web/protocol'
 
 /** A still image the web detector reads: decoded, from an origin whose pixels the page may read. */
@@ -70,8 +71,8 @@ export class WebDocumentDetector {
    * any model loaded before.
    *
    * @param model     What the model expects, from its manifest (`loadDetector` builds it).
-   * @param modelPath URL of the `.onnx` file.
-   * @param files     URLs of the WebAssembly files (see `WebFiles`).
+   * @param modelPath URL of the `.onnx` file; a relative URL is resolved against the page.
+   * @param files     URLs of the WebAssembly files (see `WebFiles`), resolved the same way.
    * @throws (rejects) when a file cannot be fetched or the model cannot be loaded.
    */
   async configure(model: DetectorModel, modelPath: string, files?: WebFiles): Promise<void> {
@@ -81,8 +82,10 @@ export class WebDocumentDetector {
       )
     }
     this.configured = false
+    // The worker's `blob:` URL is no base for relative URLs: resolve them against the page here.
+    const urls = absoluteUrls(modelPath, files, globalThis.location.href)
     const value = (await this.request(
-      { type: 'configure', id: 0, model, modelUrl: modelPath, files },
+      { type: 'configure', id: 0, model, ...urls },
       [],
     )) as Configured
     this.coreVersion = value.coreVersion

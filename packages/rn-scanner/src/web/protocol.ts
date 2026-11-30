@@ -11,7 +11,7 @@ export type WorkerRequest =
       readonly type: 'configure'
       readonly id: number
       readonly model: DetectorModel
-      /** URL of the `.onnx` file. */
+      /** Absolute URL of the `.onnx` file (the worker has no base URL); `files` are absolute too. */
       readonly modelUrl: string
       readonly files: WebFiles
     }

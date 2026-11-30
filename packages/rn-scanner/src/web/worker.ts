@@ -87,6 +87,9 @@ async function configure(
     fetchBytes(modelUrl),
   ])
   ort.env.wasm.wasmBinary = ortWasm
+  // Unused while `wasmBinary` is set; explicit so a path is never derived from this worker's own
+  // `blob:` location.
+  ort.env.wasm.wasmPaths = { wasm: files.ortWasm }
   const [core, model$] = await Promise.all([
     instantiateCore(factory, coreWasm),
     createSession(new Uint8Array(modelBytes)),
