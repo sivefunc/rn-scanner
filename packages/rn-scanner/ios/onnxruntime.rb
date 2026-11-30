@@ -56,7 +56,8 @@ module RnScannerOnnxRuntime
     return nupkg if File.exist?(nupkg) && Digest::SHA256.file(nupkg).hexdigest == NUPKG_SHA256
 
     Pod::UI.puts "[rn-scanner] Downloading ONNX Runtime #{VERSION} for iOS (160 MB) from #{NUPKG_URL}"
-    part = "#{nupkg}.part"
+    # One partial file per process, so concurrent installs do not write or rename each other's.
+    part = "#{nupkg}.#{Process.pid}.part"
     run!("curl", "--fail", "--location", "--silent", "--show-error", "--retry", "3",
          "--output", part, NUPKG_URL)
     sha256 = Digest::SHA256.file(part).hexdigest

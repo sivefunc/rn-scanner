@@ -26,6 +26,13 @@ const WHOLE: Quad = [
   { x: 0, y: 1 },
 ]
 
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
+
+/** `quad` with every corner moved inside the image (0..1 on both axes). */
+function clampQuad(quad: Quad): Quad {
+  return quad.map((p) => ({ x: clamp01(p.x), y: clamp01(p.y) })) as unknown as Quad
+}
+
 /**
  * The part of the photo to search around a quad: the quad's bounding box grown by `margin` times
  * its width (left and right) and its height (top and bottom), clamped to the photo. Normalized
@@ -50,7 +57,9 @@ export function cropAround(quad: Quad, margin: number): Rect {
  * margin)` and then the whole photo, `whole-photo` the whole photo, `off` nothing; then the live
  * quad, then the whole photo. `detect(crop)` runs the detector on the photo (the whole of it
  * without `crop`) and resolves to the quad it found, or null. Searches around the live quad only
- * when there is one. All quads are normalized in the photo.
+ * when there is one. All quads are normalized in the photo; the live quad is clamped to it
+ * (mapped from a frame of another aspect ratio, a corner can fall just outside), so `Page.quad`
+ * is the crop that is saved.
  */
 export async function findPageQuad(
   mode: RedetectMode,
@@ -66,5 +75,5 @@ export async function findPageQuad(
     const quad = await detect()
     if (quad) return { quad, source: 'whole-photo' }
   }
-  return live ? { quad: live, source: 'live' } : { quad: WHOLE, source: 'none' }
+  return live ? { quad: clampQuad(live), source: 'live' } : { quad: WHOLE, source: 'none' }
 }
