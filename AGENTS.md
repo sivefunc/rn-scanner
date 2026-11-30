@@ -96,13 +96,22 @@ Gotchas:
   `download.onnxruntime.ai`, which on 2026-11-29 failed TLS. Since about 2026-11-17 the
   `microsoft/onnxruntime` GitHub repository returns 404. Change the version on all three together.
   Both native builds contain Microsoft's 1DS telemetry client (endpoint
-  `mobile.events.data.microsoft.com`). `OrtSession` sets `ORT_DISABLE_TELEMETRY=1` before the first
-  `Ort::Env` (creating it already uploads a `ProcessInfo` event, seen on the iOS simulator;
-  `DisableTelemetryEvents` alone comes too late) and also calls `DisableTelemetryEvents`. The
-  Android AAR also declares a telemetry provider; the library's `android/src/main/AndroidManifest.xml`
-  removes it. The AAR's INTERNET and ACCESS_NETWORK_STATE stay (React Native apps have them by
-  default). The iOS static library needs CoreML, sqlite3 and zlib from the system (podspec).
-  Recheck all of this on a version bump.
+  `mobile.events.data.microsoft.com`). By default `OrtSession` sets `ORT_DISABLE_TELEMETRY=1` before
+  the first `Ort::Env` (creating it already uploads a `ProcessInfo` event, seen on the iOS
+  simulator; `DisableTelemetryEvents` alone comes too late) and also calls `DisableTelemetryEvents`.
+  The Android AAR also declares a telemetry provider; the library's
+  `android/src/main/AndroidManifest.xml` removes it. An app can turn ONNX Runtime's telemetry back
+  on only at build time: `RnScanner_enableOrtTelemetry=true` in its `gradle.properties` (Android) or
+  `$RnScannerEnableOrtTelemetry = true` in its Podfile (iOS). Then the C++ is compiled with
+  `RNSCANNER_ORT_TELEMETRY` (CMake option on Android, `GCC_PREPROCESSOR_DEFINITIONS` from the
+  podspec on iOS), which drops both calls, and Gradle uses
+  `android/src/ortTelemetry/AndroidManifest.xml`, which keeps the provider. Keep the two platforms'
+  switches with the same meaning and the README's table in sync. On the Android emulator
+  (2026-11-30) nothing reached Microsoft in either setting: with the switch on, the 1.31.1 provider
+  fails to start (`UnsatisfiedLinkError`: the native `HttpClient.isDeviceIdCollectionEnabled` is
+  missing from `libonnxruntime.so`). The AAR's INTERNET and ACCESS_NETWORK_STATE stay (React Native
+  apps have them by default). The iOS static library needs CoreML, sqlite3 and zlib from the system
+  (podspec). Recheck all of this on a version bump.
 - Pin exact versions **and hashes**: `bun.lock` integrity (npm), a sha256 check of the AAR in
   `packages/rn-scanner/android/build.gradle` (Maven; it runs in every app's build, while Gradle's
   `verification-metadata.xml` would belong to the app's root project), the sha256 of the .nupkg in

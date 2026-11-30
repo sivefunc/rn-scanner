@@ -52,10 +52,73 @@ image ─▶ C++ preprocess ─▶ model (ONNX Runtime) ─▶ C++ decode ─▶
   browser has it, else WebAssembly). Each new video frame (`requestVideoFrameCallback`) is
   transferred to it as a `VideoFrame` while it is idle; the result comes back to the same
   TypeScript decision layer.
-- ONNX Runtime's official builds for Android and iOS contain a telemetry client. The library turns
-  it off before ONNX Runtime starts (environment variable `ORT_DISABLE_TELEMETRY`, for the whole
-  app) and, on Android, removes its startup component. ONNX Runtime's AAR still declares network
-  permissions, which React Native apps have by default.
+- ONNX Runtime's official builds for Android and iOS contain a telemetry client. rn-scanner turns
+  it off unless the app opts in when it builds; see [ONNX Runtime telemetry](#onnx-runtime-telemetry).
+
+## ONNX Runtime telemetry
+
+ONNX Runtime 1.31.1 for Android (the `onnxruntime-android` AAR) and iOS (the xcframework in the
+`Microsoft.ML.OnnxRuntime` NuGet package) contains Microsoft's 1DS telemetry client, on by default.
+On the iOS simulator, creating ONNX Runtime's environment uploaded a `ProcessInfo` event to
+`https://mobile.events.data.microsoft.com/OneCollector/1.0` about 16 seconds after the app started:
+device model, CPU, OS version, app name, an installation id and ONNX Runtime's version. It also
+created a database under the app's `Library/Application Support/Microsoft/DeveloperTools/`. The
+Android AAR also declares a component that starts with the app (`ai.onnxruntime.TelemetryInitializer`,
+a content provider).
+
+**By default rn-scanner turns it off:** it sets the environment variable `ORT_DISABLE_TELEMETRY=1`
+before ONNX Runtime's first environment exists (for the whole app, so other ONNX Runtime users in
+the same app are covered too, and an app's own value of that variable is overwritten), calls
+`DisableTelemetryEvents`, and on Android removes the AAR's component from the app's manifest.
+The AAR's network permissions stay; React Native apps have them anyway.
+
+How it was checked:
+
+- iOS simulator: before the change the app's URL cache held the upload above. After it, with a
+  clean install and a few minutes of detection, there was no `Microsoft` directory in the app's
+  data, the URL cache held only the development server, and `lsof` showed no other connections.
+- Android emulator (API 36, arm64): the emulator's own packet capture (`emulator -tcpdump`, with
+  Wi-Fi off so the app's traffic used the captured interface), the self-test after a clean install
+  and a replay scan in another run, three to four minutes each: no DNS lookup of a Microsoft name,
+  no connection to a Microsoft address, and nothing from ONNX Runtime's telemetry in the log. The
+  app's merged manifest has no `TelemetryInitializer`.
+- Android with the switch below on, as a control: the component starts and logs
+  `ORTTelemetry: Unable to initialize telemetry` (an `UnsatisfiedLinkError`: its Java code calls a
+  native method, `HttpClient.isDeviceIdCollectionEnabled`, that `libonnxruntime.so` 1.31.1 does not
+  export), and nothing was sent either. So on Android, version 1.31.1 did not upload anything in
+  this test even when allowed; the default turns it off anyway, in case a later version fixes this.
+
+**To turn ONNX Runtime's telemetry on**, set the switch when the app builds. It is a build
+setting, so it cannot change at run time. Leaving it unset is the same as off.
+
+| Platform | Where                                 | On                                    | Off (default)                          |
+| -------- | ------------------------------------- | ------------------------------------- | -------------------------------------- |
+| Android  | the app's `android/gradle.properties` | `RnScanner_enableOrtTelemetry=true`   | `RnScanner_enableOrtTelemetry=false`   |
+| iOS      | the top of the app's `ios/Podfile`    | `$RnScannerEnableOrtTelemetry = true` | `$RnScannerEnableOrtTelemetry = false` |
+
+Then rebuild (Android) or run `pod install` again and rebuild (iOS). With the switch on, rn-scanner
+compiles without the two calls above (the C++ define `RNSCANNER_ORT_TELEMETRY`) and keeps the
+AAR's component, so ONNX Runtime behaves as its own default. The build prints a line saying
+telemetry is left on.
+
+An Expo app that generates `android/` and `ios/` (`expo prebuild`) writes both lines with a config
+plugin of its own, listed in `plugins` of its app config:
+
+```js
+// plugins/withOrtTelemetry.js
+const { withGradleProperties, withPodfile } = require('expo/config-plugins')
+
+module.exports = function withOrtTelemetry(config) {
+  config = withGradleProperties(config, (c) => {
+    c.modResults.push({ type: 'property', key: 'RnScanner_enableOrtTelemetry', value: 'true' })
+    return c
+  })
+  return withPodfile(config, (c) => {
+    c.modResults.contents = `$RnScannerEnableOrtTelemetry = true\n${c.modResults.contents}`
+    return c
+  })
+}
+```
 
 ## Repository layout
 
