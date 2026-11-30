@@ -9,7 +9,7 @@
 #include <rnscanner/decode.hpp>
 #include <rnscanner/geometry.hpp>
 #include <rnscanner/imageops.hpp>
-#include <rnscanner/photometrics.hpp>
+#include <rnscanner/luma.hpp>
 #include <rnscanner/version.hpp>
 #include <stdexcept>
 #include <tuple>

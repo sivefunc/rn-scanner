@@ -10,7 +10,7 @@ option(RNSCANNER_WERROR "Treat compiler warnings as errors" ${PROJECT_IS_TOP_LEV
 set(RNSCANNER_WARNINGS -Wall -Wextra $<$<BOOL:${RNSCANNER_WERROR}>:-Werror>)
 
 add_library(rnscanner_core STATIC src/preprocess.cpp src/geometry.cpp src/decode.cpp
-            src/photometrics.cpp src/imageops.cpp)
+            src/luma.cpp src/imageops.cpp)
 target_compile_features(rnscanner_core PUBLIC cxx_std_20)
 target_include_directories(rnscanner_core PUBLIC include)
 if(NOT MSVC)
@@ -31,7 +31,7 @@ if(RNSCANNER_BUILD_TESTS)
 
   add_executable(rnscanner_core_tests tests/main.cpp tests/preprocess_test.cpp
                                    tests/geometry_test.cpp tests/decode_test.cpp
-                                   tests/photometrics_test.cpp tests/imageops_test.cpp)
+                                   tests/luma_test.cpp tests/imageops_test.cpp)
   target_link_libraries(rnscanner_core_tests PRIVATE rnscanner_core)
   target_include_directories(rnscanner_core_tests SYSTEM PRIVATE ${doctest_SOURCE_DIR})
   if(NOT MSVC)
