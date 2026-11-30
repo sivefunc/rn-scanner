@@ -1,0 +1,89 @@
+// What the native detectors share (`HybridDocumentDetector`, and on iOS
+// `HybridAppleVisionDetector`): reading still images and camera frames, measuring a found quad,
+// error results and the warp. Both report the same `FrameResult` from the same code, so a quad
+// gets the same metrics and photometrics whichever detector found it.
+#pragma once
+
+#include <NitroImage/HybridImageSpec.hpp>
+#include <VisionCamera/HybridFrameSpec.hpp>
+#include <chrono>
+#include <optional>
+#include <rnscanner/types.hpp>
+#include <string>
+#include <tuple>
+#include <variant>
+#include <vector>
+
+#include "FrameMailbox.hpp"
+#include "FrameResult.hpp"
+#include "PageFilter.hpp"
+#include "Point.hpp"
+#include "Rect.hpp"
+#include "WarpedImage.hpp"
+
+namespace margelo::nitro::rnscanner {
+
+using Clock = std::chrono::steady_clock;
+/// `FrameResult.quad`: null or the four corners.
+using QuadOrNull = std::variant<nitro::NullType, std::tuple<Point, Point, Point, Point>>;
+/// `FrameResult.metrics`: null or the metrics.
+using MetricsOrNull = std::variant<nitro::NullType, QuadMetrics>;
+
+/// The whole image, normalized.
+constexpr ::rnscanner::Rect kWholeImage{0.f, 0.f, 1.f, 1.f};
+
+/// Milliseconds since `start`, steady clock.
+double msSince(Clock::time_point start);
+
+/// Turns `out` into an error result in place; keeps its timings and frame.
+void setFailure(FrameResult& out, std::string message);
+
+/// A new error result for `frame` (by default a still image's: zeros).
+FrameResult failure(std::string message, const FrameInfo& frame = FrameInfo(0, 0, 0, 0, false));
+
+/// The part of `a` inside `b`; zero-sized when they do not overlap.
+::rnscanner::Rect intersect(const ::rnscanner::Rect& a, const ::rnscanner::Rect& b);
+
+/// `crop` of `detectImage` checked and clamped to the image: the whole image when unset, an error
+/// message when a value is not finite or it does not overlap the image.
+std::variant<::rnscanner::Rect, std::string> clampCrop(const std::optional<Rect>& crop);
+
+/// The pixels of a react-native-nitro-image Image, copied into CPU memory.
+struct ImagePixels {
+  margelo::nitro::image::RawPixelData raw;  ///< owns the memory `view` points into
+  ::rnscanner::ImageView view;              ///< RGBA or BGRA, upright
+};
+
+/// Reads the pixels of `image` into `out`. Returns why it could not, or nothing on success.
+std::optional<std::string> readPixels(margelo::nitro::image::HybridImageSpec& image,
+                                      ImagePixels& out);
+
+/// BT.601 luma of an RGBA or BGRA view, `width * height` bytes with no padding, with the integer
+/// weights of the web build (rns_measure_luma in cpp/core/wasm/exports.cpp), so both give the same
+/// photometrics. For still images: allocates.
+std::vector<uint8_t> lumaOf(const ::rnscanner::ImageView& view);
+
+/// Camera thread: copies an 8-bit YUV 4:2:0 frame's planes into `slot` (`planesToImageView`) with
+/// its timestamp and mirroring. False when the frame is invalid, closed meanwhile or of another
+/// format. Does not throw; allocates only when a plane is larger than any before.
+bool copyFrame(margelo::nitro::camera::HybridFrameSpec& frame,
+               ::rnscanner::FrameMailbox::Slot& slot) noexcept;
+
+/// `FrameResult.frame` of a camera frame in `slot`: its upright size, time, turn and mirroring.
+FrameInfo frameInfoOf(const ::rnscanner::FrameMailbox::Slot& slot);
+
+/// Writes `found`, `quad`, `metrics` and `photo` of `out` for a detection on an image whose stored
+/// size is `width` by `height`, turned upright by `rotation`. `quad` (TL, TR, BR, BL, normalized
+/// in the upright image) is reported only when `found`; metrics are measured against `bounds`
+/// (the visible region), photometrics on `luma` (stored orientation, same size) inside the quad's
+/// bounding box when found, else inside `bounds`. Clears `error`. Allocation-free.
+void measureDetection(bool found, const ::rnscanner::Quad& quad, int width, int height,
+                      ::rnscanner::Rotation rotation, const ::rnscanner::Rect& bounds,
+                      const ::rnscanner::Plane& luma, FrameResult& out);
+
+/// Straightens `quad` of an upright image into a new RGBA buffer and applies `filter`. The
+/// capture path: allocates. Throws when the pixels cannot be read or the quad is not valid.
+WarpedImage warp(margelo::nitro::image::HybridImageSpec& image,
+                 const std::tuple<Point, Point, Point, Point>& quad, PageFilter filter);
+
+}  // namespace margelo::nitro::rnscanner
