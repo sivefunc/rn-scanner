@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { frameToView, viewToFrame, visibleRegion } from './coordinates'
+import { frameQuadToPhoto, frameToView, viewToFrame, visibleRegion } from './coordinates'
 
 const frame = { width: 4, height: 3 }
 const view = { width: 900, height: 1600 }
@@ -100,5 +100,31 @@ describe('visibleRegion', () => {
     const r = visibleRegion(portrait, tall, 'cover', true)
     expect(r.x).toBeCloseTo(0.125, 9)
     expect(r.w).toBeCloseTo(0.75, 9)
+  })
+})
+
+describe('frameQuadToPhoto', () => {
+  const quad = [
+    { x: 0.1, y: 0.2 },
+    { x: 0.9, y: 0.1 },
+    { x: 0.8, y: 0.9 },
+    { x: 0.2, y: 0.8 },
+  ] as const
+
+  test('the same quad, corner for corner, when frame and photo share the aspect ratio', () => {
+    const out = frameQuadToPhoto(quad, { width: 720, height: 1280 }, { width: 2160, height: 3840 })
+    out.forEach((p, i) => {
+      expect(p.x).toBeCloseTo(quad[i]?.x as number, 9)
+      expect(p.y).toBeCloseTo(quad[i]?.y as number, 9)
+    })
+  })
+
+  test('a 9:16 frame sits in the middle 75 % of a 3:4 photo, full height', () => {
+    const out = frameQuadToPhoto(quad, { width: 720, height: 1280 }, { width: 3024, height: 4032 })
+    // The frame is 0.5625 / 0.75 = 0.75 of the photo's width, centered: x' = 0.125 + 0.75 x.
+    out.forEach((p, i) => {
+      expect(p.x).toBeCloseTo(0.125 + 0.75 * (quad[i]?.x as number), 9)
+      expect(p.y).toBeCloseTo(quad[i]?.y as number, 9)
+    })
   })
 })

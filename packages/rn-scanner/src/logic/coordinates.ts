@@ -1,6 +1,6 @@
 // Mapping between the camera frame (normalized, upright) and the view that shows it (pixels).
 
-import type { Point, Rect } from '../types'
+import type { Point, Quad, Rect } from '../types'
 
 /** A size, in pixels or in any unit shared with its counterpart (only the ratio matters). */
 export interface Size {
@@ -74,4 +74,19 @@ export function visibleRegion(frame: Size, view: Size, mode: FitMode, mirrored: 
     w: clamp(Math.max(a.x, b.x)) - x0,
     h: clamp(Math.max(a.y, b.y)) - y0,
   }
+}
+
+/**
+ * Maps a quad of the upright camera frame, normalized 0..1, to a still photo of the same camera,
+ * normalized 0..1 in the upright photo. Assumes both are centered crops of the sensor and the
+ * photo shows at least the frame's field of view: the frame sits inside the photo as `contain`
+ * places it. The same quad when the aspect ratios match; for a 9:16 frame in a 3:4 photo, x is
+ * squeezed to the photo's middle 75 %.
+ */
+export function frameQuadToPhoto(quad: Quad, frame: Size, photo: Size): Quad {
+  const to = (p: Point): Point => {
+    const v = frameToView(p, frame, photo, 'contain', false)
+    return { x: v.x / photo.width, y: v.y / photo.height }
+  }
+  return [to(quad[0]), to(quad[1]), to(quad[2]), to(quad[3])]
 }
