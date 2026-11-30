@@ -7,6 +7,9 @@
   // Checked with React Native's types through apps/example (see the root tsconfig.json).
   "exclude": [
     "src/index.ts",
+    "src/capture.ts",
+    "src/DocumentScannerView.tsx",
+    "src/Overlay.tsx",
     "src/detector.ts",
     "src/useDocumentDetector.ts",
     "src/useDocumentScanner.ts",

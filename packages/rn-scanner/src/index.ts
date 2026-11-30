@@ -1,11 +1,21 @@
 export { createDocumentDetector, type DetectorOptions, loadDetector } from './detector'
 export { ManifestError, type ModelManifest, parseManifest } from './manifest'
+export type { CaptureOptions, Page } from './capture'
+export { capturePage } from './capture'
+export {
+  DocumentScannerView,
+  type DocumentScannerViewProps,
+  type DocumentScannerViewRef,
+} from './DocumentScannerView'
+export type { OverlayStyle } from './Overlay'
 export type {
   DetectionResult,
   DetectionTimings,
   DocumentDetector,
   FrameInfo,
   FrameResult,
+  PageFilter,
+  WarpedImage,
 } from './specs/DocumentDetector.nitro'
 export type { Photometrics, Point, Quad, QuadMetrics, Rect } from './types'
 export {

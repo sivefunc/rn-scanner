@@ -8,6 +8,9 @@
   // example app (apps/example/tsconfig.json); those types clash with Bun's globals.
   "exclude": [
     "packages/rn-scanner/src/index.ts",
+    "packages/rn-scanner/src/capture.ts",
+    "packages/rn-scanner/src/DocumentScannerView.tsx",
+    "packages/rn-scanner/src/Overlay.tsx",
     "packages/rn-scanner/src/detector.ts",
     "packages/rn-scanner/src/useDocumentDetector.ts",
     "packages/rn-scanner/src/useDocumentScanner.ts",
