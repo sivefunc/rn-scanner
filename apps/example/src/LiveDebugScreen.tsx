@@ -5,7 +5,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native'
 import { type FrameResult, type Point, useDocumentDetector } from 'rn-scanner'
-import { frameToView } from 'rn-scanner/src/logic/coordinates'
 import { assetPath } from './assets'
 import { CameraPreview, useCameraPermission, WEB_FILES } from './platform'
 
@@ -96,8 +95,15 @@ function QuadOverlay({
   size: { width: number; height: number }
 }) {
   if (!result.quad || size.width === 0) return null
-  const frame = { width: result.frame.width, height: result.frame.height }
-  const pts = result.quad.map((p) => frameToView(p, frame, size, 'contain', result.frame.mirrored))
+  // `contain`: the frame scaled to fit inside the view, centered; mirrored like the front preview.
+  const { width, height, mirrored } = result.frame
+  const scale = Math.min(size.width / width, size.height / height)
+  const left = (size.width - width * scale) / 2
+  const top = (size.height - height * scale) / 2
+  const pts = result.quad.map((p) => {
+    const x = left + p.x * width * scale
+    return { x: mirrored ? size.width - x : x, y: top + p.y * height * scale }
+  })
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {pts.map((p, i) => (
