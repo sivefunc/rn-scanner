@@ -74,16 +74,30 @@ export interface ScannerOptions {
   /** A preset or the limits themselves. Default `'balanced'`. */
   readonly quality?: QualityPreset | QualityThresholds
   readonly autoCapture?: {
-    /** Default true. When false, `autoCapture` stays `searching` and `onCapture` is never called. */
+    /**
+     * Default true. When false, `autoCapture` reads `searching`, `onCapture` is never called and
+     * a countdown in progress is dropped; a pause after a capture is kept.
+     */
     readonly enabled?: boolean
     /** 0..1; higher captures sooner (hold 2000 ms at 0, 600 ms at 1). Default 0.7. */
     readonly sensitivity?: number
+    /**
+     * What happens once an automatic capture has finished. Unset (default): auto-capture is
+     * `paused` until the app re-arms it (`reset` of `useDocumentScanner`, `rearm` of the view's
+     * ref), so a page left in view is not taken again. A number of milliseconds: `cooldown` for
+     * that long, counted on the frames' clock from the first result after the capture, then it
+     * re-arms by itself; a page still in view is then taken again after a new countdown. Read
+     * when the capture finishes.
+     */
+    readonly rearmAfterMs?: number
   }
   /**
-   * Called once when the page has been held `ready` long enough, on the JS thread. Take the
-   * picture, then call `reset` (or unmount): until then `autoCapture.state` stays `capturing`.
+   * Called once when the page has been held `ready` long enough, on the JS thread: take the
+   * picture. Return the capture's promise: `autoCapture.state` stays `capturing` until it
+   * settles, then follows `autoCapture.rearmAfterMs`. Any other return value (none, usually)
+   * counts as a capture that finished when `onCapture` returned.
    */
-  readonly onCapture?: () => void
+  readonly onCapture?: () => unknown
   /**
    * The view that shows the camera, for `viewQuad`: its size in pixels, how the camera image fills
    * it, and the size of the preview stream it shows when known (VisionCamera's
@@ -138,7 +152,16 @@ export interface Scanner {
    * so they may change between calls.
    */
   push(result: ScannerInput, options?: ScannerOptions): ScannerUpdate
-  /** Back to {@link INITIAL_SCANNER_STATE}, keeping what was learned of the detection rate. */
+  /**
+   * The capture that the last `fire` started has finished, taken or failed: auto-capture pauses,
+   * or cools down for `autoCapture.rearmAfterMs` of the options last pushed. Returns the state
+   * with `autoCapture` updated. Does nothing if `reset` ran since the fire.
+   */
+  done(): ScannerState
+  /**
+   * Back to {@link INITIAL_SCANNER_STATE}, keeping what was learned of the detection rate.
+   * Re-arms auto-capture after a pause.
+   */
   reset(): void
 }
 
@@ -149,42 +172,71 @@ const ZERO_QUAD: Quad = [
   { x: 0, y: 0 },
 ]
 
+/** `quad` (normalized in `frame`) in pixels of `view`, or null without a view. */
+function toView(
+  quad: Quad,
+  frame: ScannerInput['frame'],
+  view: ScannerOptions['view'],
+): Quad | null {
+  if (!view) return null
+  return quad.map((p) =>
+    frameToView(p, frame, view, view.mode, frame.mirrored, view.preview),
+  ) as unknown as Quad
+}
+
 /**
  * Creates the scanner: stabilizer, quality checks, guidance and auto-capture, in that order,
  * for results at any rate. The stabilizer is rebuilt when the frame's aspect ratio changes
- * (the device turned) and the auto-capture when the sensitivity does.
+ * (the device turned) or the sensitivity does. Results whose frame has no size (an error before
+ * any pixel was read) count as finding nothing and leave the stabilizer alone.
  */
 export function createScanner(): Scanner {
   let state = INITIAL_SCANNER_STATE
   let lastMs = Number.NEGATIVE_INFINITY
   let aspect = 0
   let stabilizer: Stabilizer | null = null
-  let sensitivity = Number.NaN
-  let capture: AutoCapture | null = null
+  let sensitivity = 0.7
+  // One machine for the scanner's life, so a capture that fired stays latched whatever the
+  // options do meanwhile.
+  const capture: AutoCapture = createAutoCapture({ sensitivity })
+  let options: ScannerOptions = {}
 
   function reset() {
     state = INITIAL_SCANNER_STATE
     lastMs = Number.NEGATIVE_INFINITY
     stabilizer?.reset()
-    capture?.reset()
+    capture.reset()
   }
 
   return {
     reset,
-    push(result, options = {}) {
+    done() {
+      capture.done(options.autoCapture?.rearmAfterMs)
+      if (state.autoCapture.state === 'capturing' && capture.state !== 'capturing') {
+        state = { ...state, autoCapture: { state: capture.state, progress: 0 } }
+      }
+      return state
+    },
+    push(result, pushed = {}) {
+      options = pushed
       const tMs = result.frame.timestampMs
       if (tMs < lastMs) reset()
       lastMs = tMs
 
-      const frameAspect = result.frame.width / result.frame.height
+      const { width, height } = result.frame
+      // A 0x0 frame (an error result) would make the aspect NaN, and NaN never compares as a
+      // change, so the stabilizer would be stuck with it: such a result is not pushed at all.
+      const sized = width > 0 && height > 0
+      const frameAspect = width / height
       const wanted = options.autoCapture?.sensitivity ?? 0.7
-      if (stabilizer === null || Math.abs(frameAspect - aspect) > 1e-3 || wanted !== sensitivity) {
+      if (
+        sized &&
+        (stabilizer === null || !(Math.abs(frameAspect - aspect) <= 1e-3) || wanted !== sensitivity)
+      ) {
         aspect = frameAspect
         stabilizer = createStabilizer({ aspect, windowMs: stabilityWindowMs(wanted) })
       }
-      if (capture === null || wanted !== sensitivity) {
-        capture = createAutoCapture({ sensitivity: wanted })
-      }
+      if (wanted !== sensitivity) capture.setSensitivity(wanted)
       sensitivity = wanted
 
       const detection: Detection = {
@@ -193,18 +245,23 @@ export function createScanner(): Scanner {
         confidence: result.confidence,
         peaks: result.peaks as unknown as Detection['peaks'],
       }
-      const stable = stabilizer.push(detection, tMs)
+      const stable = sized && stabilizer ? stabilizer.push(detection, tMs) : null
       const enabled = options.autoCapture?.enabled ?? true
 
       let next: ScannerState
       let fresh = true
-      if (stable.quad === null) {
+      if (stable === null || stable.quad === null) {
         next = { ...INITIAL_SCANNER_STATE, confidence: result.confidence }
       } else if (stable.stale) {
         // The detector found nothing and the stabilizer repeats the last detection: so does the
-        // guidance (the metrics of nothing mean nothing), but it may not fire a capture.
+        // guidance (the metrics of nothing mean nothing), but it may not fire a capture. The view
+        // may have changed since: the retained quad is mapped to the current one.
         fresh = false
-        next = { ...state, confidence: result.confidence }
+        next = {
+          ...state,
+          viewQuad: state.displayQuad && toView(state.displayQuad, result.frame, options.view),
+          confidence: result.confidence,
+        }
       } else {
         const q = options.quality ?? 'balanced'
         const thresholds = typeof q === 'string' ? QUALITY_PRESETS[q] : q
@@ -215,16 +272,11 @@ export function createScanner(): Scanner {
           stability: stable.stability,
           thresholds,
         })
-        const { view } = options
         const display = stable.displayQuad as Quad
         next = {
           quad: stable.quad,
           displayQuad: display,
-          viewQuad: view
-            ? (display.map((p) =>
-                frameToView(p, result.frame, view, view.mode, result.frame.mirrored, view.preview),
-              ) as unknown as Quad)
-            : null,
+          viewQuad: toView(display, result.frame, options.view),
           confidence: result.confidence,
           stability: stable.stability,
           guidance: primary,
@@ -240,6 +292,9 @@ export function createScanner(): Scanner {
         const r = capture.update(next.guidance, tMs, fresh)
         autoCapture = { state: r.state, progress: r.progress }
         fire = r.fire
+      } else {
+        // Time while off does not count toward a countdown.
+        capture.cancel()
       }
       state = { ...next, autoCapture }
       return { state, fire }

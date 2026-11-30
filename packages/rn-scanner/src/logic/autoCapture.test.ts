@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { createAutoCapture } from './autoCapture'
 
-// Default sensitivity 0.7 -> hold 1020 ms; cooldown 1500 ms. Frames every 30 ms.
+// Default sensitivity 0.7 -> hold 1020 ms. Frames every 30 ms.
 const HOLD = 1020
 
 describe('createAutoCapture', () => {
@@ -96,13 +96,39 @@ describe('createAutoCapture', () => {
     }
   })
 
-  test('after done, cooldown blocks for 1500 ms on the update clock, then a fresh countdown', () => {
+  /** A machine that has just fired, and the time of the fire. */
+  function fired(t0 = 1.7e12) {
     const a = createAutoCapture()
-    // Epoch milliseconds: the cooldown only uses the times given to update.
-    let t = 1.7e12
+    let t = t0
     while (!a.update('ready', t).fire) t += 30
+    return { a, t }
+  }
+
+  test('after done, paused until reset: a page left in view is not taken again', () => {
+    const { a, t } = fired()
     expect(a.update('ready', t + 30).state).toBe('capturing')
     a.done()
+    expect(a.state).toBe('paused')
+    for (let u = t + 60; u < t + 60_000; u += 30) {
+      expect(a.update('ready', u)).toEqual({ state: 'paused', progress: 0, fire: false })
+    }
+    // Re-armed: a new countdown, which fires after a full hold.
+    a.reset()
+    const from = t + 60_000
+    expect(a.update('ready', from)).toEqual({ state: 'countdown', progress: 0, fire: false })
+    let firedAt = -1
+    for (let u = from + 30; firedAt < 0 && u < from + 3000; u += 30) {
+      if (a.update('ready', u).fire) firedAt = u
+    }
+    expect(firedAt).toBeGreaterThanOrEqual(from + HOLD)
+    expect(firedAt).toBeLessThan(from + HOLD + 30)
+  })
+
+  test('done(rearmAfterMs) cools down on the update clock, then a fresh countdown', () => {
+    // Epoch milliseconds: the cooldown only uses the times given to update.
+    const { a, t } = fired()
+    a.done(1500)
+    // The cooldown starts at the first update after done.
     const doneAt = t + 100
     for (let u = doneAt; u < doneAt + 1500; u += 30) {
       const r = a.update('ready', u)
@@ -112,10 +138,45 @@ describe('createAutoCapture', () => {
     const after = a.update('ready', doneAt + 1500)
     expect(after.state).toBe('countdown')
     expect(after.fire).toBe(false)
-    let fired = false
+    let fired2 = false
     for (let u = doneAt + 1530; u <= doneAt + 1500 + HOLD; u += 30)
-      fired ||= a.update('ready', u).fire
-    expect(fired).toBe(true)
+      fired2 ||= a.update('ready', u).fire
+    expect(fired2).toBe(true)
+  })
+
+  test('done does nothing unless capturing; a reset during the capture wins', () => {
+    const a = createAutoCapture()
+    a.update('ready', 0)
+    a.done()
+    expect(a.state).toBe('countdown')
+    const f = fired()
+    f.a.reset()
+    f.a.done()
+    expect(f.a.state).toBe('searching')
+  })
+
+  test('cancel drops a countdown but keeps a capture that fired and a pause', () => {
+    const a = createAutoCapture()
+    for (let t = 0; t < 900; t += 30) a.update('ready', t)
+    a.cancel()
+    expect(a.state).toBe('searching')
+    // 300 ms later (within the grace period): the 870 ms counted before are gone.
+    expect(a.update('ready', 1200)).toEqual({ state: 'countdown', progress: 0, fire: false })
+    const f = fired()
+    f.a.cancel()
+    expect(f.a.state).toBe('capturing')
+    f.a.done()
+    f.a.cancel()
+    expect(f.a.update('ready', f.t + 5000).state).toBe('paused')
+  })
+
+  test('setSensitivity changes the hold but keeps a capture latched', () => {
+    const a = createAutoCapture()
+    for (let t = 0; t < 600; t += 50) a.update('ready', t)
+    a.setSensitivity(1)
+    expect(a.update('ready', 600).fire).toBe(true)
+    a.setSensitivity(0)
+    expect(a.update('ready', 650)).toEqual({ state: 'capturing', progress: 1, fire: false })
   })
 
   test('sensitivity sets the hold time', () => {

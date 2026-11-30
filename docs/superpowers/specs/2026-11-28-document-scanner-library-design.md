@@ -162,8 +162,11 @@ Built-in providers are separate npm packages so apps only download what they use
   thresholds set by the app; named presets (`balanced`, `strict`, `permissive`).
 - `guidance`: one primary status + all failing checks:
   `no-document | partial | too-far | too-close | bad-angle | too-dark | glare | blurred | moving | hold-still | ready`.
-- `autoCapture`: state machine (searching → locking → countdown → capture → cooldown) with
-  progress 0..1 for the UI; one `sensitivity` knob maps to hold duration.
+- `autoCapture`: state machine (searching → locking → countdown → capturing → paused, or
+  cooldown with `rearmAfterMs`) with progress 0..1 for the UI; one `sensitivity` knob maps to hold
+  duration. After an automatic capture it stays paused until the app re-arms it (`reset` of the
+  hook, `rearm` of the view's ref), so a page left in view is not taken twice; `rearmAfterMs`
+  re-arms it by itself after that delay instead (decided 2026-11-30).
 - `coordinates`: normalized upright-frame space ↔ preview view space (cover/contain), mirrored.
 - Runs on the JS thread at detection rate (5–30 Hz); no worklets needed.
 

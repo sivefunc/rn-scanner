@@ -28,7 +28,10 @@ export type ScannerDetector = Pick<DocumentDetector, 'setOnResult' | 'setVisible
 export interface DocumentScanner {
   /** The latest state. */
   readonly state: ScannerState
-  /** Forgets the document and the countdown, after a capture for instance. */
+  /**
+   * Forgets the document and the countdown. Re-arms auto-capture: after an automatic capture it
+   * stays `paused` until this is called (unless `autoCapture.rearmAfterMs` is set).
+   */
   reset(): void
 }
 
@@ -51,9 +54,14 @@ export function useDocumentScanner(
   latest.current = options
 
   useEffect(() => {
+    let active = true
+    // The capture `onCapture` started has finished: pause or cool down (see `rearmAfterMs`).
+    const finished = () => {
+      if (active) setState(scanner.done())
+    }
     // What the detector measures against; it starts as the whole frame.
     let applied = WHOLE_FRAME
-    return subscribeToResults(detector, (result) => {
+    const unsubscribe = subscribeToResults(detector, (result) => {
       // The part of the frame the preview shows, so a page cut off by its edge is `partial`. It
       // follows the view and the frame size, which only the first result tells; that result
       // itself was measured against the whole frame.
@@ -68,8 +76,12 @@ export function useDocumentScanner(
       }
       const { state: next, fire } = scanner.push(result, latest.current)
       setState(next)
-      if (fire) latest.current.onCapture?.()
+      if (fire) Promise.resolve(latest.current.onCapture?.()).then(finished, finished)
     })
+    return () => {
+      active = false
+      unsubscribe()
+    }
   }, [detector, scanner])
 
   const reset = useCallback(() => {
