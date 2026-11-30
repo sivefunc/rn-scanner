@@ -68,7 +68,9 @@ export class WebDocumentDetector {
 
   /**
    * Starts the worker if needed, then loads the WebAssembly core and the model in it. Replaces
-   * any model loaded before.
+   * any model loaded before, which keeps working while this one loads and stays when this one
+   * fails, as on iOS and Android. Calls are ordered: one superseded by a later `configure` before
+   * it finished rejects without replacing anything (a `release` rejects it too).
    *
    * @param model     What the model expects, from its manifest (`loadDetector` builds it).
    * @param modelPath URL of the `.onnx` file; a relative URL is resolved against the page.
@@ -81,13 +83,14 @@ export class WebDocumentDetector {
         'rn-scanner: on the web, pass the URLs of core.wasm and of ONNX Runtime Web (options.web)',
       )
     }
-    this.configured = false
     // The worker's `blob:` URL is no base for relative URLs: resolve them against the page here.
     const urls = absoluteUrls(modelPath, files, globalThis.location.href)
     const value = (await this.request(
       { type: 'configure', id: 0, model, ...urls },
       [],
     )) as Configured
+    // The worker answers configures in the order they were made and replaces its model only for
+    // the newest, so a reply that resolves is the model the worker now runs.
     this.coreVersion = value.coreVersion
     this.backend = value.backend
     this.configured = true
@@ -105,7 +108,7 @@ export class WebDocumentDetector {
    */
   async detectImage(image: WebImage, crop?: Rect): Promise<FrameResult> {
     try {
-      // `configured` too: after a failed configure the worker may still hold the previous model.
+      // `configured` too: a worker that never loaded a model has no engine.
       const worker = this.worker
       if (!worker || !this.configured) {
         return failure('no model is loaded: call configure() first', NO_FRAME)

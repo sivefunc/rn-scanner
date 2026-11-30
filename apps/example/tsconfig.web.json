@@ -4,6 +4,12 @@
   "compilerOptions": {
     "moduleSuffixes": [".web", ""]
   },
-  // The detector's worker is built into a separate script (`bun run web:build`), not imported.
-  "include": ["**/*.ts", "**/*.tsx", "../../packages/rn-scanner/src/web/worker.ts"]
+  // The detector's worker is built into a separate script (`bun run web:build`), not imported. The
+  // web detector's Bun test needs the DOM types too.
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    "../../packages/rn-scanner/src/web/worker.ts",
+    "../../packages/rn-scanner/src/detector.web.test.ts"
+  ]
 }

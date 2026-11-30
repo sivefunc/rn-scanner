@@ -15,6 +15,11 @@ import type { Configured, WorkerMessage, WorkerRequest } from './protocol'
 
 let engine: Engine | null = null
 let queue: Promise<void> = Promise.resolve()
+// The id of the newest configure request that has arrived, set as it arrives (before the queue
+// reaches it): a configure that a newer one has superseded neither loads nor replaces `engine`,
+// as native's LoadGate (HybridDocumentDetector.cpp). Ids grow with each request of the detector.
+let newestConfigure = 0
+const SUPERSEDED = 'superseded by a later configure() or release()'
 
 // One canvas for every image, resized when the size changes. Drawing into a 2D canvas and reading
 // it back is the way to get RGBA pixels from a VideoFrame or an ImageBitmap that every browser
@@ -74,10 +79,12 @@ async function createSession(modelBytes: Uint8Array) {
 }
 
 async function configure(
+  id: number,
   model: DetectorModel,
   modelUrl: string,
   files: { coreWasm: string; ortWasm: string },
 ): Promise<Configured> {
+  if (id !== newestConfigure) throw new Error(SUPERSEDED)
   // One thread: more need SharedArrayBuffer (a cross-origin isolated page) and start workers
   // from ONNX Runtime's own script URL, which this worker (a `blob:` URL) does not have.
   ort.env.wasm.numThreads = 1
@@ -100,6 +107,7 @@ async function configure(
   const { session, backend } = model$
   try {
     checkModelShapes(model, session.inputMetadata, session.outputMetadata)
+    if (id !== newestConfigure) throw new Error(SUPERSEDED)
   } catch (e) {
     await session.release()
     throw e
@@ -138,7 +146,7 @@ async function handle(request: WorkerRequest): Promise<void> {
     case 'configure': {
       const { id, model, modelUrl, files } = request
       try {
-        post({ type: 'reply', id, value: await configure(model, modelUrl, files) })
+        post({ type: 'reply', id, value: await configure(id, model, modelUrl, files) })
       } catch (e) {
         post({ type: 'reply', id, error: messageOf(e) })
       }
@@ -184,5 +192,6 @@ function info(pixels: Pixels | null, timestampMs: number) {
 
 self.onmessage = (event: MessageEvent<WorkerRequest>) => {
   const request = event.data
+  if (request.type === 'configure') newestConfigure = request.id
   queue = queue.then(() => handle(request))
 }

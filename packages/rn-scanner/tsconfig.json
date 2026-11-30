@@ -20,6 +20,7 @@
     // Browser code, checked with the DOM types through apps/example/tsconfig.web.json.
     "src/**/*.web.ts",
     "src/**/*.web.tsx",
+    "src/**/*.web.test.ts",
     "src/web/worker.ts",
     "src/web/protocol.ts"
   ]

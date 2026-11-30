@@ -1,0 +1,104 @@
+/// <reference types="bun" />
+// The web detector's main-thread side against a fake worker: configure's ordering and what a
+// failed configure keeps, as native's HybridDocumentDetector (see its header).
+import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test'
+import type { DetectorModel } from './types'
+import type { WorkerRequest } from './web/protocol'
+
+// The prebuilt worker script is not needed (and may not be built): the Worker is a fake.
+mock.module('../wasm/worker-source.js', () => ({ default: '' }))
+
+/** The fake worker of the detector under test: what it was sent, and a way to answer. */
+let latestWorker: FakeWorker | null = null
+const worker = (): FakeWorker => {
+  if (!latestWorker) throw new Error('no worker was started')
+  return latestWorker
+}
+
+class FakeWorker {
+  onmessage: ((event: { data: unknown }) => void) | null = null
+  onerror: ((event: unknown) => void) | null = null
+  readonly sent: WorkerRequest[] = []
+  constructor() {
+    latestWorker = this
+  }
+  postMessage(message: WorkerRequest) {
+    this.sent.push(message)
+  }
+  terminate() {}
+  /** Answers request `id` the way worker.ts does. */
+  reply(id: number, value: unknown, error?: string) {
+    this.onmessage?.({
+      data: error === undefined ? { type: 'reply', id, value } : { type: 'reply', id, error },
+    })
+  }
+  configureIds() {
+    return this.sent.flatMap((m) => (m.type === 'configure' ? [m.id] : []))
+  }
+}
+
+const saved = { Worker: globalThis.Worker, location: globalThis.location }
+beforeAll(() => {
+  Object.assign(globalThis, { Worker: FakeWorker, location: { href: 'https://example.test/' } })
+})
+afterAll(() => {
+  Object.assign(globalThis, saved)
+})
+
+const MODEL = {} as DetectorModel
+const FILES = { coreWasm: 'core.wasm', ortWasm: 'ort.wasm' }
+const frame = () => ({ close() {} }) as unknown as ImageBitmap
+const settle = () => new Promise((r) => setTimeout(r, 0))
+
+async function detector() {
+  const { createDocumentDetector } = await import('./detector.web')
+  return createDocumentDetector()
+}
+
+describe('WebDocumentDetector.configure', () => {
+  test('a failed configure keeps the model loaded before, which runs meanwhile', async () => {
+    const d = await detector()
+    const first = d.configure(MODEL, 'a.onnx', FILES)
+    const [a = 0] = worker().configureIds()
+    worker().reply(a, { coreVersion: '1', backend: 'wasm' })
+    await first
+    const second = d.configure(MODEL, 'b.onnx', FILES)
+    // While the new model loads, frames still go to the worker's current one.
+    expect(d.enqueue(frame())).toBe(true)
+    worker().onmessage?.({ data: { type: 'frame', result: {} } })
+    const [, b = 0] = worker().configureIds()
+    worker().reply(b, undefined, 'cannot fetch b.onnx: HTTP 404')
+    await expect(second).rejects.toThrow('HTTP 404')
+    expect(d.enqueue(frame())).toBe(true)
+    expect(d.coreVersion).toBe('1')
+    expect(d.backend).toBe('wasm')
+  })
+
+  test('overlapping configures: the superseded one rejects and changes nothing', async () => {
+    const d = await detector()
+    const first = d.configure(MODEL, 'a.onnx', FILES)
+    const second = d.configure(MODEL, 'b.onnx', FILES)
+    const [a = 0, b = 0] = worker().configureIds()
+    // The worker refuses the older one (worker.ts), then loads the newer one.
+    worker().reply(a, undefined, 'superseded by a later configure() or release()')
+    await expect(first).rejects.toThrow('superseded')
+    expect(d.enqueue(frame())).toBe(false)
+    expect(d.backend).toBeNull()
+    worker().reply(b, { coreVersion: '1', backend: 'webgpu' })
+    await second
+    expect(d.backend).toBe('webgpu')
+    expect(d.enqueue(frame())).toBe(true)
+  })
+
+  test('release rejects a configure in flight and nothing is loaded after it', async () => {
+    const d = await detector()
+    const first = d.configure(MODEL, 'a.onnx', FILES)
+    const w = worker()
+    d.release()
+    await expect(first).rejects.toThrow('released')
+    w.reply(w.configureIds()[0] ?? 0, { coreVersion: '1', backend: 'wasm' })
+    await settle()
+    expect(d.enqueue(frame())).toBe(false)
+    expect(d.backend).toBeNull()
+  })
+})
