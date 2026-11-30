@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <rnscanner/preprocess.hpp>
 #include <rnscanner/types.hpp>
 #include <string>
@@ -40,9 +41,11 @@ class HybridDocumentDetector : public HybridDocumentDetectorSpec {
   std::shared_ptr<Promise<void>> configure(const DetectorModel& model,
                                            const std::string& modelPath) override;
 
-  /// Detects the document in an upright image, off the calling thread. Never rejects.
+  /// Detects the document in an upright image, off the calling thread, feeding the model `crop`
+  /// (normalized, clamped to the image) or the whole image. Never rejects.
   std::shared_ptr<Promise<FrameResult>> detectImage(
-      const std::shared_ptr<margelo::nitro::image::HybridImageSpec>& image) override;
+      const std::shared_ptr<margelo::nitro::image::HybridImageSpec>& image,
+      const std::optional<Rect>& crop) override;
 
   /// Straightens the quad of an upright image into a new RGBA buffer and applies the filter, on
   /// Nitro's thread pool. Needs no model and takes no lock. Rejects when the pixels cannot be read
@@ -85,9 +88,13 @@ class HybridDocumentDetector : public HybridDocumentDetectorSpec {
     ::rnscanner::Rotation rotation;
     ::rnscanner::Rect bounds;
     ::rnscanner::Plane luma;
+    /// What the model sees; unset: `bounds` if the manifest crops to the visible region, else the
+    /// whole image.
+    std::optional<::rnscanner::Rect> crop = std::nullopt;
   };
 
-  FrameResult detect(margelo::nitro::image::HybridImageSpec& image);
+  FrameResult detect(margelo::nitro::image::HybridImageSpec& image,
+                     const std::optional<Rect>& crop);
   /// Runs the model and the measurements on `in`, writing every field of `out` but `frame`.
   /// Locks `mutex_`. Allocation-free once `out` has held a result (error results allocate).
   void analyze(const Input& in, FrameResult& out);

@@ -34,6 +34,14 @@ const OVERLAY: OverlayStyle = {
   },
 }
 
+/** How the page's corners were found, for the result screen. */
+const SOURCES: Record<Page['quadSource'], string> = {
+  'around-live': 'Found on the photo, around the live quad',
+  'whole-photo': 'Found on the whole photo',
+  live: 'Not found on the photo: live quad',
+  none: 'Nothing found: whole photo',
+}
+
 /** The captured page, how long the capture took, and a way back to the camera. */
 function Result({ page, ms, onDone }: { page: Page; ms: number | null; onDone: () => void }) {
   return (
@@ -41,10 +49,7 @@ function Result({ page, ms, onDone }: { page: Page; ms: number | null; onDone: (
       <Image source={{ uri: page.croppedUri }} style={styles.fill} resizeMode="contain" />
       <View style={styles.panel}>
         <Text style={styles.text}>
-          {page.redetected
-            ? 'Found on the photo'
-            : 'Not found on the photo: live quad or whole photo'}{' '}
-          · {page.filter} · {page.detectorId}
+          {SOURCES[page.quadSource]} · {page.filter} · {page.detectorId}
           {ms !== null ? ` · ${ms.toFixed(0)} ms` : ''}
         </Text>
         <Pressable style={styles.button} onPress={onDone}>

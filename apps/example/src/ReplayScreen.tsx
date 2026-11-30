@@ -69,7 +69,10 @@ function Replay({ modelPath, frames }: { modelPath: string; frames: Image[] }) {
           <View style={styles.panel}>
             <Text style={styles.text}>
               Frame {index + 1}/{frames.length} ·{' '}
-              {page.redetected ? 'found on the image' : 'not found on the image'} · {page.filter}
+              {page.quadSource === 'around-live' || page.quadSource === 'whole-photo'
+                ? `found on the image (${page.quadSource})`
+                : 'not found on the image'}{' '}
+              · {page.filter}
             </Text>
             <Pressable style={styles.button} onPress={() => setPage(null)}>
               <Text style={styles.buttonText}>Scan again</Text>

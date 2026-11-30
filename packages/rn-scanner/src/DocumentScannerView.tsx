@@ -21,7 +21,6 @@ import {
 import { type Image, NativeNitroImage } from 'react-native-nitro-image'
 import { callback } from 'react-native-nitro-modules'
 import {
-  CommonResolutions,
   NativePreviewView,
   type Size,
   type TorchMode,
@@ -29,7 +28,14 @@ import {
   usePhotoOutput,
   usePreviewOutput,
 } from 'react-native-vision-camera'
-import { type CaptureOptions, capturePage, type Page, pageFromImage } from './capture'
+import {
+  type CaptureOptions,
+  type CaptureSettings,
+  capturePage,
+  type Page,
+  pageFromImage,
+  photoResolution,
+} from './capture'
 import type { ModelManifest } from './manifest'
 import { visibleRegion } from './logic'
 import { Overlay, type OverlayStyle } from './Overlay'
@@ -38,13 +44,6 @@ import type { DocumentDetector, FrameResult, PageFilter } from './specs/Document
 import { useDocumentDetector } from './useDocumentDetector'
 import { useDocumentScanner } from './useDocumentScanner'
 import { useReplaySource } from './useReplaySource'
-
-/**
- * Photo output options, a module constant (VisionCamera rebuilds the session when their identity
- * changes). 4:3 like the frames (`useDocumentDetector`) and Android's preview, so the photo shows
- * what the user and the detector saw and the live quad maps to it unchanged.
- */
-const PHOTO_OUTPUT_OPTIONS = { targetResolution: CommonResolutions.UHD_4_3 } as const
 
 /** What the `ref` of `DocumentScannerView` gives. */
 export interface DocumentScannerViewRef {
@@ -78,6 +77,11 @@ export interface DocumentScannerViewProps {
   readonly quality?: ScannerOptions['quality']
   /** The look of captured pages. Default `'color'`. */
   readonly filter?: PageFilter
+  /**
+   * How a capture finds the page on the photo and the photo's size (see `CaptureSettings`).
+   * Default: search around the live quad, then the whole photo; a photo of about 5 MP.
+   */
+  readonly capture?: CaptureSettings
   /** Look of the default overlay. Ignored with `renderOverlay`. */
   readonly overlay?: OverlayStyle
   /**
@@ -129,6 +133,7 @@ function useScannerCore(
   {
     manifest,
     filter = 'color',
+    capture: captureSettings,
     quality,
     autoCapture,
     onDetection,
@@ -142,20 +147,40 @@ function useScannerCore(
   const view = useMemo(() => ({ ...size, mode: 'cover' as const, preview }), [size, preview])
 
   // The latest props and live values, read by the stable `capture` and the scanner's callbacks.
-  const latest = useRef({ filter, onCapture, onDetection, onError, result, manifest, takePage })
-  latest.current = { filter, onCapture, onDetection, onError, result, manifest, takePage }
+  const latest = useRef({
+    filter,
+    captureSettings,
+    onCapture,
+    onDetection,
+    onError,
+    result,
+    manifest,
+    takePage,
+  })
+  latest.current = {
+    filter,
+    captureSettings,
+    onCapture,
+    onDetection,
+    onError,
+    result,
+    manifest,
+    takePage,
+  }
   const stateRef = useRef<ScannerState | null>(null)
   const running = useRef<Promise<Page> | null>(null)
 
   const capture = useCallback((): Promise<Page> => {
     if (running.current) return running.current
-    const { filter, result, manifest, takePage } = latest.current
+    const { filter, captureSettings, result, manifest, takePage } = latest.current
     const quad = stateRef.current?.quad ?? null
     const live =
       quad && result
         ? { quad, frame: { width: result.frame.width, height: result.frame.height } }
         : null
     const promise = takePage({
+      redetect: captureSettings?.redetect,
+      margin: captureSettings?.margin,
       filter,
       detectorId: `${manifest.id}@${manifest.version}`,
       live,
@@ -209,9 +234,14 @@ function renderOverlayOf(
 }
 
 function CameraScanner(props: DocumentScannerViewProps) {
-  const { manifest, modelPath, isActive = true, onError, style } = props
+  const { manifest, modelPath, isActive = true, onError, style, capture } = props
   const { detector, frameOutput, result, error } = useDocumentDetector({ manifest, modelPath })
-  const photoOutput = usePhotoOutput(PHOTO_OUTPUT_OPTIONS)
+  // 4:3 like the frames (`useDocumentDetector`) and Android's preview, so the photo shows what the
+  // user and the detector saw and the live quad maps to it unchanged. usePhotoOutput compares the
+  // size by value, so a new object per render does not rebuild the session.
+  const photoOutput = usePhotoOutput({
+    targetResolution: photoResolution(capture?.photoSize),
+  })
   // Our own preview output rather than <Camera>'s, to read the resolution the session gave it:
   // the preview is a separate stream, often of another aspect ratio than the frames (Android
   // picks 4:3 for it), and the overlay must know which part of the frames it shows.

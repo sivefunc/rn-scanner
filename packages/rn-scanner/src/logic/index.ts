@@ -31,3 +31,10 @@ export {
   type Stabilizer,
   type StabilizerOptions,
 } from './stabilizer'
+export {
+  cropAround,
+  DEFAULT_REDETECT_MARGIN,
+  findPageQuad,
+  type QuadSource,
+  type RedetectMode,
+} from './redetect'
