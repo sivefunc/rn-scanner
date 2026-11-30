@@ -133,8 +133,10 @@ warp, enhance. Built three ways: into the RN module (Android CMake, iOS podspec)
 - ORT: C++ API, CPU execution provider by default, graph optimization `all`, intra-op threads
   configurable. Other execution providers (XNNPACK, CoreML EP) are opt-in per model manifest,
   never assumed (XNNPACK was ~40% slower on a Helio G99-class device in a prototype).
-- `AppleVisionDetector` (iOS only, Swift HybridObject, opt-in provider, never the default): same
+- `AppleVisionDetector` (iOS only, C++ HybridObject, opt-in provider, never the default): same
   TS-facing contract, uses `VNDetectDocumentSegmentationRequest` on the frame's `CVPixelBuffer`.
+  C++ like the default detector (approach A), so it shares the core's measurements, frame copy and
+  perspective warp; only the Vision calls are Objective-C++.
   Its results differ from the ONNX model's; apps choosing it trade parity for no bundled model.
 
 ### 5.3 Model providers (manifest + decoder)
