@@ -35,3 +35,11 @@ find_package(react-native-vision-camera REQUIRED)
 target_include_directories(RnScanner PRIVATE src/main/cpp ../cpp "${RNSCANNER_ORT_DIR}/headers")
 target_link_libraries(RnScanner rnscanner_core ${ONNXRUNTIME_LIB}
                       react-native-nitro-image::NitroImage react-native-vision-camera::VisionCamera)
+
+# ONNX Runtime's telemetry (android/build.gradle, `RnScanner_enableOrtTelemetry`): OFF by default,
+# and then OrtSession.cpp turns it off. ON only when the app opts in.
+option(RNSCANNER_ORT_TELEMETRY "Leave ONNX Runtime's telemetry on" OFF)
+if(RNSCANNER_ORT_TELEMETRY)
+  target_compile_definitions(RnScanner PRIVATE RNSCANNER_ORT_TELEMETRY=1)
+endif()
+message(STATUS "rn-scanner: ONNX Runtime telemetry ${RNSCANNER_ORT_TELEMETRY}")

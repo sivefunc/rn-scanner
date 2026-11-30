@@ -3,7 +3,9 @@
   The ONNX Runtime AAR (onnxruntime-android 1.31.1) declares a telemetry ContentProvider
   (ai.onnxruntime.TelemetryInitializer) that starts with the app; it is removed here. A merge rule
   marker acts on the manifests of lower priority, and the merger ranks a library above its
-  dependencies, so this marker removes the AAR's provider.
+  dependencies, so this marker removes the AAR's provider. An app that sets
+  RnScanner_enableOrtTelemetry=true gets src/ortTelemetry/AndroidManifest.xml instead, which keeps
+  it (android/build.gradle).
   https://developer.android.com/build/manage-manifests#merge_priorities
   https://developer.android.com/build/manage-manifests#node_markers
 

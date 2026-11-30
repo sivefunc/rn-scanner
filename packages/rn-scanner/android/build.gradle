@@ -26,6 +26,20 @@ def ortVersion = "1.31.1"
 def ortAarSha256 = "d4d50660300ed2c4f38ffdfd5ab5bfa3a22f995f282dda24f42ea3ea55467b49"
 def ortDir = layout.buildDirectory.dir("onnxruntime").get().asFile
 
+// ONNX Runtime's telemetry, off unless the app sets `RnScanner_enableOrtTelemetry=true` in its
+// gradle.properties (or `-P` on the command line). It is a build-time switch, so an app's choice
+// cannot change at run time. Read with findProperty: the app's root gradle.properties and `ext`
+// are visible from this project. Its value reaches the C++ code as RNSCANNER_ORT_TELEMETRY
+// (CMakeLists.txt, OrtSession.cpp) and picks the manifest below. iOS: the Podfile's
+// `$RnScannerEnableOrtTelemetry` (RnScanner.podspec). Pattern of react-native-vision-camera 4's
+// `VisionCamera_enableFrameProcessors`.
+def enableOrtTelemetry =
+  Boolean.parseBoolean("${project.findProperty("RnScanner_enableOrtTelemetry") ?: false}")
+if (enableOrtTelemetry) {
+  logger.warn("[rn-scanner] RnScanner_enableOrtTelemetry is true: " +
+    "ONNX Runtime's telemetry is left on.")
+}
+
 configurations {
   // The AAR file itself, unpacked by `extractOrt` for CMake.
   onnxruntimeAar
@@ -48,7 +62,8 @@ android {
         // Flexible page sizes: 16 KB aligned ELF segments, required by Android 15+ devices with
         // 16 KB pages (https://developer.android.com/guide/practices/page-sizes).
         arguments "-DANDROID_STL=c++_shared", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
-          "-DRNSCANNER_ORT_DIR=${ortDir}"
+          "-DRNSCANNER_ORT_DIR=${ortDir}",
+          "-DRNSCANNER_ORT_TELEMETRY=${enableOrtTelemetry ? "ON" : "OFF"}"
         abiFilters(*reactNativeArchitectures())
       }
     }
@@ -83,6 +98,16 @@ android {
       "**/libreact_nativemodule_core.so",
       "**/libjscexecutor.so"
     ]
+  }
+
+  sourceSets {
+    main {
+      // The main manifest removes ONNX Runtime's telemetry provider; with telemetry on, a manifest
+      // without that marker keeps the AAR's provider as it is.
+      if (enableOrtTelemetry) {
+        manifest.srcFile "src/ortTelemetry/AndroidManifest.xml"
+      }
+    }
   }
 
   buildFeatures {

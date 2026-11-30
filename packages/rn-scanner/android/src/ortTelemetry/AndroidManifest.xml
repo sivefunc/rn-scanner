@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Used instead of src/main/AndroidManifest.xml only when the app sets
+  RnScanner_enableOrtTelemetry=true (android/build.gradle): it has no marker, so the ONNX Runtime
+  AAR's telemetry provider (ai.onnxruntime.TelemetryInitializer) stays in the app's manifest.
+-->
+<manifest />

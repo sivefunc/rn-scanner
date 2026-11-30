@@ -29,11 +29,20 @@ size_t elementCount(const std::vector<int64_t>& shape) {
 // The variable and the environment are per process, so this also covers other ONNX Runtime users
 // in the same app. setenv runs once, before any ONNX Runtime thread that could read it.
 // https://onnxruntime.ai/docs/api/c/struct_ort_api.html (DisableTelemetryEvents)
+//
+// RNSCANNER_ORT_TELEMETRY is defined only when the app opts in at build time
+// (`RnScanner_enableOrtTelemetry=true` in gradle.properties on Android,
+// `$RnScannerEnableOrtTelemetry = true` in the Podfile on iOS); then ONNX Runtime keeps its own
+// default and this code leaves the variable and the environment untouched.
 Ort::Env environment() {
+#ifndef RNSCANNER_ORT_TELEMETRY
   static std::once_flag telemetryOff;
   std::call_once(telemetryOff, [] { setenv("ORT_DISABLE_TELEMETRY", "1", 1); });
+#endif
   Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "rn-scanner");
+#ifndef RNSCANNER_ORT_TELEMETRY
   env.DisableTelemetryEvents();
+#endif
   return env;
 }
 
