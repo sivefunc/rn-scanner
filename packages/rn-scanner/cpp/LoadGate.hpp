@@ -16,6 +16,7 @@ namespace rnscanner {
 /// calling thread, under the gate's lock: they must not call the gate.
 class LoadGate {
  public:
+  /// Identifies one load, from `begin`; larger is newer. Never wraps in practice (64 bits).
   using Ticket = std::uint64_t;
 
   /// A ticket for a new load; every ticket handed out before is stale from now on.

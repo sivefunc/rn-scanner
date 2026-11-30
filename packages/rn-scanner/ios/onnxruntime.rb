@@ -57,16 +57,20 @@ module RnScannerOnnxRuntime
 
     Pod::UI.puts "[rn-scanner] Downloading ONNX Runtime #{VERSION} for iOS (160 MB) from #{NUPKG_URL}"
     # One partial file per process, so concurrent installs do not write or rename each other's.
+    # Removed whatever happens (a failed download leaves none behind); renamed away on success.
     part = "#{nupkg}.#{Process.pid}.part"
-    run!("curl", "--fail", "--location", "--silent", "--show-error", "--retry", "3",
-         "--output", part, NUPKG_URL)
-    sha256 = Digest::SHA256.file(part).hexdigest
-    if sha256 != NUPKG_SHA256
+    begin
+      run!("curl", "--fail", "--location", "--silent", "--show-error", "--retry", "3",
+           "--output", part, NUPKG_URL)
+      sha256 = Digest::SHA256.file(part).hexdigest
+      if sha256 != NUPKG_SHA256
+        raise "[rn-scanner] #{NUPKG_URL} has sha256 #{sha256}, expected #{NUPKG_SHA256}. The " \
+              "ONNX Runtime package is pinned by hash; a different file is not used."
+      end
+      File.rename(part, nupkg)
+    ensure
       FileUtils.rm_f(part)
-      raise "[rn-scanner] #{NUPKG_URL} has sha256 #{sha256}, expected #{NUPKG_SHA256}. The ONNX " \
-            "Runtime package is pinned by hash; a different file is not used."
     end
-    File.rename(part, nupkg)
     nupkg
   end
 
