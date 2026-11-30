@@ -8,6 +8,7 @@
 #include <optional>
 #include <rnscanner/decode.hpp>
 #include <rnscanner/geometry.hpp>
+#include <rnscanner/imageops.hpp>
 #include <rnscanner/photometrics.hpp>
 #include <rnscanner/version.hpp>
 #include <stdexcept>
@@ -159,6 +160,105 @@ void withJvm(F&& f) {
 #endif
 }
 
+// The pixels of a react-native-nitro-image Image, copied into CPU memory.
+struct ImagePixels {
+  margelo::nitro::image::RawPixelData raw;  // owns the memory `view` points into
+  ::rnscanner::ImageView view;
+};
+
+// Reads the pixels of `image` into `out`. Returns why it could not, or nothing on success.
+std::optional<std::string> readPixels(margelo::nitro::image::HybridImageSpec& image,
+                                      ImagePixels& out) {
+  std::string readError;
+  const uint8_t* data = nullptr;
+  size_t size = 0;
+  withJvm([&] {
+    try {
+      // false: a copy in CPU memory, never a HardwareBuffer (which has no plain pointer).
+      out.raw = image.toRawPixelData(false);
+      // On Android the buffer is a Java ByteBuffer: its address is read through JNI too.
+      data = out.raw.buffer->data();
+      size = out.raw.buffer->size();
+    } catch (const std::exception& e) {
+      readError = e.what();
+    }
+  });
+  if (!readError.empty()) return "cannot read the image's pixels: " + readError;
+
+  ::rnscanner::PixelFormat format;
+  switch (out.raw.pixelFormat) {
+    case margelo::nitro::image::PixelFormat::RGBA:
+      format = ::rnscanner::PixelFormat::Rgba8;
+      break;
+    case margelo::nitro::image::PixelFormat::BGRA:
+      format = ::rnscanner::PixelFormat::Bgra8;
+      break;
+    default:
+      return "unsupported pixel format: only RGBA and BGRA images are read";
+  }
+  if (!(out.raw.width >= 1 && out.raw.height >= 1) || data == nullptr) return "the image is empty";
+  const int width = static_cast<int>(out.raw.width);
+  const int height = static_cast<int>(out.raw.height);
+  // RawPixelData has no row stride. Both platforms return rows of 4 * width bytes (Android:
+  // Bitmap.copyPixelsToBuffer; iOS: bytesPerRow = 4 * width); dividing the size by the height
+  // also reads padded rows correctly.
+  const size_t rowStride = size / static_cast<size_t>(height);
+  if (rowStride < static_cast<size_t>(width) * 4) {
+    return "the pixel buffer is smaller than width * height * 4 bytes";
+  }
+  out.view = {format, width, height, {{data, static_cast<int>(rowStride), 4}, {}, {}}};
+  return std::nullopt;
+}
+
+::rnscanner::Quad toCore(const std::tuple<Point, Point, Point, Point>& q) {
+  const auto pt = [](const Point& p) {
+    return ::rnscanner::Point{static_cast<float>(p.x), static_cast<float>(p.y)};
+  };
+  return {{pt(std::get<0>(q)), pt(std::get<1>(q)), pt(std::get<2>(q)), pt(std::get<3>(q))}};
+}
+
+::rnscanner::Enhance toCore(PageFilter filter) {
+  switch (filter) {
+    case PageFilter::GRAY:
+      return ::rnscanner::Enhance::Gray;
+    case PageFilter::BW:
+      return ::rnscanner::Enhance::BlackWhite;
+    case PageFilter::COLOR:
+      break;
+  }
+  return ::rnscanner::Enhance::Color;
+}
+
+// The capture path: runs once per photo, so it allocates freely.
+WarpedImage warp(margelo::nitro::image::HybridImageSpec& image,
+                 const std::tuple<Point, Point, Point, Point>& quad, PageFilter filter) {
+  ImagePixels pixels;
+  if (auto error = readPixels(image, pixels)) throw std::runtime_error(*error);
+  const ::rnscanner::Quad q = toCore(quad);
+  const auto [w, h] = ::rnscanner::warpSize(q, pixels.view.width, pixels.view.height);
+  if (w <= 0 || h <= 0) throw std::invalid_argument("the quad is not finite");
+
+  const size_t rowBytes = static_cast<size_t>(w) * 4;
+  auto buffer = ArrayBuffer::allocate(rowBytes * static_cast<size_t>(h));
+  ::rnscanner::RgbaImage dst{buffer->data(), w, h, static_cast<int>(rowBytes)};
+  // warpPerspective accepts Rgba8 only, but it interpolates the four bytes of a pixel alike, so a
+  // BGRA image (iOS) is warped as it is and its R and B swapped afterwards.
+  ::rnscanner::ImageView src = pixels.view;
+  const bool bgra = src.format == ::rnscanner::PixelFormat::Bgra8;
+  src.format = ::rnscanner::PixelFormat::Rgba8;
+  if (!::rnscanner::warpPerspective(src, q, dst)) {
+    throw std::invalid_argument("the quad is not valid: it must be convex and clockwise");
+  }
+  // Opaque output: iOS bitmaps carry premultiplied alpha, and a saved JPEG has none.
+  uint8_t* px = dst.data;
+  for (size_t i = 0, n = static_cast<size_t>(w) * static_cast<size_t>(h); i < n; ++i, px += 4) {
+    if (bgra) std::swap(px[0], px[2]);
+    px[3] = 255;
+  }
+  ::rnscanner::enhance(dst, toCore(filter));
+  return WarpedImage(buffer, w, h);
+}
+
 }  // namespace
 
 HybridDocumentDetector::~HybridDocumentDetector() { stopWorker(); }
@@ -203,6 +303,12 @@ std::shared_ptr<Promise<FrameResult>> HybridDocumentDetector::detectImage(
     const std::shared_ptr<margelo::nitro::image::HybridImageSpec>& image) {
   auto self = shared_cast<HybridDocumentDetector>();
   return Promise<FrameResult>::async([self, image] { return self->detect(*image); });
+}
+
+std::shared_ptr<Promise<WarpedImage>> HybridDocumentDetector::warpImage(
+    const std::shared_ptr<margelo::nitro::image::HybridImageSpec>& image,
+    const std::tuple<Point, Point, Point, Point>& quad, PageFilter filter) {
+  return Promise<WarpedImage>::async([image, quad, filter] { return warp(*image, quad, filter); });
 }
 
 bool HybridDocumentDetector::enqueue(
@@ -371,53 +477,18 @@ void HybridDocumentDetector::analyze(const Input& in, FrameResult& out) {
 }
 
 FrameResult HybridDocumentDetector::detect(margelo::nitro::image::HybridImageSpec& image) {
-  // false: a copy in CPU memory, never a HardwareBuffer (which has no plain pointer).
-  margelo::nitro::image::RawPixelData pixels;
-  const uint8_t* data = nullptr;
-  size_t size = 0;
-  std::string readError;
-  withJvm([&] {
-    try {
-      pixels = image.toRawPixelData(false);
-      data = pixels.buffer->data();
-      size = pixels.buffer->size();
-    } catch (const std::exception& e) {
-      readError = e.what();
-    }
-  });
-  if (!readError.empty()) return failure("cannot read the image's pixels: " + readError);
-
-  ::rnscanner::PixelFormat format;
-  switch (pixels.pixelFormat) {
-    case margelo::nitro::image::PixelFormat::RGBA:
-      format = ::rnscanner::PixelFormat::Rgba8;
-      break;
-    case margelo::nitro::image::PixelFormat::BGRA:
-      format = ::rnscanner::PixelFormat::Bgra8;
-      break;
-    default:
-      return failure("unsupported pixel format: only RGBA and BGRA images are read");
-  }
-  if (!(pixels.width >= 1 && pixels.height >= 1) || data == nullptr) {
-    return failure("the image is empty");
-  }
-  const int width = static_cast<int>(pixels.width);
-  const int height = static_cast<int>(pixels.height);
+  ImagePixels pixels;
+  if (auto error = readPixels(image, pixels)) return failure(std::move(*error));
+  const ::rnscanner::ImageView& view = pixels.view;
+  const int width = view.width, height = view.height;
+  const size_t rowStride = static_cast<size_t>(view.planes[0].rowStride);
+  const uint8_t* data = view.planes[0].data;
   const FrameInfo info(width, height, 0, 0, false);
-  // RawPixelData has no row stride. Both platforms return rows of 4 * width bytes (Android:
-  // Bitmap.copyPixelsToBuffer; iOS: bytesPerRow = 4 * width); dividing the size by the height
-  // also reads padded rows correctly.
-  const size_t rowStride = size / static_cast<size_t>(height);
-  if (rowStride < static_cast<size_t>(width) * 4) {
-    return failure("the pixel buffer is smaller than width * height * 4 bytes", info);
-  }
-  const ::rnscanner::ImageView view{
-      format, width, height, {{data, static_cast<int>(rowStride), 4}, {}, {}}};
 
   // Luma for the photometrics: BT.601 with the integer weights of the web build
   // (rns_measure_luma in cpp/core/wasm/exports.cpp), so both give the same numbers.
   std::vector<uint8_t> luma(static_cast<size_t>(width) * static_cast<size_t>(height));
-  const int r = format == ::rnscanner::PixelFormat::Bgra8 ? 2 : 0, b = 2 - r;
+  const int r = view.format == ::rnscanner::PixelFormat::Bgra8 ? 2 : 0, b = 2 - r;
   for (int y = 0; y < height; ++y) {
     const uint8_t* row = data + static_cast<size_t>(y) * rowStride;
     uint8_t* dst = luma.data() + static_cast<size_t>(y) * static_cast<size_t>(width);
