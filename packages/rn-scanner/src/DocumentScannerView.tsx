@@ -43,7 +43,9 @@ export type DocumentScannerViewProps = ScannerViewProps<Image>
  */
 function useViewDetector(props: DocumentScannerViewProps) {
   const vision = props.provider === 'apple-vision'
-  const { manifest, modelPath } = props
+  // Apple Vision ignores the model props: kept out of `start`, so changing them does not restart it.
+  const manifest = vision ? undefined : props.manifest
+  const modelPath = vision ? undefined : props.modelPath
   const pair = useMemo(
     () =>
       vision

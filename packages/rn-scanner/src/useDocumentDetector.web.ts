@@ -85,8 +85,11 @@ export function useDocumentDetector({
     const unsubscribe = subscribeToResults(detector, setResult)
     // Inside then(), so an invalid manifest becomes a rejection like a failed load.
     Promise.resolve()
+      // Not after cleanup: `release` has run by then, and configuring would start a new worker.
       .then(() =>
-        detector.configure(detectorModel(manifest, threads ? { threads } : {}), modelPath, web),
+        active
+          ? detector.configure(detectorModel(manifest, threads ? { threads } : {}), modelPath, web)
+          : undefined,
       )
       .then(
         () => active && setError(null),

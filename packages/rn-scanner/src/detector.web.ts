@@ -95,7 +95,8 @@ export class WebDocumentDetector {
 
   /**
    * Finds the document in a still image, in the worker. The image's pixels are taken as upright.
-   * Never rejects: problems come back as `error`.
+   * Never rejects: problems come back as `error`, also until `configure` has resolved and after
+   * a `configure` that failed.
    *
    * @param image A decoded image (an `<img>` is awaited until it has loaded).
    * @param crop  The part of the image fed to the model, normalized 0..1 (clamped to the image);
@@ -104,8 +105,17 @@ export class WebDocumentDetector {
    */
   async detectImage(image: WebImage, crop?: Rect): Promise<FrameResult> {
     try {
-      if (!this.worker) return failure('no model is loaded: call configure() first', NO_FRAME)
+      // `configured` too: after a failed configure the worker may still hold the previous model.
+      const worker = this.worker
+      if (!worker || !this.configured) {
+        return failure('no model is loaded: call configure() first', NO_FRAME)
+      }
       const bitmap = await toBitmap(image)
+      // Released (or replaced) while the image was read: a request now would start a new worker.
+      if (this.worker !== worker) {
+        bitmap.close()
+        return failure('rn-scanner: the detector was released', NO_FRAME)
+      }
       return (await this.request({ type: 'detect', id: 0, image: bitmap, crop }, [
         bitmap,
       ])) as FrameResult
@@ -125,8 +135,13 @@ export class WebDocumentDetector {
    * @throws (rejects) when the image cannot be read or the quad is not valid.
    */
   async warpImage(image: WebImage, quad: Quad, filter: PageFilter): Promise<WarpedImage> {
-    if (!this.worker) throw new Error('rn-scanner: no model is loaded: call configure() first')
+    const worker = this.worker
+    if (!worker) throw new Error('rn-scanner: no model is loaded: call configure() first')
     const bitmap = await toBitmap(image)
+    if (this.worker !== worker) {
+      bitmap.close()
+      throw new Error('rn-scanner: the detector was released')
+    }
     return (await this.request({ type: 'warp', id: 0, image: bitmap, quad, filter }, [
       bitmap,
     ])) as WarpedImage
@@ -195,8 +210,15 @@ export class WebDocumentDetector {
     workerUrl ??= URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }))
     const worker = new Worker(workerUrl, { type: 'module' })
     worker.onmessage = (event: MessageEvent<WorkerMessage>) => this.receive(event.data)
+    // The worker catches the errors of its requests, so this is a failure of the worker itself
+    // (its script did not load or start), after which it cannot run anything: it is dropped, and
+    // the next `configure` starts a new one.
     worker.onerror = (event) => {
       event.preventDefault()
+      if (this.worker !== worker) return
+      worker.terminate()
+      this.worker = null
+      this.configured = false
       this.frameInFlight = false
       this.failAll(new Error(`rn-scanner: the detector's worker failed: ${event.message}`))
     }

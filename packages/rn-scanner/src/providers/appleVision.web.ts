@@ -21,7 +21,7 @@ export function createAppleVisionDetector(): AppleVisionDetector {
   throw new Error(UNAVAILABLE)
 }
 
-/** Throws: Apple Vision is iOS only. */
-export function useAppleVisionDetector(): never {
+/** Throws: Apple Vision is iOS only. Takes the options of the iOS hook, so shared code type-checks. */
+export function useAppleVisionDetector(_options?: UseAppleVisionDetectorOptions): never {
   throw new Error(UNAVAILABLE)
 }

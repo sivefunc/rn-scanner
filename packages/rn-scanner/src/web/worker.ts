@@ -10,7 +10,7 @@ import * as ort from 'onnxruntime-web'
 import factory from '../../wasm/core.js'
 import type { DetectorModel, FrameResult } from '../types'
 import { instantiateCore } from './core'
-import { createEngine, type Engine, failure, type Pixels } from './engine'
+import { checkModelShapes, createEngine, type Engine, failure, type Pixels } from './engine'
 import type { Configured, WorkerMessage, WorkerRequest } from './protocol'
 
 let engine: Engine | null = null
@@ -36,6 +36,9 @@ function readPixels(source: VideoFrame | ImageBitmap): Pixels {
       canvas.height = height
     }
     if (!context) throw new Error('this browser gives no 2D canvas in a worker')
+    // A resize clears the canvas, but an image of the same size would be drawn over the previous
+    // one, which shows through its transparent pixels.
+    context.clearRect(0, 0, width, height)
     context.drawImage(source, 0, 0)
     return { data: context.getImageData(0, 0, width, height).data, width, height }
   } finally {
@@ -95,6 +98,12 @@ async function configure(
     createSession(new Uint8Array(modelBytes)),
   ])
   const { session, backend } = model$
+  try {
+    checkModelShapes(model, session.inputMetadata, session.outputMetadata)
+  } catch (e) {
+    await session.release()
+    throw e
+  }
   const { inputName, outputName } = model
   engine = createEngine(core, model, async (input, dims) => {
     const outputs = await session.run({ [inputName]: new ort.Tensor('float32', input, dims) })

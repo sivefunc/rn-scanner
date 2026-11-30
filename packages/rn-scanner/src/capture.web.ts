@@ -21,15 +21,14 @@ export function photoResolution(photoSize: CaptureSettings['photoSize'] = 'docum
 /** JPEG quality, 0..1, of both encoded images. */
 const JPEG_QUALITY = 0.9
 
-/** An object URL of `source` encoded as JPEG. */
-async function jpegUrl(source: WebImage | ImageData, width: number, height: number) {
+/** `source` encoded as JPEG. */
+async function jpeg(source: WebImage | ImageData, width: number, height: number): Promise<Blob> {
   const canvas = new OffscreenCanvas(width, height)
   const context = canvas.getContext('2d')
   if (!context) throw new Error('rn-scanner: this browser gives no 2D canvas')
   if (source instanceof ImageData) context.putImageData(source, 0, 0)
   else context.drawImage(source, 0, 0)
-  const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: JPEG_QUALITY })
-  return URL.createObjectURL(blob)
+  return canvas.convertToBlob({ type: 'image/jpeg', quality: JPEG_QUALITY })
 }
 
 /**
@@ -60,17 +59,18 @@ export async function pageFromImage(
       return r.found ? r.quad : null
     },
   )
-  const [originalUri, croppedUri] = await Promise.all([
-    jpegUrl(image, size.width, size.height),
+  // Both encoded before any object URL exists: if one fails, there is no URL left to free.
+  const [original, cropped] = await Promise.all([
+    jpeg(image, size.width, size.height),
     detector
       .warpImage(image, quad, options.filter)
       .then(({ buffer, width, height }) =>
-        jpegUrl(new ImageData(new Uint8ClampedArray(buffer), width, height), width, height),
+        jpeg(new ImageData(new Uint8ClampedArray(buffer), width, height), width, height),
       ),
   ])
   return {
-    originalUri,
-    croppedUri,
+    originalUri: URL.createObjectURL(original),
+    croppedUri: URL.createObjectURL(cropped),
     quad,
     filter: options.filter,
     detectorId: options.detectorId,

@@ -14,7 +14,7 @@ import * as ort from 'onnxruntime-web'
 import { detectorModel } from '../detectorModel'
 import { parseManifest } from '../manifest'
 import type { Point, Quad } from '../types'
-import { createEngine, type Pixels, type RunModel } from './engine'
+import { checkModelShapes, createEngine, type Pixels, type RunModel } from './engine'
 import { loadCore } from './loadCore'
 
 const modelDir = new URL('../../../models/docaligner-fastvit-t8/', import.meta.url)
@@ -71,6 +71,12 @@ describe.skipIf(missing.length > 0)('web detector pipeline', async () => {
         return Math.max(Math.abs(p.x - e.x), Math.abs(p.y - e.y))
       }),
     )
+
+  test("the model's tensors have the shapes its manifest gives", () => {
+    expect(() =>
+      checkModelShapes(model, session.inputMetadata, session.outputMetadata),
+    ).not.toThrow()
+  })
 
   test('detectImage finds the corners of fixtures/expected-notebook.json', async () => {
     const r = await engine.detectImage(photo)
@@ -155,5 +161,33 @@ describe.skipIf(missing.length > 0)('web detector pipeline', async () => {
       { x: 0.5, y: 0.5 },
     ]
     expect(() => engine.warpImage(photo, flat, 'color')).toThrow()
+  })
+})
+
+describe('checkModelShapes', () => {
+  const model = detectorModel(manifest)
+  const { input, output } = { input: [1, 3, 256, 256], output: [1, 4, 128, 128] }
+  const meta = (inShape?: (number | string)[], outShape?: (number | string)[]) =>
+    [
+      [{ name: model.inputName, shape: inShape }],
+      [{ name: model.outputName, shape: outShape }],
+    ] as const
+
+  test('the manifest of the test model gives these shapes', () => {
+    expect(model.input).toMatchObject({ layout: 'NCHW', width: 256, height: 256 })
+    expect([model.outputHeight, model.outputWidth]).toEqual([128, 128])
+  })
+
+  test('accepts equal, dynamic and unstated dimensions', () => {
+    expect(() => checkModelShapes(model, ...meta(input, output))).not.toThrow()
+    expect(() => checkModelShapes(model, ...meta(['batch', 3, -1, 256], []))).not.toThrow()
+    expect(() => checkModelShapes(model, ...meta(undefined, undefined))).not.toThrow()
+  })
+
+  test('rejects a fixed dimension that differs, another rank, or a missing tensor', () => {
+    expect(() => checkModelShapes(model, ...meta([1, 3, 320, 320], output))).toThrow(/shape/)
+    expect(() => checkModelShapes(model, ...meta(input, [1, 4, 128]))).toThrow(/shape/)
+    expect(() => checkModelShapes(model, [], meta(input, output)[1])).toThrow(/no input/)
+    expect(() => checkModelShapes(model, meta(input, output)[0], [])).toThrow(/no output/)
   })
 })

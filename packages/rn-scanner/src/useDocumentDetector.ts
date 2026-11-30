@@ -88,9 +88,10 @@ export function useFrameDetector(
   useEffect(() => {
     let active = true
     const unsubscribe = subscribeToResults(detector, setResult)
-    // Inside then(), so an invalid manifest becomes a rejection like a failed load.
+    // Inside then(), so an invalid manifest becomes a rejection like a failed load. Not after
+    // cleanup: `release` has run by then, and starting would leave a worker running.
     Promise.resolve()
-      .then(start)
+      .then(() => (active ? start() : undefined))
       .then(
         () => active && setError(null),
         (e: unknown) => active && setError(e instanceof Error ? e.message : String(e)),
