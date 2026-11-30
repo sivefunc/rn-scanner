@@ -11,6 +11,7 @@
 #import <type_traits>
 
 #include "HybridDocumentDetector.hpp"
+#include "HybridAppleVisionDetector.hpp"
 
 @interface RnScannerAutolinking : NSObject
 @end
@@ -28,6 +29,15 @@
                     "The HybridObject \"HybridDocumentDetector\" is not default-constructible! "
                     "Create a public constructor that takes zero arguments to be able to autolink this HybridObject.");
       return std::make_shared<HybridDocumentDetector>();
+    }
+  );
+  HybridObjectRegistry::registerHybridObjectConstructor(
+    "AppleVisionDetector",
+    []() -> std::shared_ptr<HybridObject> {
+      static_assert(std::is_default_constructible_v<HybridAppleVisionDetector>,
+                    "The HybridObject \"HybridAppleVisionDetector\" is not default-constructible! "
+                    "Create a public constructor that takes zero arguments to be able to autolink this HybridObject.");
+      return std::make_shared<HybridAppleVisionDetector>();
     }
   );
 }

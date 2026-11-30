@@ -1,4 +1,5 @@
-# Host tests of the native module's platform-free code (the frame adapter), against the C++ core.
+# Host tests of the native module's platform-free code (the frame adapter, the Apple Vision corner
+# conversion), against the C++ core.
 # Built on its own, like the core: cmake -S packages/rn-scanner/cpp/tests -B build-native.
 cmake_minimum_required(VERSION 3.21)
 project(rnscanner_native_tests LANGUAGES CXX)
@@ -21,7 +22,7 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(doctest)
 
 add_executable(rnscanner_native_tests ../../../../cpp/core/tests/main.cpp frameAdapter_test.cpp
-                                      ../frameAdapter.cpp)
+                                      visionQuad_test.cpp ../frameAdapter.cpp ../visionQuad.cpp)
 target_include_directories(rnscanner_native_tests PRIVATE ..)
 target_include_directories(rnscanner_native_tests SYSTEM PRIVATE ${doctest_SOURCE_DIR})
 target_link_libraries(rnscanner_native_tests PRIVATE rnscanner_core)
@@ -31,3 +32,23 @@ endif()
 
 enable_testing()
 add_test(NAME rnscanner_native_tests COMMAND rnscanner_native_tests)
+
+# macOS only: the Apple Vision runner (ios/visionRunner.mm) against the real Vision framework, which
+# the iOS simulator cannot stand in for (its document request answers the same outline for every
+# image). Objective-C++ with ARC, as CocoaPods compiles it.
+if(APPLE)
+  enable_language(OBJCXX)
+  add_executable(rnscanner_vision_tests ../../../../cpp/core/tests/main.cpp visionRunner_test.mm
+                                        ../../ios/visionRunner.mm ../visionQuad.cpp)
+  target_include_directories(rnscanner_vision_tests PRIVATE .. ../../ios)
+  target_include_directories(rnscanner_vision_tests SYSTEM PRIVATE ${doctest_SOURCE_DIR})
+  target_compile_options(rnscanner_vision_tests PRIVATE -fobjc-arc -Wall -Wextra -Werror)
+  # The replay frames the tests read.
+  target_compile_definitions(rnscanner_vision_tests
+                             PRIVATE RNSCANNER_REPO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../..")
+  target_link_libraries(
+    rnscanner_vision_tests PRIVATE rnscanner_core "-framework Foundation" "-framework Vision"
+                                   "-framework CoreVideo" "-framework CoreGraphics"
+                                   "-framework ImageIO")
+  add_test(NAME rnscanner_vision_tests COMMAND rnscanner_vision_tests)
+endif()
