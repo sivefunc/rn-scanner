@@ -3,9 +3,11 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { Image } from 'react-native-nitro-image'
+import { measureQuadIn } from './logic'
 import { publishResult } from './resultListeners'
 import { createReplayLoop } from './replayLoop'
 import type { DocumentDetector } from './specs/DocumentDetector.nitro'
+import type { Rect } from './types'
 
 /** Options of `useReplaySource`. */
 export interface ReplayOptions {
@@ -13,6 +15,14 @@ export interface ReplayOptions {
   readonly fps?: number
   /** Start again after the last image. Default true; when false the last image stays. */
   readonly loop?: boolean
+  /**
+   * The part of an image of the given size that the app shows, normalized 0..1 (`visibleRegion`
+   * computes it from the view); undefined means all of it. `detectImage` measures against the
+   * whole image, so each result's `metrics` are measured again against this region: a page cut
+   * by its edge is then `partial` (and never auto-captured), as on a camera. Called for each
+   * result, so it may follow the view.
+   */
+  readonly visibleRegion?: (image: { width: number; height: number }) => Rect | undefined
   /** Called when `detectImage` rejects (unreadable pixels). The replay goes on with the next image. */
   readonly onError?: (error: Error) => void
 }
@@ -22,7 +32,7 @@ export interface ReplayOptions {
  * the same listeners as camera frames (`useDocumentDetector`, `useDocumentScanner`), so the
  * stabilizer, guidance and auto-capture behave as with a camera. The result's frame gets the
  * wall-clock time in `timestampMs` (`detectImage` leaves 0, which the scanner's clock cannot use).
- * Metrics are measured against the whole image: `detectImage` has no visible region.
+ * With `visibleRegion` the metrics are measured against the part of the image the app shows.
  *
  * Keep `images` stable (a module constant or `useMemo`): a new array restarts the replay. The
  * detector must be configured (`useDocumentDetector` does it); until its model is loaded the
@@ -33,11 +43,13 @@ export interface ReplayOptions {
 export function useReplaySource(
   detector: DocumentDetector,
   images: readonly Image[],
-  { fps = 5, loop = true, onError }: ReplayOptions = {},
+  { fps = 5, loop = true, onError, visibleRegion }: ReplayOptions = {},
 ): Image | null {
   const [current, setCurrent] = useState<Image | null>(null)
   const onErrorRef = useRef(onError)
   onErrorRef.current = onError
+  const regionRef = useRef(visibleRegion)
+  regionRef.current = visibleRegion
 
   useEffect(() => {
     const replay = createReplayLoop({
@@ -47,9 +59,15 @@ export function useReplaySource(
       fail: (e) => onErrorRef.current?.(e instanceof Error ? e : new Error(String(e))),
       deliver: (result, image) => {
         setCurrent(image)
+        const { quad, frame } = result
+        const region = regionRef.current?.(frame)
         publishResult(detector, {
           ...result,
-          frame: { ...result.frame, timestampMs: performance.now() },
+          metrics:
+            region && quad
+              ? measureQuadIn(quad, frame.width / frame.height, region)
+              : result.metrics,
+          frame: { ...frame, timestampMs: performance.now() },
         })
       },
     })

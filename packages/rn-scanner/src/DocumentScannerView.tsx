@@ -31,6 +31,7 @@ import {
 } from 'react-native-vision-camera'
 import { type CaptureOptions, capturePage, type Page, pageFromImage } from './capture'
 import type { ModelManifest } from './manifest'
+import { visibleRegion } from './logic'
 import { Overlay, type OverlayStyle } from './Overlay'
 import type { ScannerOptions, ScannerState } from './scanner'
 import type { DocumentDetector, FrameResult, PageFilter } from './specs/DocumentDetector.nitro'
@@ -110,9 +111,19 @@ interface Source {
   setTorch(on: boolean): void
 }
 
+/** The size of the view, from its layout. */
+function useViewSize() {
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  const onLayout = useCallback((e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout
+    setSize({ width, height })
+  }, [])
+  return { size, onLayout }
+}
+
 /**
- * The state, capture and imperative handle shared by both sources. Returns what the view renders:
- * the scanner state and the layout handler.
+ * The state, capture and imperative handle shared by both sources, for a view of `size`. Returns
+ * the scanner state.
  */
 function useScannerCore(
   {
@@ -126,12 +137,8 @@ function useScannerCore(
     ref,
   }: DocumentScannerViewProps,
   { detector, result, error, preview, takePage, setTorch }: Source,
+  size: Size,
 ) {
-  const [size, setSize] = useState({ width: 0, height: 0 })
-  const onLayout = useCallback((e: LayoutChangeEvent) => {
-    const { width, height } = e.nativeEvent.layout
-    setSize({ width, height })
-  }, [])
   const view = useMemo(() => ({ ...size, mode: 'cover' as const, preview }), [size, preview])
 
   // The latest props and live values, read by the stable `capture` and the scanner's callbacks.
@@ -184,7 +191,7 @@ function useScannerCore(
     if (error) latest.current.onError?.(new Error(error))
   }, [error])
 
-  return { state, onLayout }
+  return state
 }
 
 /** The overlay over a preview: the app's own, or the default one. */
@@ -226,14 +233,12 @@ function CameraScanner(props: DocumentScannerViewProps) {
     (options: CaptureOptions) => capturePage(photoOutput, detector, options),
     [photoOutput, detector],
   )
-  const { state, onLayout } = useScannerCore(props, {
-    detector,
-    result,
-    error,
-    preview,
-    takePage,
-    setTorch,
-  })
+  const { size, onLayout } = useViewSize()
+  const state = useScannerCore(
+    props,
+    { detector, result, error, preview, takePage, setTorch },
+    size,
+  )
 
   const latestOnError = useRef(onError)
   latestOnError.current = onError
@@ -264,8 +269,16 @@ function CameraScanner(props: DocumentScannerViewProps) {
 function ReplayScanner(props: DocumentScannerViewProps & { replay: readonly Image[] }) {
   const { manifest, modelPath, replay, isActive = true, onError, style } = props
   const { detector, result, error } = useDocumentDetector({ manifest, modelPath })
+  const { size, onLayout } = useViewSize()
   // Paused (for example while the app shows a page): no images, so nothing is detected.
-  const current = useReplaySource(detector, isActive ? replay : NO_IMAGES, { onError })
+  const current = useReplaySource(detector, isActive ? replay : NO_IMAGES, {
+    onError,
+    // What the view shows of an image (`cover` crops the overflow): a page must fit in it.
+    visibleRegion: (image) =>
+      size.width > 0 && size.height > 0
+        ? visibleRegion(image, size, 'cover', false, image)
+        : undefined,
+  })
   const currentRef = useRef(current)
   currentRef.current = current
   // The image is its own preview: the frame and the preview have the same field.
@@ -282,14 +295,18 @@ function ReplayScanner(props: DocumentScannerViewProps & { replay: readonly Imag
     },
     [detector],
   )
-  const { state, onLayout } = useScannerCore(props, {
-    detector,
-    result,
-    error,
-    preview,
-    takePage,
-    setTorch: NO_TORCH,
-  })
+  const state = useScannerCore(
+    props,
+    {
+      detector,
+      result,
+      error,
+      preview,
+      takePage,
+      setTorch: NO_TORCH,
+    },
+    size,
+  )
 
   return (
     <View style={[styles.container, style]} onLayout={onLayout}>
