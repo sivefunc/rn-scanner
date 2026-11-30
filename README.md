@@ -29,6 +29,7 @@ yet.
 | Scanner view and capture               | `packages/rn-scanner/src/DocumentScannerView.tsx`, `capture.ts`                | `<DocumentScannerView>`: camera, overlay, auto-capture, photo to straightened page. Android emulator   |
 | Replay source (no camera)              | `packages/rn-scanner/src/useReplaySource.ts`                                   | `useReplaySource`, `source={{ replay }}`: still images, same pipeline. Android emulator                |
 | Web                                    | `packages/rn-scanner/src/*.web.ts(x)`, `src/web`                               | Same API: detector in a Web Worker (core in WebAssembly, ONNX Runtime Web), webcam view, replay        |
+| Apple Vision provider (iOS, opt-in)    | `packages/rn-scanner/ios`, `src/providers/appleVision.ts`                      | `useAppleVisionDetector`, `provider="apple-vision"`. Tested on macOS's Vision; not on an iPhone        |
 | Benchmark, providers list, release     |                                                                                | Plan 3                                                                                                 |
 
 ## How detection works
@@ -54,6 +55,25 @@ image ─▶ C++ preprocess ─▶ model (ONNX Runtime) ─▶ C++ decode ─▶
   TypeScript decision layer.
 - ONNX Runtime's official builds for Android and iOS contain a telemetry client. rn-scanner turns
   it off unless the app opts in when it builds; see [ONNX Runtime telemetry](#onnx-runtime-telemetry).
+
+## Apple Vision (iOS, opt-in)
+
+On iOS the detector can be Apple's `VNDetectDocumentSegmentationRequest` instead of the model:
+`useAppleVisionDetector()` for the headless hook (pass its `detector` to `useDocumentScanner`),
+or `<DocumentScannerView provider="apple-vision" />`. It needs no bundled model. It is never the
+default, because its results differ from the model's, so a page does not scan the same on iOS as
+on Android and the web. It throws on Android and the web.
+
+What differs in its results: `confidence` is Vision's single score for the page (`peaks` repeats
+it), a page counts as found from `minConfidence` (default 0.5, a value of ours: Apple documents no
+threshold), and the quad starts at the image's top-left corner rather than the page's own (Vision
+names corners by position). Metrics, photometrics, the warp and capture are the same code as the
+model's.
+
+The iOS simulator cannot show it working: there Vision's document request runs on the CPU only and
+answers the same outline for every image. Its code is checked on macOS instead, with the real
+Vision framework (`bun run native:test` on a Mac): still images, crops, and camera frames in each
+of the four orientations.
 
 ## ONNX Runtime telemetry
 
