@@ -5,6 +5,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <rnscanner/luma.hpp>
 #include <rnscanner/preprocess.hpp>
 #include <rnscanner/types.hpp>
 #include <string>
@@ -12,6 +13,7 @@
 
 #include "FrameMailbox.hpp"
 #include "HybridDocumentDetectorSpec.hpp"
+#include "LoadGate.hpp"
 #include "OrtSession.hpp"
 
 namespace margelo::nitro::rnscanner {
@@ -24,6 +26,9 @@ namespace margelo::nitro::rnscanner {
 /// `warpImage` run on Nitro's thread pool. Camera frames go from `enqueue` (camera thread) through
 /// a one-slot mailbox to a worker `std::thread`, started by `configure` and joined by `release` and
 /// the destructor. Detections hold a mutex, so they run one at a time over the model's tensors.
+/// Model loads are ordered by a `LoadGate`: only the newest `configure` commits, none after a
+/// `release`, and each commit or release swaps the model and starts or stops the worker as one
+/// step.
 ///
 /// Inside this namespace `rnscanner::` names this namespace, not the core's: refer to the core as
 /// `::rnscanner::`.
@@ -37,7 +42,10 @@ class HybridDocumentDetector : public HybridDocumentDetectorSpec {
 
   /// Loads `modelPath` with the tensors `model` describes, off the calling thread; replaces the
   /// model loaded before, then starts the frame worker if it is not running. The promise rejects
-  /// with the reason when the model cannot be loaded.
+  /// with the reason when the model cannot be loaded (its tensors' fixed sizes must match
+  /// `model`), and without loading anything when a later `configure` or a `release` came first:
+  /// a model that finishes loading late never replaces a newer one. On a rejection the model
+  /// loaded before stays.
   std::shared_ptr<Promise<void>> configure(const DetectorModel& model,
                                            const std::string& modelPath) override;
 
@@ -63,10 +71,11 @@ class HybridDocumentDetector : public HybridDocumentDetectorSpec {
   void setOnResult(const std::function<void(const FrameResult&)>& onResult) override;
 
   /// Sets the visible part of the upright frame, normalized. Throws std::invalid_argument for a
-  /// non-finite value or a non-positive size.
+  /// non-finite value or a non-positive size (also once converted to float).
   void setVisibleRegion(const Rect& region) override;
 
-  /// Stops and joins the frame worker, then frees the model and its tensors.
+  /// Stops and joins the frame worker, then frees the model and its tensors. A `configure` still
+  /// loading then commits nothing.
   void release() override;
 
  private:
@@ -88,6 +97,7 @@ class HybridDocumentDetector : public HybridDocumentDetectorSpec {
     ::rnscanner::Rotation rotation;
     ::rnscanner::Rect bounds;
     ::rnscanner::Plane luma;
+    ::rnscanner::LumaRange range = ::rnscanner::LumaRange::Full;
     /// What the model sees; unset: `bounds` if the manifest crops to the visible region, else the
     /// whole image.
     std::optional<::rnscanner::Rect> crop = std::nullopt;
@@ -96,9 +106,13 @@ class HybridDocumentDetector : public HybridDocumentDetectorSpec {
   FrameResult detect(margelo::nitro::image::HybridImageSpec& image,
                      const std::optional<Rect>& crop);
   /// Runs the model and the measurements on `in`, writing every field of `out` but `frame`.
-  /// Locks `mutex_`. Allocation-free once `out` has held a result (error results allocate).
+  /// Locks `mutex_`. Allocation-free once `out.peaks` has a capacity of 4 (error results
+  /// allocate).
   void analyze(const Input& in, FrameResult& out);
+  /// Under `loads_`: opens the mailbox and starts the worker unless it runs; on failure leaves
+  /// both closed and throws.
   void startWorker();
+  /// Under `loads_`, or from the destructor: closes the mailbox and joins the worker.
   void stopWorker();
   void runWorker();
 
@@ -110,7 +124,7 @@ class HybridDocumentDetector : public HybridDocumentDetectorSpec {
   std::shared_ptr<const std::function<void(const FrameResult&)>> onResult_;
   ::rnscanner::Rect visibleRegion_{0.f, 0.f, 1.f, 1.f};
 
-  std::mutex workerMutex_;  // guards worker_ (start and stop)
+  ::rnscanner::LoadGate loads_;  // orders configure commits and release; guards worker_
   std::thread worker_;
   ::rnscanner::FrameMailbox mailbox_;
   FrameResult frameResult_;  // the worker's result, filled in place for every frame

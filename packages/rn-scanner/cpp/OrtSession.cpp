@@ -4,6 +4,7 @@
 #include <exception>
 #include <mutex>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 namespace margelo::nitro::rnscanner {
@@ -46,6 +47,45 @@ Ort::Env environment() {
   return env;
 }
 
+std::string shapeText(const std::vector<int64_t>& shape) {
+  std::string text = "[";
+  for (size_t i = 0; i < shape.size(); ++i) {
+    if (i > 0) text += ", ";
+    text += std::to_string(shape[i]);
+  }
+  return text + "]";
+}
+
+// Throws std::invalid_argument unless the model has an input (or output) `name` whose shape is
+// `expected`: same rank, same size in every dimension the model fixes. ONNX Runtime reports a
+// dynamic or symbolic dimension as -1, and a tensor of unknown rank with an empty shape; both
+// match. The web detector checks the same (checkModelShapes in src/web/engine.ts).
+void checkTensor(Ort::Session& session, bool input, const std::string& name,
+                 const std::vector<int64_t>& expected) {
+  const char* kind = input ? "input" : "output";
+  Ort::AllocatorWithDefaultOptions allocator;
+  const size_t count = input ? session.GetInputCount() : session.GetOutputCount();
+  for (size_t i = 0; i < count; ++i) {
+    const Ort::AllocatedStringPtr n = input ? session.GetInputNameAllocated(i, allocator)
+                                            : session.GetOutputNameAllocated(i, allocator);
+    if (name != n.get()) continue;
+    const Ort::TypeInfo type = input ? session.GetInputTypeInfo(i) : session.GetOutputTypeInfo(i);
+    const std::vector<int64_t> shape = type.GetTensorTypeAndShapeInfo().GetShape();
+    if (shape.empty()) return;
+    bool same = shape.size() == expected.size();
+    for (size_t d = 0; same && d < shape.size(); ++d) {
+      same = shape[d] < 0 || shape[d] == expected[d];
+    }
+    if (!same) {
+      throw std::invalid_argument(std::string("the model's ") + kind + " '" + name +
+                                  "' has shape " + shapeText(shape) + ", the manifest gives " +
+                                  shapeText(expected));
+    }
+    return;
+  }
+  throw std::invalid_argument(std::string("the model has no ") + kind + " named '" + name + "'");
+}
+
 Ort::SessionOptions sessionOptions(int intraOpThreads) {
   if (intraOpThreads < 1) throw std::invalid_argument("intraOpThreads must be at least 1");
   // No execution provider is appended, so ONNX Runtime runs every node on its CPU provider.
@@ -70,7 +110,12 @@ OrtSession::OrtSession(const std::string& modelPath, Spec spec)
                                                    spec_.inputShape.size())),
       outputTensor_(Ort::Value::CreateTensor<float>(memoryInfo_, output_.data(), output_.size(),
                                                     spec_.outputShape.data(),
-                                                    spec_.outputShape.size())) {}
+                                                    spec_.outputShape.size())) {
+  // Checked at load, so a manifest that does not match its model fails `configure` rather than
+  // every detection.
+  checkTensor(session_, true, spec_.inputName, spec_.inputShape);
+  checkTensor(session_, false, spec_.outputName, spec_.outputShape);
+}
 
 std::optional<std::string> OrtSession::run() noexcept {
   try {

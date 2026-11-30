@@ -21,7 +21,7 @@ bool report(const ::rnscanner::VisionAnswer& a, float minConfidence, float aspec
             FrameResult& out) {
   out.confidence = a.confidence;
   // Vision has one score for the page, no per-corner one.
-  out.peaks.resize(4);  // within the capacity after the first result: no allocation
+  out.peaks.resize(4);  // frames: within the capacity start() reserved, no allocation
   std::fill(out.peaks.begin(), out.peaks.end(), a.confidence);
   return a.any && a.confidence >= minConfidence && ::rnscanner::isValidQuad(a.quad, aspect);
 }
@@ -37,43 +37,53 @@ void HybridAppleVisionDetector::start(double minConfidence) {
   minConfidence_.store(static_cast<float>(minConfidence));
   std::lock_guard<std::mutex> lock(workerMutex_);
   if (worker_.joinable()) return;
+  // Within this capacity the worker's results never allocate for their peaks.
+  frameResult_.peaks.reserve(4);
   mailbox_.open();
-  worker_ = std::thread([this] { runWorker(); });
+  try {
+    worker_ = std::thread([this] { runWorker(); });
+  } catch (...) {
+    mailbox_.close();  // no worker: offers would be accepted and never processed
+    throw;
+  }
 }
 
 std::shared_ptr<Promise<FrameResult>> HybridAppleVisionDetector::detectImage(
     const std::shared_ptr<margelo::nitro::image::HybridImageSpec>& image,
     const std::optional<Rect>& crop) {
   auto self = shared_cast<HybridAppleVisionDetector>();
-  return Promise<FrameResult>::async([self, image, crop]() -> FrameResult {
-    const auto clamped = clampCrop(crop);
-    if (const auto* error = std::get_if<std::string>(&clamped)) return failure(*error);
-    ImagePixels pixels;
-    if (auto error = readPixels(*image, pixels)) return failure(std::move(*error));
-    const ::rnscanner::ImageView& view = pixels.view;
+  return Promise<FrameResult>::async([self, image, crop] {
+    return stillResult([&]() -> FrameResult {
+      const auto clamped = clampCrop(crop);
+      if (const auto* error = std::get_if<std::string>(&clamped)) return failure(*error);
+      ImagePixels pixels;
+      if (auto error = readPixels(*image, pixels)) return failure(std::move(*error));
+      const ::rnscanner::ImageView& view = pixels.view;
 
-    FrameResult result;
-    result.frame = FrameInfo(view.width, view.height, 0, 0, false);
-    result.timings = DetectionTimings(0, 0, 0);
-    // The pixels are taken as upright, as by DocumentDetector (warpImage reads the same ones).
-    // Wrapping them for Vision is part of the request, so preprocessMs stays 0.
-    auto start = Clock::now();
-    ::rnscanner::VisionAnswer a;
-    auto error = ::rnscanner::visionDetectStill(view, std::get<::rnscanner::Rect>(clamped), a);
-    result.timings.inferMs = msSince(start);
-    if (error) {
-      setFailure(result, std::move(*error));
+      FrameResult result;
+      result.frame = FrameInfo(view.width, view.height, 0, 0, false);
+      result.timings = DetectionTimings(0, 0, 0);
+      // The pixels are taken as upright, as by DocumentDetector (warpImage reads the same ones).
+      // Wrapping them for Vision is part of the request, so preprocessMs stays 0.
+      auto start = Clock::now();
+      ::rnscanner::VisionAnswer a;
+      auto error = ::rnscanner::visionDetectStill(view, std::get<::rnscanner::Rect>(clamped), a);
+      result.timings.inferMs = msSince(start);
+      if (error) {
+        setFailure(result, std::move(*error));
+        return result;
+      }
+      start = Clock::now();
+      const bool found = report(a, self->minConfidence_.load(),
+                                static_cast<float>(view.width) / view.height, result);
+      result.timings.decodeMs = msSince(start);
+
+      const std::vector<uint8_t> luma = lumaOf(view);
+      measureDetection(found, a.quad, view.width, view.height, ::rnscanner::Rotation::R0,
+                       kWholeImage, {luma.data(), view.width, 1}, ::rnscanner::LumaRange::Full,
+                       result);
       return result;
-    }
-    start = Clock::now();
-    const bool found = report(a, self->minConfidence_.load(),
-                              static_cast<float>(view.width) / view.height, result);
-    result.timings.decodeMs = msSince(start);
-
-    const std::vector<uint8_t> luma = lumaOf(view);
-    measureDetection(found, a.quad, view.width, view.height, ::rnscanner::Rotation::R0, kWholeImage,
-                     {luma.data(), view.width, 1}, result);
-    return result;
+    });
   });
 }
 
@@ -98,13 +108,9 @@ void HybridAppleVisionDetector::setOnResult(
 }
 
 void HybridAppleVisionDetector::setVisibleRegion(const Rect& region) {
-  if (!std::isfinite(region.x) || !std::isfinite(region.y) || !std::isfinite(region.w) ||
-      !std::isfinite(region.h) || !(region.w > 0) || !(region.h > 0)) {
-    throw std::invalid_argument("the visible region needs finite values and a positive size");
-  }
+  const ::rnscanner::Rect r = toVisibleRegion(region);
   std::lock_guard<std::mutex> lock(settingsMutex_);
-  visibleRegion_ = {static_cast<float>(region.x), static_cast<float>(region.y),
-                    static_cast<float>(region.w), static_cast<float>(region.h)};
+  visibleRegion_ = r;
 }
 
 void HybridAppleVisionDetector::release() { stopWorker(); }
@@ -121,34 +127,42 @@ void HybridAppleVisionDetector::runWorker() {
   ::rnscanner::VisionFrameDetector vision;
   while (::rnscanner::FrameMailbox::Slot* slot = mailbox_.take()) {
     std::shared_ptr<const std::function<void(const FrameResult&)>> onResult;
-    ::rnscanner::Rect visible;
-    {
-      std::lock_guard<std::mutex> lock(settingsMutex_);
-      onResult = onResult_;
-      visible = visibleRegion_;
+    bool analyzed = false;
+    try {
+      ::rnscanner::Rect visible;
+      {
+        std::lock_guard<std::mutex> lock(settingsMutex_);
+        onResult = onResult_;
+        visible = visibleRegion_;
+      }
+      const ::rnscanner::AdaptedFrame& f = slot->frame;
+      FrameResult& out = frameResult_;
+      out.timings = DetectionTimings(0, 0, 0);
+      out.frame = frameInfoOf(*slot);
+      ::rnscanner::VisionAnswer a;
+      double copyMs = 0, visionMs = 0;
+      // Vision turns the frame upright itself, so its corners are in the upright frame.
+      if (auto error = vision.detect(f.image, f.rotation, a, copyMs, visionMs)) {
+        setFailure(out, std::move(*error));
+      } else {
+        const auto start = Clock::now();
+        const bool found =
+            report(a, minConfidence_.load(),
+                   static_cast<float>(out.frame.width) / static_cast<float>(out.frame.height), out);
+        out.timings.decodeMs = msSince(start);
+        measureDetection(
+            found, a.quad, f.image.width, f.image.height, f.rotation, visible, f.image.planes[0],
+            slot->videoRange ? ::rnscanner::LumaRange::Video : ::rnscanner::LumaRange::Full, out);
+      }
+      out.timings.preprocessMs = copyMs;
+      out.timings.inferMs = visionMs;
+      analyzed = true;
+    } catch (...) {
+      // Nothing may escape a std::thread. An analysis that throws (an error result that cannot
+      // allocate its message) drops this frame; the slot is freed below all the same.
     }
-    const ::rnscanner::AdaptedFrame& f = slot->frame;
-    FrameResult& out = frameResult_;
-    out.timings = DetectionTimings(0, 0, 0);
-    out.frame = frameInfoOf(*slot);
-    ::rnscanner::VisionAnswer a;
-    double copyMs = 0, visionMs = 0;
-    // Vision turns the frame upright itself, so its corners are in the upright frame.
-    if (auto error = vision.detect(f.image, f.rotation, a, copyMs, visionMs)) {
-      setFailure(out, std::move(*error));
-    } else {
-      const auto start = Clock::now();
-      const bool found =
-          report(a, minConfidence_.load(),
-                 static_cast<float>(out.frame.width) / static_cast<float>(out.frame.height), out);
-      out.timings.decodeMs = msSince(start);
-      measureDetection(found, a.quad, f.image.width, f.image.height, f.rotation, visible,
-                       f.image.planes[0], out);
-    }
-    out.timings.preprocessMs = copyMs;
-    out.timings.inferMs = visionMs;
     mailbox_.done();
-    if (!onResult || !*onResult) continue;
+    if (!analyzed || !onResult || !*onResult) continue;
     try {
       // Nitro copies the result into the call it queues for the JS thread (JSCallback.hpp).
       (*onResult)(frameResult_);
