@@ -300,9 +300,10 @@ std::shared_ptr<Promise<void>> HybridDocumentDetector::configure(const DetectorM
 }
 
 std::shared_ptr<Promise<FrameResult>> HybridDocumentDetector::detectImage(
-    const std::shared_ptr<margelo::nitro::image::HybridImageSpec>& image) {
+    const std::shared_ptr<margelo::nitro::image::HybridImageSpec>& image,
+    const std::optional<Rect>& crop) {
   auto self = shared_cast<HybridDocumentDetector>();
-  return Promise<FrameResult>::async([self, image] { return self->detect(*image); });
+  return Promise<FrameResult>::async([self, image, crop] { return self->detect(*image, crop); });
 }
 
 std::shared_ptr<Promise<WarpedImage>> HybridDocumentDetector::warpImage(
@@ -429,7 +430,8 @@ void HybridDocumentDetector::analyze(const Input& in, FrameResult& out) {
 
     auto start = Clock::now();
     const ::rnscanner::InputTransform toImage = ::rnscanner::preprocess(
-        in.image, in.rotation, model.cropToVisibleRegion ? in.bounds : kWholeImage, model.input,
+        in.image, in.rotation,
+        in.crop ? *in.crop : (model.cropToVisibleRegion ? in.bounds : kWholeImage), model.input,
         model.session->input());
     out.timings.preprocessMs = msSince(start);
 
@@ -476,7 +478,19 @@ void HybridDocumentDetector::analyze(const Input& in, FrameResult& out) {
   out.photo = Photometrics(ph.brightness, ph.glare, ph.sharpness);
 }
 
-FrameResult HybridDocumentDetector::detect(margelo::nitro::image::HybridImageSpec& image) {
+FrameResult HybridDocumentDetector::detect(margelo::nitro::image::HybridImageSpec& image,
+                                           const std::optional<Rect>& crop) {
+  ::rnscanner::Rect fed = kWholeImage;
+  if (crop) {
+    if (!std::isfinite(crop->x) || !std::isfinite(crop->y) || !std::isfinite(crop->w) ||
+        !std::isfinite(crop->h)) {
+      return failure("the crop needs finite values");
+    }
+    fed = intersect({static_cast<float>(crop->x), static_cast<float>(crop->y),
+                     static_cast<float>(crop->w), static_cast<float>(crop->h)},
+                    kWholeImage);
+    if (!(fed.w > 0 && fed.h > 0)) return failure("the crop does not overlap the image");
+  }
   ImagePixels pixels;
   if (auto error = readPixels(image, pixels)) return failure(std::move(*error));
   const ::rnscanner::ImageView& view = pixels.view;
@@ -500,8 +514,9 @@ FrameResult HybridDocumentDetector::detect(margelo::nitro::image::HybridImageSpe
 
   FrameResult result;
   result.frame = info;
-  // The pixels are taken as upright (R0); the whole image is both the crop and the visible part.
-  analyze({view, ::rnscanner::Rotation::R0, kWholeImage, {luma.data(), width, 1}}, result);
+  // The pixels are taken as upright (R0). Metrics and photometrics are about the whole image; the
+  // model sees `fed`. preprocess reads the crop in place: no copy of the image.
+  analyze({view, ::rnscanner::Rotation::R0, kWholeImage, {luma.data(), width, 1}, fed}, result);
   return result;
 }
 

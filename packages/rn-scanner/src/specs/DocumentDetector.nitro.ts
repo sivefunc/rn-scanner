@@ -136,11 +136,15 @@ export interface DocumentDetector extends HybridObject<{ ios: 'c++'; android: 'c
 
   /**
    * Finds the document in a still image, off the JS thread. The image's pixels are taken as
-   * upright, and all of it is fed to the model. Never rejects: problems come back as `error`.
+   * upright. Never rejects: problems come back as `error`.
    *
    * @param image An image of `react-native-nitro-image` with RGBA or BGRA pixels.
+   * @param crop  The part of the image fed to the model, normalized 0..1 (clamped to the image);
+   *              default the whole image. Cropping to the page's surroundings finds pages that
+   *              are small in a large photo. The quad is still normalized in the whole image, and
+   *              metrics are measured against the whole image.
    */
-  detectImage(image: Image): Promise<FrameResult>
+  detectImage(image: Image, crop?: Rect): Promise<FrameResult>
 
   /**
    * Cuts the quad out of a still image, straightens it and applies `filter`, off the JS thread.
