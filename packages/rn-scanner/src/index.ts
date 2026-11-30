@@ -1,7 +1,8 @@
 export { createDocumentDetector, type DetectorOptions, loadDetector } from './detector'
 export { ManifestError, type ModelManifest, parseManifest } from './manifest'
-export type { CaptureOptions, Page } from './capture'
-export { capturePage } from './capture'
+export type { CaptureOptions, CaptureSettings, Page } from './capture'
+export { capturePage, photoResolution } from './capture'
+export type { QuadSource, RedetectMode } from './logic'
 export {
   DocumentScannerView,
   type DocumentScannerViewProps,
