@@ -38,10 +38,10 @@ import { useDocumentScanner } from './useDocumentScanner'
 
 /**
  * Photo output options, a module constant (VisionCamera rebuilds the session when their identity
- * changes). 16:9 like the frame output's default (`HD_16_9`), so the photo shows what the preview
- * and the detector saw and the live quad maps to it unchanged.
+ * changes). 4:3 like the frames (`useDocumentDetector`) and Android's preview, so the photo shows
+ * what the user and the detector saw and the live quad maps to it unchanged.
  */
-const PHOTO_OUTPUT_OPTIONS = { targetResolution: CommonResolutions.UHD_16_9 } as const
+const PHOTO_OUTPUT_OPTIONS = { targetResolution: CommonResolutions.UHD_4_3 } as const
 
 /** What the `ref` of `DocumentScannerView` gives. */
 export interface DocumentScannerViewRef {
