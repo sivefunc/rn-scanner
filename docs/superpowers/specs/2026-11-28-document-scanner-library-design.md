@@ -166,7 +166,8 @@ Built-in providers are separate npm packages so apps only download what they use
   cooldown with `rearmAfterMs`) with progress 0..1 for the UI; one `sensitivity` knob maps to hold
   duration. After an automatic capture it stays paused until the app re-arms it (`reset` of the
   hook, `rearm` of the view's ref), so a page left in view is not taken twice; `rearmAfterMs`
-  re-arms it by itself after that delay instead (decided 2026-11-30).
+  re-arms it by itself after that delay instead (decided 2026-11-30). A capture that failed or was
+  abandoned re-arms at once (or cools down with `rearmAfterMs`): only a page taken pauses.
 - `coordinates`: normalized upright-frame space ↔ preview view space (cover/contain), mirrored.
 - Runs on the JS thread at detection rate (5–30 Hz); no worklets needed.
 

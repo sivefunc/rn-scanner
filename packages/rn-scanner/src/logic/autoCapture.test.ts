@@ -144,6 +144,22 @@ describe('createAutoCapture', () => {
     expect(fired2).toBe(true)
   })
 
+  test('a failed capture re-arms at once, or cools down with rearmAfterMs', () => {
+    const { a, t } = fired()
+    a.done(undefined, false)
+    expect(a.state).toBe('searching')
+    // A full new hold before the next fire.
+    expect(a.update('ready', t + 30)).toEqual({ state: 'countdown', progress: 0, fire: false })
+    let firedAt = -1
+    for (let u = t + 60; firedAt < 0 && u < t + 3000; u += 30) {
+      if (a.update('ready', u).fire) firedAt = u
+    }
+    expect(firedAt).toBeGreaterThanOrEqual(t + 30 + HOLD)
+    const c = fired()
+    c.a.done(1500, false)
+    expect(c.a.state).toBe('cooldown')
+  })
+
   test('done does nothing unless capturing; a reset during the capture wins', () => {
     const a = createAutoCapture()
     a.update('ready', 0)

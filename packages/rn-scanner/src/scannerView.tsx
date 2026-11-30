@@ -19,6 +19,7 @@ import {
   View,
   type ViewStyle,
 } from 'react-native'
+import { createCaptureRunner } from './captureRunner'
 import type { WebFiles } from './detectorModel'
 import type { Size } from './logic'
 import type { ModelManifest } from './manifest'
@@ -38,7 +39,8 @@ export interface DocumentScannerViewRef {
   /**
    * Re-arms auto-capture: after an automatic capture it stays paused (`autoCapture.state` is
    * `paused`) until this is called, unless the `autoCapture` prop sets `rearmAfterMs`. Also
-   * forgets the document and any countdown. `capture()` works while paused.
+   * forgets the document and any countdown. `capture()` works while paused. An automatic capture
+   * that failed re-arms by itself (its error goes to `onError`).
    */
   rearm(): void
   /** Turns the torch on or off; devices without one report it through `onError`. */
@@ -198,30 +200,26 @@ export function useScannerCore<I>(
     takePage,
   }
   const stateRef = useRef<ScannerState | null>(null)
-  const running = useRef<Promise<Page> | null>(null)
-  // Set when a countdown completes; the capture runs once that result's state has rendered.
-  const autoCapturePending = useRef<((done: Promise<unknown>) => void) | null>(null)
-
-  const capture = useCallback((): Promise<Page> => {
-    if (running.current) return running.current
-    const { filter, captureSettings, result, detectorId, takePage } = latest.current
-    const quad = stateRef.current?.quad ?? null
-    const live =
-      quad && result
-        ? { quad, frame: { width: result.frame.width, height: result.frame.height } }
-        : null
-    const promise = takePage({
-      redetect: captureSettings?.redetect,
-      margin: captureSettings?.margin,
-      filter,
-      detectorId,
-      live,
-    }).finally(() => {
-      running.current = null
-    })
-    running.current = promise
-    return promise
-  }, [])
+  // One capture at a time, manual or automatic; made once, it reads the latest values.
+  const runner = useMemo(
+    () =>
+      createCaptureRunner(() => {
+        const { filter, captureSettings, result, detectorId, takePage } = latest.current
+        const quad = stateRef.current?.quad ?? null
+        const live =
+          quad && result
+            ? { quad, frame: { width: result.frame.width, height: result.frame.height } }
+            : null
+        return takePage({
+          redetect: captureSettings?.redetect,
+          margin: captureSettings?.margin,
+          filter,
+          detectorId,
+          live,
+        })
+      }),
+    [],
+  )
 
   const { state, reset } = useDocumentScanner(detector, {
     quality,
@@ -229,29 +227,30 @@ export function useScannerCore<I>(
     view,
     // Called while the result that completed the countdown is still being handed out: the state,
     // the result and the replay image it belongs to are set but not yet rendered, so the refs
-    // `capture` reads still hold the previous ones. The capture waits for the render (below).
-    // Auto-capture stays `capturing` until the returned promise settles.
-    onCapture: () =>
-      new Promise<unknown>((resolve) => {
-        autoCapturePending.current = resolve
-      }),
+    // the capture reads still hold the previous ones. The capture waits for the render (below).
+    // Auto-capture stays `capturing` until the returned promise settles; a failed or abandoned
+    // capture rejects it, which arms auto-capture again.
+    onCapture: runner.request,
   })
   stateRef.current = state
 
-  useImperativeHandle(ref, () => ({ capture, rearm: reset, setTorch }), [capture, reset, setTorch])
+  const rearm = useCallback(() => {
+    runner.abandon()
+    reset()
+  }, [runner, reset])
+  useImperativeHandle(ref, () => ({ capture: runner.capture, rearm, setTorch }), [
+    runner,
+    rearm,
+    setTorch,
+  ])
 
   useEffect(() => {
     latest.current.onDetection?.(state)
-    const start = autoCapturePending.current
-    if (!start) return
-    autoCapturePending.current = null
-    start(
-      capture().then(
-        (page) => latest.current.onCapture?.(page),
-        (e: unknown) => latest.current.onError?.(toError(e)),
-      ),
+    runner.flush(
+      (page) => latest.current.onCapture?.(page),
+      (e) => latest.current.onError?.(toError(e)),
     )
-  }, [state, capture])
+  }, [state, runner])
   useEffect(() => {
     if (error) latest.current.onError?.(new Error(error))
   }, [error])

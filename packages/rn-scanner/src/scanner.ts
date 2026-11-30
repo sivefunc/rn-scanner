@@ -84,10 +84,10 @@ export interface ScannerOptions {
     /**
      * What happens once an automatic capture has finished. Unset (default): auto-capture is
      * `paused` until the app re-arms it (`reset` of `useDocumentScanner`, `rearm` of the view's
-     * ref), so a page left in view is not taken again. A number of milliseconds: `cooldown` for
-     * that long, counted on the frames' clock from the first result after the capture, then it
-     * re-arms by itself; a page still in view is then taken again after a new countdown. Read
-     * when the capture finishes.
+     * ref), so a page left in view is not taken again; a capture that failed re-arms at once. A
+     * number of milliseconds: `cooldown` for that long after any capture, counted on the frames'
+     * clock from the first result after it, then it re-arms by itself; a page still in view is
+     * then taken again after a new countdown. Read when the capture finishes.
      */
     readonly rearmAfterMs?: number
   }
@@ -95,7 +95,9 @@ export interface ScannerOptions {
    * Called once when the page has been held `ready` long enough, on the JS thread: take the
    * picture. Return the capture's promise: `autoCapture.state` stays `capturing` until it
    * settles, then follows `autoCapture.rearmAfterMs`. Any other return value (none, usually)
-   * counts as a capture that finished when `onCapture` returned.
+   * counts as a capture taken when `onCapture` returned. A promise that rejects, or a throw,
+   * counts as a failed capture: auto-capture is armed again at once (or cools down, with
+   * `rearmAfterMs`) instead of pausing.
    */
   readonly onCapture?: () => unknown
   /**
@@ -142,6 +144,8 @@ export interface ScannerUpdate {
   readonly state: ScannerState
   /** True on exactly one update per auto-capture. */
   readonly fire: boolean
+  /** With `fire`: the capture's ticket, for `done`. 0 otherwise. */
+  readonly ticket: number
 }
 
 /** The decision layer for one stream of results. No React, no clock: times come from the frames. */
@@ -153,11 +157,13 @@ export interface Scanner {
    */
   push(result: ScannerInput, options?: ScannerOptions): ScannerUpdate
   /**
-   * The capture that the last `fire` started has finished, taken or failed: auto-capture pauses,
-   * or cools down for `autoCapture.rearmAfterMs` of the options last pushed. Returns the state
-   * with `autoCapture` updated. Does nothing if `reset` ran since the fire.
+   * The capture of `ticket` (from the update that fired it) has finished. `taken`: it produced a
+   * page, and auto-capture pauses; false: it failed or was abandoned, and auto-capture is armed
+   * again. With `autoCapture.rearmAfterMs` (of the options last pushed) it cools down instead,
+   * either way. Returns the state with `autoCapture` updated. Does nothing for a ticket that is
+   * not the current capture's: one from before a `reset`, or a second `done`.
    */
-  done(): ScannerState
+  done(ticket: number, taken: boolean): ScannerState
   /**
    * Back to {@link INITIAL_SCANNER_STATE}, keeping what was learned of the detection rate.
    * Re-arms auto-capture after a pause.
@@ -200,18 +206,25 @@ export function createScanner(): Scanner {
   // options do meanwhile.
   const capture: AutoCapture = createAutoCapture({ sensitivity })
   let options: ScannerOptions = {}
+  // The ticket of the capture in progress, 0 when none. Each fire gets a new one, and `reset`
+  // drops it: a capture that outlives a reset never ends the next one.
+  let tickets = 0
+  let current = 0
 
   function reset() {
     state = INITIAL_SCANNER_STATE
     lastMs = Number.NEGATIVE_INFINITY
     stabilizer?.reset()
     capture.reset()
+    current = 0
   }
 
   return {
     reset,
-    done() {
-      capture.done(options.autoCapture?.rearmAfterMs)
+    done(ticket, taken) {
+      if (ticket === 0 || ticket !== current) return state
+      current = 0
+      capture.done(options.autoCapture?.rearmAfterMs, taken)
       if (state.autoCapture.state === 'capturing' && capture.state !== 'capturing') {
         state = { ...state, autoCapture: { state: capture.state, progress: 0 } }
       }
@@ -297,7 +310,8 @@ export function createScanner(): Scanner {
         capture.cancel()
       }
       state = { ...next, autoCapture }
-      return { state, fire }
+      if (fire) current = ++tickets
+      return { state, fire, ticket: fire ? current : 0 }
     },
   }
 }

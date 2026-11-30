@@ -235,17 +235,20 @@ describe('createScanner', () => {
     expect(fires).toHaveLength(1)
   })
 
-  /** A scanner that has just fired on a still page, the options it was fed, and the time. */
-  function firedScanner(options?: ScannerOptions) {
-    const scanner = createScanner()
-    let t = 0
-    while (!scanner.push(result(t), options).fire) t += 33
-    return { scanner, t }
+  /** A scanner that has just fired on a still page, the time, and the capture's ticket. */
+  function firedScanner(options?: ScannerOptions, scanner = createScanner(), from = 0) {
+    let t = from
+    let u = scanner.push(result(t), options)
+    while (!u.fire) {
+      t += 33
+      u = scanner.push(result(t), options)
+    }
+    return { scanner, t, ticket: u.ticket }
   }
 
   test('after a capture finishes, auto-capture is paused until reset', () => {
-    const { scanner, t } = firedScanner()
-    expect(scanner.done().autoCapture).toEqual({ state: 'paused', progress: 0 })
+    const { scanner, t, ticket } = firedScanner()
+    expect(scanner.done(ticket, true).autoCapture).toEqual({ state: 'paused', progress: 0 })
     for (let u = t + 33; u <= t + 30_000; u += 33) {
       const r = scanner.push(result(u))
       expect(r.fire).toBe(false)
@@ -262,8 +265,8 @@ describe('createScanner', () => {
 
   test('rearmAfterMs re-arms by itself, and the page is taken again after a new countdown', () => {
     const options: ScannerOptions = { autoCapture: { rearmAfterMs: 2000 } }
-    const { scanner, t } = firedScanner(options)
-    expect(scanner.done().autoCapture.state).toBe('cooldown')
+    const { scanner, t, ticket } = firedScanner(options)
+    expect(scanner.done(ticket, true).autoCapture.state).toBe('cooldown')
     let next = -1
     for (let u = t + 33; next < 0 && u <= t + 10_000; u += 33) {
       if (scanner.push(result(u), options).fire) next = u
@@ -275,11 +278,41 @@ describe('createScanner', () => {
 
   test('done before any fire, or after a reset, changes nothing', () => {
     const scanner = createScanner()
-    const s = scanner.push(result(0)).state
-    expect(scanner.done()).toBe(s)
+    const u = scanner.push(result(0))
+    expect(u.ticket).toBe(0)
+    expect(scanner.done(0, true)).toBe(u.state)
     const f = firedScanner()
     f.scanner.reset()
-    expect(f.scanner.done()).toBe(INITIAL_SCANNER_STATE)
+    expect(f.scanner.done(f.ticket, true)).toBe(INITIAL_SCANNER_STATE)
+  })
+
+  test('a failed capture arms auto-capture again; with rearmAfterMs it cools down', () => {
+    const { scanner, t, ticket } = firedScanner()
+    expect(scanner.done(ticket, false).autoCapture).toEqual({ state: 'searching', progress: 0 })
+    // The page still in view is taken again after a full new hold.
+    let next = -1
+    for (let u = t + 33; next < 0 && u <= t + 5000; u += 33) {
+      if (scanner.push(result(u)).fire) next = u
+    }
+    expect(next).toBeGreaterThanOrEqual(t + 33 + 1020)
+    expect(next).toBeLessThan(t + 33 + 1020 + 100)
+    const options: ScannerOptions = { autoCapture: { rearmAfterMs: 2000 } }
+    const c = firedScanner(options)
+    expect(c.scanner.done(c.ticket, false).autoCapture.state).toBe('cooldown')
+  })
+
+  test('a capture from before a reset never ends the next one', () => {
+    const first = firedScanner()
+    first.scanner.reset()
+    const second = firedScanner(undefined, first.scanner, first.t + 33)
+    expect(second.ticket).not.toBe(first.ticket)
+    // The first capture ends late: the second is still capturing.
+    expect(first.scanner.done(first.ticket, true).autoCapture.state).toBe('capturing')
+    expect(first.scanner.push(result(second.t + 33)).state.autoCapture.state).toBe('capturing')
+    expect(first.scanner.done(second.ticket, true).autoCapture.state).toBe('paused')
+    // A second done of the same capture changes nothing.
+    first.scanner.reset()
+    expect(first.scanner.done(second.ticket, false)).toBe(INITIAL_SCANNER_STATE)
   })
 
   test('a sensitivity change keeps a capture that fired latched', () => {

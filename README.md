@@ -134,7 +134,8 @@ Its `ref` (`DocumentScannerViewRef`) has `capture()` for a capture button, `rear
 `setTorch(on)`. After an automatic capture, auto-capture is paused (`state.autoCapture.state` is
 `'paused'`) so a page left in view is not taken twice: call `rearm()` when the user is ready for
 the next page, or set `autoCapture.rearmAfterMs` to re-arm by itself that long after each capture.
-`capture()` works while paused.
+An automatic capture that fails is reported through `onError` and re-arms by itself. `capture()`
+works while paused.
 
 | Prop                                  | Default                                                            | What it does                                                                                                |
 | ------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
@@ -202,7 +203,7 @@ like; `capturePage` makes a page from a photo output.
 
 ```tsx
 import { useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Button, StyleSheet, Text, View } from 'react-native'
 import { Camera, usePhotoOutput } from 'react-native-vision-camera'
 import {
   capturePage,
@@ -224,11 +225,18 @@ export function MyScanner({ modelPath, onPage }: { modelPath: string; onPage: (p
   const { state, reset } = useDocumentScanner(detector, {
     view: { ...view, mode: 'cover' }, // for state.viewQuad, in this view's pixels
     // Returns the capture's promise: auto-capture stays `capturing` until it settles, then
-    // `paused` until `reset()` (the next page), unless `autoCapture.rearmAfterMs` is set.
+    // `paused` until `reset()` (the next page), unless `autoCapture.rearmAfterMs` is set. A
+    // rejection (the capture failed) re-arms it instead, so the page is tried again.
     onCapture: () => {
       const live = state.quad && result ? { quad: state.quad, frame: result.frame } : null
       const detectorId = `${MANIFEST.id}@${MANIFEST.version}`
-      return capturePage(photoOutput, detector, { filter: 'color', detectorId, live }).then(onPage)
+      return capturePage(photoOutput, detector, { filter: 'color', detectorId, live }).then(
+        onPage,
+        (e: Error) => {
+          console.warn(e.message)
+          throw e
+        },
+      )
     },
   })
   return (
@@ -242,6 +250,7 @@ export function MyScanner({ modelPath, onPage }: { modelPath: string; onPage: (p
         resizeMode="cover"
       />
       <Text>{error ?? state.guidance}</Text>
+      {state.autoCapture.state === 'paused' && <Button title="Next page" onPress={reset} />}
     </View>
   )
 }

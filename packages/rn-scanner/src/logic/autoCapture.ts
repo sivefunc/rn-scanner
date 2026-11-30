@@ -6,9 +6,10 @@ import { createPace } from './pace'
 /**
  * Where the machine is. `searching`: no document. `locking`: a document is found but something
  * still needs fixing. `countdown`: `ready` and holding. `capturing`: fired, the capture is being
- * taken (until `done`). `paused`: a capture finished; nothing fires until `reset` (the app
- * re-arms). `cooldown`: a capture finished; nothing fires until `rearmAfterMs` (see `done`) have
- * passed, then the machine re-arms by itself.
+ * taken (until `done`). `paused`: a capture produced a page; nothing fires until `reset` (the
+ * app re-arms). `cooldown`: a capture finished; nothing fires until `rearmAfterMs` (see `done`)
+ * have passed, then the machine re-arms by itself. A capture that failed re-arms at once without
+ * `rearmAfterMs`.
  */
 export type CaptureState =
   'searching' | 'locking' | 'countdown' | 'capturing' | 'paused' | 'cooldown'
@@ -63,13 +64,14 @@ export interface AutoCapture {
   /** The current state, as the last update or call left it. */
   readonly state: CaptureState
   /**
-   * The capture that fired has finished, taken or failed. Without `rearmAfterMs` the machine is
-   * then `paused` until {@link reset}: a page left in view is not taken twice. With it, it is in
-   * `cooldown` for that many milliseconds (counted from the first update after this call, on the
-   * update clock), then searches again. Does nothing unless `capturing`, so a `reset` while the
-   * capture runs wins.
+   * The capture that fired has finished. `taken` (default true): it produced a page. Without
+   * `rearmAfterMs` the machine is then `paused` until {@link reset} if the capture was taken, so a
+   * page left in view is not taken twice, and `searching` (armed again) if it failed. With
+   * `rearmAfterMs` it is in `cooldown` for that many milliseconds either way (counted from the
+   * first update after this call, on the update clock), then searches again. Does nothing unless
+   * `capturing`, so a `reset` while the capture runs wins.
    */
-  done(rearmAfterMs?: number): void
+  done(rearmAfterMs?: number, taken?: boolean): void
   /**
    * Drops a countdown in progress (back to `searching`); `capturing`, `paused` and `cooldown` are
    * kept. For updates that are not fed, while auto-capture is off: their time must not count.
@@ -148,10 +150,12 @@ export function createAutoCapture(o: AutoCaptureOptions = {}): AutoCapture {
       }
       return result(Math.min(1, readyMs / holdMs))
     },
-    done(rearmAfterMs) {
+    done(rearmAfterMs, taken = true) {
       if (state !== 'capturing') return
       if (rearmAfterMs === undefined) {
-        state = 'paused'
+        state = taken ? 'paused' : 'searching'
+        readyMs = 0
+        lastWasReady = false
       } else {
         state = 'cooldown'
         cooldownMs = Math.max(0, rearmAfterMs)
