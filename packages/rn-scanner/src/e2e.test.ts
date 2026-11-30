@@ -12,7 +12,7 @@ import jpeg from 'jpeg-js'
 import * as ort from 'onnxruntime-web'
 import { parseManifest } from './manifest'
 import type { InputSpec, Point, Quad } from './types'
-import { loadCore } from './web/core'
+import { loadCore } from './web/loadCore'
 
 const modelDir = new URL('../../models/docaligner-fastvit-t8/', import.meta.url)
 const manifest = parseManifest(await Bun.file(new URL('manifest.json', modelDir)).json())

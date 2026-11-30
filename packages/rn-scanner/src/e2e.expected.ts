@@ -15,7 +15,7 @@ import { deflateSync } from 'node:zlib'
 import jpeg from 'jpeg-js'
 import * as ort from 'onnxruntime-web'
 import { parseManifest } from './manifest'
-import { loadCore } from './web/core'
+import { loadCore } from './web/loadCore'
 
 const name = 'notebook-on-desk.jpg'
 const modelDir = new URL('../../models/docaligner-fastvit-t8/', import.meta.url)

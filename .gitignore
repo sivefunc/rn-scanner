@@ -6,7 +6,10 @@ dist/
 .DS_Store
 build-wasm/
 build-native/
-packages/rn-scanner/wasm/
+# The WebAssembly build output; its type declaration is written by hand.
+packages/rn-scanner/wasm/*
+!packages/rn-scanner/wasm/core.d.ts
+!packages/rn-scanner/wasm/worker-source.d.ts
 
 # Working notes of local agent tooling; never part of the repository.
 .superpowers/

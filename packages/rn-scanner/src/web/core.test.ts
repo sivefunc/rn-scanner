@@ -9,7 +9,8 @@ import { describe, expect, test } from 'bun:test'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { InputSpec, InputTransform, Quad } from '../types'
-import { type Core, loadCore } from './core'
+import type { Core } from './core'
+import { loadCore } from './loadCore'
 
 const built = existsSync(fileURLToPath(new URL('../../wasm/core.wasm', import.meta.url)))
 if (!built) {
@@ -86,6 +87,23 @@ describe.skipIf(!built)('WebAssembly core', async () => {
     const big = 4096
     core.measureLuma(solid(big, big, [0, 0, 0, 255]), big, big, { x: 0, y: 0, w: 1, h: 1 })
     await expectParity()
+  })
+
+  test('version is the core version string', () => {
+    expect(core.version).toMatch(/^\d+\.\d+\.\d+$/)
+  })
+
+  test('preprocessRgba feeds the crop and maps back to the whole image', () => {
+    const spec = fixture.cases[0]?.spec as InputSpec
+    const stretch: InputSpec = { ...spec, resize: 'stretch' }
+    const image = gradient(fixture.width, fixture.height)
+    const crop = { x: 0.25, y: 0.5, w: 0.5, h: 0.25 }
+    const { transform } = core.preprocessRgba(image, fixture.width, fixture.height, stretch, crop)
+    // Stretch maps the input's 0..1 onto the crop: x' = 0.5 x + 0.25, y' = 0.25 y + 0.5.
+    expect([transform.sx, transform.sy, transform.tx, transform.ty]).toEqual([0.5, 0.25, 0.25, 0.5])
+    const whole = core.preprocessRgba(image, fixture.width, fixture.height, stretch).tensor
+    const cropped = core.preprocessRgba(image, fixture.width, fixture.height, stretch, crop).tensor
+    expect(maxAbsDiff(whole, cropped)).toBeGreaterThan(0.1)
   })
 
   test('decodeHeatmaps returns the corners in the image and the peaks in TL, TR, BR, BL order', () => {
