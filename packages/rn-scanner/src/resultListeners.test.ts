@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { subscribeToResults } from './resultListeners'
+import { publishResult, subscribeToResults } from './resultListeners'
 
 type FrameResult = { found: boolean }
 
@@ -37,5 +37,16 @@ describe('subscribeToResults', () => {
     stop()
     emit(RESULT)
     expect(a).toEqual([])
+  })
+})
+
+describe('publishResult', () => {
+  test('reaches the subscribers like a camera result, and is harmless without any', () => {
+    const { detector } = fakeDetector()
+    publishResult(detector, RESULT)
+    const a: FrameResult[] = []
+    subscribeToResults(detector, (r) => a.push(r))
+    publishResult(detector, RESULT)
+    expect(a).toEqual([RESULT])
   })
 })

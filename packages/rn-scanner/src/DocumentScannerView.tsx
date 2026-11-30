@@ -18,6 +18,7 @@ import {
   View,
   type ViewStyle,
 } from 'react-native'
+import { type Image, NativeNitroImage } from 'react-native-nitro-image'
 import { callback } from 'react-native-nitro-modules'
 import {
   CommonResolutions,
@@ -28,13 +29,14 @@ import {
   usePhotoOutput,
   usePreviewOutput,
 } from 'react-native-vision-camera'
-import { capturePage, type Page } from './capture'
+import { type CaptureOptions, capturePage, type Page, pageFromImage } from './capture'
 import type { ModelManifest } from './manifest'
 import { Overlay, type OverlayStyle } from './Overlay'
 import type { ScannerOptions, ScannerState } from './scanner'
-import type { PageFilter } from './specs/DocumentDetector.nitro'
+import type { DocumentDetector, FrameResult, PageFilter } from './specs/DocumentDetector.nitro'
 import { useDocumentDetector } from './useDocumentDetector'
 import { useDocumentScanner } from './useDocumentScanner'
+import { useReplaySource } from './useReplaySource'
 
 /**
  * Photo output options, a module constant (VisionCamera rebuilds the session when their identity
@@ -56,6 +58,13 @@ export interface DocumentScannerViewRef {
 
 /** Props of `DocumentScannerView`. */
 export interface DocumentScannerViewProps {
+  /**
+   * Where the images come from. `'camera'` (default): the back camera. `{ replay }`: no camera and
+   * no permission; the view shows the images in turn as its preview and runs the detector on
+   * them (see `useReplaySource`), and `capture()` and auto-capture take the image on show as the
+   * photo. For the iOS simulator, tests and demos. Keep `replay` stable: a new array restarts it.
+   */
+  readonly source?: 'camera' | { readonly replay: readonly Image[] }
   /** The model's manifest. Keep its identity stable: a new object reloads the model. */
   readonly manifest: ModelManifest
   /** Absolute path of the model file on the device, without a `file://` prefix. */
@@ -89,29 +98,111 @@ export interface DocumentScannerViewProps {
 
 const toError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)))
 
+/** What the two sources give the shared part of the view. */
+interface Source {
+  readonly detector: DocumentDetector
+  readonly result: FrameResult | null
+  readonly error: string | null
+  /** Size of the stream the preview shows, when known (see `ScannerOptions.view.preview`). */
+  readonly preview: Size | undefined
+  /** Makes a page from the camera's photo or the replay image on show. */
+  takePage(options: CaptureOptions): Promise<Page>
+  setTorch(on: boolean): void
+}
+
 /**
- * A ready-made scanner view for iOS and Android: the back camera filling the view (`cover`), the
- * detector on its frames, auto-capture, and a default overlay. A capture takes a full-resolution
- * photo, finds the page on it again (or keeps the live quad if it cannot), straightens it and
- * saves both images (see `Page`). Needs camera permission (VisionCamera's `useCameraPermission`)
- * and `react-native-svg` for the default overlay. The UI orientation drives the camera
- * (`orientationSource="interface"`).
+ * The state, capture and imperative handle shared by both sources. Returns what the view renders:
+ * the scanner state and the layout handler.
  */
-export function DocumentScannerView({
-  manifest,
-  modelPath,
-  isActive = true,
-  autoCapture,
-  quality,
-  filter = 'color',
-  overlay,
-  renderOverlay,
-  onDetection,
-  onCapture,
-  onError,
-  style,
-  ref,
-}: DocumentScannerViewProps) {
+function useScannerCore(
+  {
+    manifest,
+    filter = 'color',
+    quality,
+    autoCapture,
+    onDetection,
+    onCapture,
+    onError,
+    ref,
+  }: DocumentScannerViewProps,
+  { detector, result, error, preview, takePage, setTorch }: Source,
+) {
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  const onLayout = useCallback((e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout
+    setSize({ width, height })
+  }, [])
+  const view = useMemo(() => ({ ...size, mode: 'cover' as const, preview }), [size, preview])
+
+  // The latest props and live values, read by the stable `capture` and the scanner's callbacks.
+  const latest = useRef({ filter, onCapture, onDetection, onError, result, manifest, takePage })
+  latest.current = { filter, onCapture, onDetection, onError, result, manifest, takePage }
+  const stateRef = useRef<ScannerState | null>(null)
+  const running = useRef<Promise<Page> | null>(null)
+
+  const capture = useCallback((): Promise<Page> => {
+    if (running.current) return running.current
+    const { filter, result, manifest, takePage } = latest.current
+    const quad = stateRef.current?.quad ?? null
+    const live =
+      quad && result
+        ? { quad, frame: { width: result.frame.width, height: result.frame.height } }
+        : null
+    const promise = takePage({
+      filter,
+      detectorId: `${manifest.id}@${manifest.version}`,
+      live,
+    }).finally(() => {
+      running.current = null
+    })
+    running.current = promise
+    return promise
+  }, [])
+
+  const { state, reset } = useDocumentScanner(detector, {
+    quality,
+    autoCapture,
+    view,
+    onCapture: () => {
+      capture()
+        .then(
+          (page) => latest.current.onCapture?.(page),
+          (e: unknown) => latest.current.onError?.(toError(e)),
+        )
+        // The scanner stays `capturing` until reset: a new countdown starts after this capture.
+        .finally(() => reset())
+    },
+  })
+  stateRef.current = state
+
+  useImperativeHandle(ref, () => ({ capture, setTorch }), [capture, setTorch])
+
+  useEffect(() => {
+    latest.current.onDetection?.(state)
+  }, [state])
+  useEffect(() => {
+    if (error) latest.current.onError?.(new Error(error))
+  }, [error])
+
+  return { state, onLayout }
+}
+
+/** The overlay over a preview: the app's own, or the default one. */
+function renderOverlayOf(
+  state: ScannerState,
+  { renderOverlay, overlay }: DocumentScannerViewProps,
+) {
+  return renderOverlay ? (
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      {renderOverlay(state)}
+    </View>
+  ) : (
+    <Overlay state={state} style={overlay} />
+  )
+}
+
+function CameraScanner(props: DocumentScannerViewProps) {
+  const { manifest, modelPath, isActive = true, onError, style } = props
   const { detector, frameOutput, result, error } = useDocumentDetector({ manifest, modelPath })
   const photoOutput = usePhotoOutput(PHOTO_OUTPUT_OPTIONS)
   // Our own preview output rather than <Camera>'s, to read the resolution the session gave it:
@@ -130,67 +221,23 @@ export function DocumentScannerView({
   // Unset until the app asks: VisionCamera then never touches the torch, which on a device
   // without a flash unit would report an error.
   const [torch, setTorchMode] = useState<TorchMode | undefined>(undefined)
-  const [size, setSize] = useState({ width: 0, height: 0 })
-  const onLayout = useCallback((e: LayoutChangeEvent) => {
-    const { width, height } = e.nativeEvent.layout
-    setSize({ width, height })
-  }, [])
-  const view = useMemo(() => ({ ...size, mode: 'cover' as const, preview }), [size, preview])
-
-  // The latest props and live values, read by the stable `capture` and the scanner's callbacks.
-  const latest = useRef({ filter, onCapture, onDetection, onError, result, manifest })
-  latest.current = { filter, onCapture, onDetection, onError, result, manifest }
-  const stateRef = useRef<ScannerState | null>(null)
-  const running = useRef<Promise<Page> | null>(null)
-
-  const capture = useCallback((): Promise<Page> => {
-    if (running.current) return running.current
-    const { filter, result, manifest } = latest.current
-    const quad = stateRef.current?.quad ?? null
-    const live =
-      quad && result
-        ? { quad, frame: { width: result.frame.width, height: result.frame.height } }
-        : null
-    const promise = capturePage(photoOutput, detector, {
-      filter,
-      detectorId: `${manifest.id}@${manifest.version}`,
-      live,
-    }).finally(() => {
-      running.current = null
-    })
-    running.current = promise
-    return promise
-  }, [photoOutput, detector])
-
-  const { state, reset } = useDocumentScanner(detector, {
-    quality,
-    autoCapture,
-    view,
-    onCapture: () => {
-      capture()
-        .then(
-          (page) => latest.current.onCapture?.(page),
-          (e: unknown) => latest.current.onError?.(toError(e)),
-        )
-        // The scanner stays `capturing` until reset: a new countdown starts after this capture.
-        .finally(() => reset())
-    },
-  })
-  stateRef.current = state
-
-  useImperativeHandle(
-    ref,
-    () => ({ capture, setTorch: (on: boolean) => setTorchMode(on ? 'on' : 'off') }),
-    [capture],
+  const setTorch = useCallback((on: boolean) => setTorchMode(on ? 'on' : 'off'), [])
+  const takePage = useCallback(
+    (options: CaptureOptions) => capturePage(photoOutput, detector, options),
+    [photoOutput, detector],
   )
+  const { state, onLayout } = useScannerCore(props, {
+    detector,
+    result,
+    error,
+    preview,
+    takePage,
+    setTorch,
+  })
 
-  useEffect(() => {
-    latest.current.onDetection?.(state)
-  }, [state])
-  useEffect(() => {
-    if (error) latest.current.onError?.(new Error(error))
-  }, [error])
-  const onCameraError = useCallback((e: Error) => latest.current.onError?.(e), [])
+  const latestOnError = useRef(onError)
+  latestOnError.current = onError
+  const onCameraError = useCallback((e: Error) => latestOnError.current?.(e), [])
   useCamera({
     device: 'back',
     isActive,
@@ -208,14 +255,70 @@ export function DocumentScannerView({
         resizeMode="cover"
         onPreviewStarted={onPreviewStarted}
       />
-      {renderOverlay ? (
-        <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-          {renderOverlay(state)}
-        </View>
-      ) : (
-        <Overlay state={state} style={overlay} />
-      )}
+      {renderOverlayOf(state, props)}
     </View>
+  )
+}
+
+/** No camera: the replay image on show is the preview, and the photo. */
+function ReplayScanner(props: DocumentScannerViewProps & { replay: readonly Image[] }) {
+  const { manifest, modelPath, replay, isActive = true, onError, style } = props
+  const { detector, result, error } = useDocumentDetector({ manifest, modelPath })
+  // Paused (for example while the app shows a page): no images, so nothing is detected.
+  const current = useReplaySource(detector, isActive ? replay : NO_IMAGES, { onError })
+  const currentRef = useRef(current)
+  currentRef.current = current
+  // The image is its own preview: the frame and the preview have the same field.
+  const preview = useMemo(
+    () => (current ? { width: current.width, height: current.height } : undefined),
+    [current],
+  )
+  const takePage = useCallback(
+    (options: CaptureOptions) => {
+      const image = currentRef.current
+      return image
+        ? pageFromImage(image, detector, options)
+        : Promise.reject(new Error('no replay image has been shown yet'))
+    },
+    [detector],
+  )
+  const { state, onLayout } = useScannerCore(props, {
+    detector,
+    result,
+    error,
+    preview,
+    takePage,
+    setTorch: NO_TORCH,
+  })
+
+  return (
+    <View style={[styles.container, style]} onLayout={onLayout}>
+      {current ? (
+        <NativeNitroImage style={StyleSheet.absoluteFill} image={current} resizeMode="cover" />
+      ) : null}
+      {renderOverlayOf(state, props)}
+    </View>
+  )
+}
+
+const NO_IMAGES: readonly Image[] = []
+const NO_TORCH = () => {}
+
+/**
+ * A ready-made scanner view for iOS and Android: the back camera filling the view (`cover`), the
+ * detector on its frames, auto-capture, and a default overlay. A capture takes a full-resolution
+ * photo, finds the page on it again (or keeps the live quad if it cannot), straightens it and
+ * saves both images (see `Page`). Needs camera permission (VisionCamera's `useCameraPermission`)
+ * and `react-native-svg` for the default overlay. The UI orientation drives the camera
+ * (`orientationSource="interface"`). With `source={{ replay }}` it uses still images instead of
+ * the camera, and needs no permission.
+ */
+export function DocumentScannerView(props: DocumentScannerViewProps) {
+  const { source } = props
+  return typeof source === 'object' ? (
+    <ReplayScanner {...props} replay={source.replay} />
+  ) : (
+    <CameraScanner {...props} />
   )
 }
 

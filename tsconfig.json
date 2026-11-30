@@ -3,7 +3,7 @@
   "compilerOptions": {
     "types": ["bun"]
   },
-  "include": ["packages/*/src", "packages/models/*/scripts"],
+  "include": ["packages/*/src", "packages/models/*/scripts", "apps/example/scripts"],
   // The React Native entry and Nitro specs are checked with React Native's types, through the
   // example app (apps/example/tsconfig.json); those types clash with Bun's globals.
   "exclude": [
@@ -14,6 +14,7 @@
     "packages/rn-scanner/src/detector.ts",
     "packages/rn-scanner/src/useDocumentDetector.ts",
     "packages/rn-scanner/src/useDocumentScanner.ts",
+    "packages/rn-scanner/src/useReplaySource.ts",
     "packages/rn-scanner/src/specs"
   ]
 }
