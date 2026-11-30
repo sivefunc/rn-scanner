@@ -4,6 +4,10 @@ on:
   pull_request:
   push:
     branches: [main]
+    # A release tag (v1.2.3) also runs the android and ios builds, which pull requests skip.
+    tags: ['v*']
+  # By hand from the Actions tab, to run android and ios on a branch before tagging.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -87,6 +91,8 @@ jobs:
   # pages require (https://developer.android.com/guide/practices/page-sizes). The runner image
   # provides the Android SDK; Gradle installs the SDK parts React Native pins.
   android:
+    # Only for a release tag or a manual run: pull requests are built on a local machine instead.
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -129,6 +135,8 @@ jobs:
   # checks its sha256 (cached by the file that pins it), then the module and the core compile and
   # the app links. Simulator only, so no code signing.
   ios:
+    # Only for a release tag or a manual run: pull requests are built on a local machine instead.
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     env:
       # CocoaPods needs a UTF-8 locale.

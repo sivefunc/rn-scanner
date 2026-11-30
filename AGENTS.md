@@ -26,12 +26,17 @@ changing it.
 - **Tests where a defect would be silent:** pixel math, coordinates, corner order, decoding, state
   machines, native-vs-wasm parity. No test ceremony beyond that.
 - **Releases.** Semantic versioning, changelog, the Android 16 KB ELF check and a 30-minute soak
-  on a budget Android device before 1.0.
+  on a budget Android device before 1.0. A release is published only when CI's `android` and `ios`
+  jobs pass on its tag.
 
 ## How work lands
 
 - `main` is protected: required checks `js`, `cpp`, `wasm`; no force pushes. Every change is a PR;
   commits follow Conventional Commits.
+- CI's `android` and `ios` jobs (the example app built for each platform, 13 to 16 minutes each)
+  run only on a release tag (`v*`) or by hand (Actions tab, "Run workflow"), not on pull requests.
+  A PR that touches native code (`packages/rn-scanner/cpp`, `android`, `ios`, the podspec) is built
+  for Android and iOS locally before it merges.
 - CodeRabbit reviews PRs, but on this repo's free tier only **about one review per hour**, and it
   must be **triggered by hand** (comment `@coderabbitai review`; under 10 stars there are no
   automatic reviews). Spend it on code, one PR at a time. For a stack of PRs, open one draft PR
