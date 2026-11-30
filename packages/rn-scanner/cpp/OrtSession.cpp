@@ -1,6 +1,8 @@
 #include "OrtSession.hpp"
 
+#include <cstdlib>
 #include <exception>
+#include <mutex>
 #include <stdexcept>
 #include <utility>
 
@@ -18,12 +20,18 @@ size_t elementCount(const std::vector<int64_t>& shape) {
   return n;
 }
 
-// ONNX Runtime 1.31.1 on Android contains Microsoft's 1DS telemetry, on by default in its official
-// builds. rn-scanner sends nothing: telemetry is turned off before any session exists (creating a
-// session is one of the events it records). The environment is one per process in ONNX Runtime,
-// so this also covers other ONNX Runtime users in the same app.
+// ONNX Runtime 1.31.1 on Android and iOS contains Microsoft's 1DS telemetry client, on by default
+// in its official builds. rn-scanner sends nothing. `DisableTelemetryEvents` alone is too late:
+// creating the environment already uploads a `ProcessInfo` event (device model, CPU, OS, app name,
+// an installation id), seen on the iOS simulator as a POST to mobile.events.data.microsoft.com.
+// The library reads the environment variable ORT_DISABLE_TELEMETRY (a string in its binary, next
+// to the CI variables that also turn it off), so it is set before the first environment exists.
+// The variable and the environment are per process, so this also covers other ONNX Runtime users
+// in the same app. setenv runs once, before any ONNX Runtime thread that could read it.
 // https://onnxruntime.ai/docs/api/c/struct_ort_api.html (DisableTelemetryEvents)
 Ort::Env environment() {
+  static std::once_flag telemetryOff;
+  std::call_once(telemetryOff, [] { setenv("ORT_DISABLE_TELEMETRY", "1", 1); });
   Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "rn-scanner");
   env.DisableTelemetryEvents();
   return env;
