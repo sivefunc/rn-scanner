@@ -2,8 +2,14 @@
 // through the same detector, overlay and auto-capture as a live camera. Runs on the iOS simulator.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Image as RNImage, Pressable, StyleSheet, Text, View } from 'react-native'
-import { DocumentScannerView, type OverlayStyle, type Page } from 'rn-scanner'
+import { Platform, Image as RNImage, Pressable, StyleSheet, Text, View } from 'react-native'
+import {
+  DocumentScannerView,
+  type OverlayStyle,
+  type Page,
+  type Quad,
+  type ScannerState,
+} from 'rn-scanner'
 import { assetPath } from './assets'
 import { loadImage, type StillImage, WEB_FILES } from './platform'
 
@@ -33,8 +39,12 @@ const OVERLAY: OverlayStyle = {
   },
 }
 
+/** Apple Vision exists only on iOS: the detector switch is shown there only. */
+const CAN_USE_VISION = Platform.OS === 'ios'
+
 function Replay({ modelPath, frames }: { modelPath: string; frames: StillImage[] }) {
   const [index, setIndex] = useState(0)
+  const [vision, setVision] = useState(false)
   const [cycle, setCycle] = useState(true)
   const [page, setPage] = useState<Page | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -42,6 +52,9 @@ function Replay({ modelPath, frames }: { modelPath: string; frames: StillImage[]
   const replay = useMemo(() => [frames[index] as StillImage], [frames, index])
   const onCapture = useCallback((p: Page) => setPage(p), [])
   const onError = useCallback((e: Error) => setError(e.message), [])
+  // The latest quad, shown as numbers to compare the two detectors on the same frame.
+  const [quad, setQuad] = useState<Quad | null>(null)
+  const onDetection = useCallback((s: ScannerState) => setQuad(s.quad), [])
 
   // `index` is a dependency on purpose: each frame gets its full time, also after "Next frame".
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
@@ -55,6 +68,7 @@ function Replay({ modelPath, frames }: { modelPath: string; frames: StillImage[]
     <View style={styles.fill}>
       <DocumentScannerView
         style={styles.fill}
+        provider={vision ? 'apple-vision' : 'model'}
         manifest={MANIFEST}
         modelPath={modelPath}
         web={WEB_FILES}
@@ -62,6 +76,7 @@ function Replay({ modelPath, frames }: { modelPath: string; frames: StillImage[]
         isActive={page === null}
         overlay={OVERLAY}
         onCapture={onCapture}
+        onDetection={onDetection}
         onError={onError}
       />
       {page ? (
@@ -73,7 +88,7 @@ function Replay({ modelPath, frames }: { modelPath: string; frames: StillImage[]
               {page.quadSource === 'around-live' || page.quadSource === 'whole-photo'
                 ? `found on the image (${page.quadSource})`
                 : 'not found on the image'}{' '}
-              · {page.filter}
+              · {page.filter} · {page.detectorId}
             </Text>
             <Pressable style={styles.button} onPress={() => setPage(null)}>
               <Text style={styles.buttonText}>Scan again</Text>
@@ -84,9 +99,17 @@ function Replay({ modelPath, frames }: { modelPath: string; frames: StillImage[]
         <View style={styles.controls}>
           {error ? <Text style={[styles.text, styles.fail]}>{error}</Text> : null}
           <Text style={styles.text}>
-            Frame {index + 1}/{frames.length}
+            Frame {index + 1}/{frames.length} · {vision ? 'Apple Vision' : 'model'}
+          </Text>
+          <Text style={styles.text}>
+            {quad ? quad.map((p) => `${p.x.toFixed(3)},${p.y.toFixed(3)}`).join('  ') : 'no quad'}
           </Text>
           <View style={styles.row}>
+            {CAN_USE_VISION ? (
+              <Pressable style={styles.button} onPress={() => setVision(!vision)}>
+                <Text style={styles.buttonText}>{vision ? 'Use model' : 'Use Vision'}</Text>
+              </Pressable>
+            ) : null}
             <Pressable style={styles.button} onPress={() => setCycle(!cycle)}>
               <Text style={styles.buttonText}>{cycle ? 'Pause' : 'Cycle'}</Text>
             </Pressable>
