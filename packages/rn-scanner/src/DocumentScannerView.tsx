@@ -18,11 +18,15 @@ import {
   View,
   type ViewStyle,
 } from 'react-native'
+import { callback } from 'react-native-nitro-modules'
 import {
-  Camera,
   CommonResolutions,
+  NativePreviewView,
+  type Size,
   type TorchMode,
+  useCamera,
   usePhotoOutput,
+  usePreviewOutput,
 } from 'react-native-vision-camera'
 import { capturePage, type Page } from './capture'
 import type { ModelManifest } from './manifest'
@@ -110,7 +114,19 @@ export function DocumentScannerView({
 }: DocumentScannerViewProps) {
   const { detector, frameOutput, result, error } = useDocumentDetector({ manifest, modelPath })
   const photoOutput = usePhotoOutput(PHOTO_OUTPUT_OPTIONS)
-  const outputs = useMemo(() => [frameOutput, photoOutput], [frameOutput, photoOutput])
+  // Our own preview output rather than <Camera>'s, to read the resolution the session gave it:
+  // the preview is a separate stream, often of another aspect ratio than the frames (Android
+  // picks 4:3 for it), and the overlay must know which part of the frames it shows.
+  const previewOutput = usePreviewOutput()
+  const outputs = useMemo(
+    () => [previewOutput, frameOutput, photoOutput],
+    [previewOutput, frameOutput, photoOutput],
+  )
+  const [preview, setPreview] = useState<Size | undefined>(undefined)
+  const onPreviewStarted = useMemo(
+    () => callback(() => setPreview(previewOutput.currentResolution)),
+    [previewOutput],
+  )
   // Unset until the app asks: VisionCamera then never touches the torch, which on a device
   // without a flash unit would report an error.
   const [torch, setTorchMode] = useState<TorchMode | undefined>(undefined)
@@ -119,7 +135,7 @@ export function DocumentScannerView({
     const { width, height } = e.nativeEvent.layout
     setSize({ width, height })
   }, [])
-  const view = useMemo(() => ({ ...size, mode: 'cover' as const }), [size])
+  const view = useMemo(() => ({ ...size, mode: 'cover' as const, preview }), [size, preview])
 
   // The latest props and live values, read by the stable `capture` and the scanner's callbacks.
   const latest = useRef({ filter, onCapture, onDetection, onError, result, manifest })
@@ -175,18 +191,22 @@ export function DocumentScannerView({
     if (error) latest.current.onError?.(new Error(error))
   }, [error])
   const onCameraError = useCallback((e: Error) => latest.current.onError?.(e), [])
+  useCamera({
+    device: 'back',
+    isActive,
+    outputs,
+    orientationSource: 'interface',
+    torchMode: torch,
+    onError: onCameraError,
+  })
 
   return (
     <View style={[styles.container, style]} onLayout={onLayout}>
-      <Camera
+      <NativePreviewView
         style={StyleSheet.absoluteFill}
-        device="back"
-        isActive={isActive}
-        outputs={outputs}
-        orientationSource="interface"
+        previewOutput={previewOutput}
         resizeMode="cover"
-        torchMode={torch}
-        onError={onCameraError}
+        onPreviewStarted={onPreviewStarted}
       />
       {renderOverlay ? (
         <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
