@@ -1,0 +1,51 @@
+// The Apple Vision provider (iOS only, opt-in): a detector with the same contract as the model's,
+// on `VNDetectDocumentSegmentationRequest`. See `AppleVisionDetector`.
+
+import { useCallback, useMemo } from 'react'
+import { Platform } from 'react-native'
+import { NitroModules } from 'react-native-nitro-modules'
+import type { AppleVisionDetector } from '../specs/AppleVisionDetector.nitro'
+import { type DocumentDetectorState, useFrameDetector } from '../useDocumentDetector'
+
+/**
+ * Vision's confidence from which a page counts as found, when the app sets none. Our choice, not
+ * Apple's (Apple documents no threshold): on our replay frames Vision answers about 0.99 for a page
+ * it outlines well and 0 for one it outlines badly, so any middle value separates them.
+ */
+export const DEFAULT_MIN_CONFIDENCE = 0.5
+
+/**
+ * Creates an Apple Vision detector, not started (see `AppleVisionDetector.start`). Each call
+ * returns a new instance.
+ *
+ * @throws on Android and the web, where Apple Vision does not exist.
+ */
+export function createAppleVisionDetector(): AppleVisionDetector {
+  if (Platform.OS !== 'ios') throw new Error('Apple Vision is only available on iOS')
+  return NitroModules.createHybridObject<AppleVisionDetector>('AppleVisionDetector')
+}
+
+/** Options of `useAppleVisionDetector`. */
+export interface UseAppleVisionDetectorOptions {
+  /** Vision's confidence, 0..1, from which a page counts as found. Default 0.5. */
+  readonly minConfidence?: number
+}
+
+/** What `useAppleVisionDetector` returns: as `useDocumentDetector`, with Vision's detector. */
+export interface AppleVisionDetectorState extends Omit<DocumentDetectorState, 'detector'> {
+  /** The detector, the same instance for the life of the component. */
+  readonly detector: AppleVisionDetector
+}
+
+/**
+ * `useDocumentDetector` for Apple Vision: starts a Vision detector and gives a VisionCamera frame
+ * output that feeds it, with the latest result. Pass its `detector` to `useDocumentScanner` as
+ * the model's. iOS only: throws elsewhere. Same camera requirements as `useDocumentDetector`.
+ */
+export function useAppleVisionDetector({
+  minConfidence = DEFAULT_MIN_CONFIDENCE,
+}: UseAppleVisionDetectorOptions = {}): AppleVisionDetectorState {
+  const detector = useMemo(() => createAppleVisionDetector(), [])
+  const start = useCallback(() => detector.start(minConfidence), [detector, minConfidence])
+  return { detector, ...useFrameDetector(detector, start) }
+}

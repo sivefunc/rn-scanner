@@ -7,6 +7,9 @@ import { DEFAULT_REDETECT_MARGIN, findPageQuad, frameQuadToPhoto, type Size } fr
 import type { CaptureOptions, CaptureSettings, Page } from './page'
 import type { DocumentDetector } from './specs/DocumentDetector.nitro'
 
+/** What capture needs of a detector: still images and the warp (`DocumentDetector`, `AppleVisionDetector`). */
+export type StillDetector = Pick<DocumentDetector, 'detectImage' | 'warpImage'>
+
 export type { CaptureOptions, CaptureSettings, Page } from './page'
 
 /**
@@ -50,7 +53,7 @@ async function uprightImage(photo: Photo): Promise<Image> {
  */
 export async function pageFromImage(
   image: Image,
-  detector: DocumentDetector,
+  detector: StillDetector,
   options: CaptureOptions,
 ): Promise<Page> {
   const size = { width: image.width, height: image.height }
@@ -94,7 +97,7 @@ export async function pageFromImage(
  */
 export async function capturePage(
   photoOutput: CameraPhotoOutput,
-  detector: DocumentDetector,
+  detector: StillDetector,
   options: CaptureOptions,
 ): Promise<Page> {
   const photo = await photoOutput.capturePhoto({}, {})

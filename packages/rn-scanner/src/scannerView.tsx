@@ -39,11 +39,40 @@ export interface DocumentScannerViewRef {
   setTorch(on: boolean): void
 }
 
+/** The default detector of `DocumentScannerView`: an ONNX model, the same on every platform. */
+export interface ModelDetectorProps {
+  /** `'model'` (default): the model of `manifest` and `modelPath`. */
+  readonly provider?: 'model'
+  /** The model's manifest. Keep its identity stable: a new object reloads the model. */
+  readonly manifest: ModelManifest
+  /** Absolute path of the model file on the device, without a `file://` prefix; on the web, its URL. */
+  readonly modelPath: string
+}
+
+/**
+ * Apple Vision instead of the model (`useAppleVisionDetector`), iOS only: the view throws on
+ * Android and the web. Opt-in: its results differ from the model's. Pages get the `detectorId`
+ * `'apple-vision'`.
+ */
+export interface AppleVisionDetectorProps {
+  readonly provider: 'apple-vision'
+  /** Ignored: allowed so an app can switch `provider` without changing the other props. */
+  readonly manifest?: ModelManifest
+  /** Ignored, as `manifest`. */
+  readonly modelPath?: string
+}
+
 /**
  * Props of `DocumentScannerView`; `I` is the platform's still image (`Image` of
  * `react-native-nitro-image` on iOS and Android, `ImageBitmap` or `HTMLImageElement` on the web).
+ * The detector is the model's (`ModelDetectorProps`) or, on iOS, Apple Vision's
+ * (`AppleVisionDetectorProps`). Changing `provider` remounts the view's camera.
  */
-export interface ScannerViewProps<I> {
+export type ScannerViewProps<I> = ScannerViewBaseProps<I> &
+  (ModelDetectorProps | AppleVisionDetectorProps)
+
+/** The props of `DocumentScannerView` that do not depend on the detector. */
+export interface ScannerViewBaseProps<I> {
   /**
    * Where the images come from. `'camera'` (default): the back camera. `{ replay }`: no camera and
    * no permission; the view shows the images in turn as its preview and runs the detector on
@@ -51,10 +80,6 @@ export interface ScannerViewProps<I> {
    * photo. For the iOS simulator, tests and demos. Keep `replay` stable: a new array restarts it.
    */
   readonly source?: 'camera' | { readonly replay: readonly I[] }
-  /** The model's manifest. Keep its identity stable: a new object reloads the model. */
-  readonly manifest: ModelManifest
-  /** Absolute path of the model file on the device, without a `file://` prefix; on the web, its URL. */
-  readonly modelPath: string
   /**
    * Web only, and required there: the URLs of the WebAssembly files (see `WebFiles`). Keep it
    * stable: a new object reloads the model. Ignored on iOS and Android.
@@ -122,8 +147,11 @@ export function useViewSize() {
  * the scanner state.
  */
 export function useScannerCore<I>(
-  {
-    manifest,
+  props: ScannerViewProps<I>,
+  { detector, result, error, preview, takePage, setTorch }: Source,
+  size: Size,
+) {
+  const {
     filter = 'color',
     capture: captureSettings,
     quality,
@@ -132,10 +160,11 @@ export function useScannerCore<I>(
     onCapture,
     onError,
     ref,
-  }: ScannerViewProps<I>,
-  { detector, result, error, preview, takePage, setTorch }: Source,
-  size: Size,
-) {
+  } = props
+  const detectorId =
+    props.provider === 'apple-vision'
+      ? 'apple-vision'
+      : `${props.manifest.id}@${props.manifest.version}`
   const view = useMemo(() => ({ ...size, mode: 'cover' as const, preview }), [size, preview])
 
   // The latest props and live values, read by the stable `capture` and the scanner's callbacks.
@@ -146,7 +175,7 @@ export function useScannerCore<I>(
     onDetection,
     onError,
     result,
-    manifest,
+    detectorId,
     takePage,
   })
   latest.current = {
@@ -156,7 +185,7 @@ export function useScannerCore<I>(
     onDetection,
     onError,
     result,
-    manifest,
+    detectorId,
     takePage,
   }
   const stateRef = useRef<ScannerState | null>(null)
@@ -164,7 +193,7 @@ export function useScannerCore<I>(
 
   const capture = useCallback((): Promise<Page> => {
     if (running.current) return running.current
-    const { filter, captureSettings, result, manifest, takePage } = latest.current
+    const { filter, captureSettings, result, detectorId, takePage } = latest.current
     const quad = stateRef.current?.quad ?? null
     const live =
       quad && result
@@ -174,7 +203,7 @@ export function useScannerCore<I>(
       redetect: captureSettings?.redetect,
       margin: captureSettings?.margin,
       filter,
-      detectorId: `${manifest.id}@${manifest.version}`,
+      detectorId,
       live,
     }).finally(() => {
       running.current = null
