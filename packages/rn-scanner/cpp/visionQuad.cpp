@@ -1,5 +1,7 @@
 #include "visionQuad.hpp"
 
+#include <cstddef>
+
 namespace rnscanner {
 
 uint32_t visionOrientation(Rotation rotation) {
@@ -19,7 +21,7 @@ uint32_t visionOrientation(Rotation rotation) {
 
 Quad visionToUpright(const VisionCorners& corners, Rect crop) {
   Quad q{};
-  for (size_t i = 0; i < 4; ++i) {
+  for (std::size_t i = 0; i < 4; ++i) {
     const Point& v = corners[i];
     q.p[i] = {crop.x + v.x * crop.w, crop.y + (1.f - v.y) * crop.h};
   }
