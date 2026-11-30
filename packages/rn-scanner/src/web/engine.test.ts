@@ -1,0 +1,159 @@
+// The web detector's pipeline (engine.ts) without a browser: the WebAssembly core and
+// onnxruntime-web in Bun, on the fixture photo. The worker only adds reading pixels from a
+// canvas, so these numbers are what the browser computes on the same pixels.
+//
+// Needs `bun run wasm:build` and the model file (`bun run fetch` in
+// packages/models/docaligner-fastvit-t8). Without either the suite is skipped, unless
+// REQUIRE_MODEL is set (as in CI's wasm job).
+
+import { describe, expect, test } from 'bun:test'
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import jpeg from 'jpeg-js'
+import * as ort from 'onnxruntime-web'
+import { detectorModel } from '../detectorModel'
+import { parseManifest } from '../manifest'
+import type { Point, Quad } from '../types'
+import { createEngine, type Pixels, type RunModel } from './engine'
+import { loadCore } from './loadCore'
+
+const modelDir = new URL('../../../models/docaligner-fastvit-t8/', import.meta.url)
+const manifest = parseManifest(await Bun.file(new URL('manifest.json', modelDir)).json())
+const modelPath = fileURLToPath(new URL(manifest.file, modelDir))
+const wasmPath = fileURLToPath(new URL('../../wasm/core.wasm', import.meta.url))
+const fixtures = new URL('../../fixtures/', import.meta.url)
+
+const missing = [wasmPath, modelPath].filter((p) => !existsSync(p))
+if (missing.length > 0) {
+  const message = `The web engine test needs ${missing.join(' and ')}`
+  if (process.env.REQUIRE_MODEL) throw new Error(message)
+  console.warn(`Skipping the web engine test. ${message}.`)
+}
+
+/** Tolerance of the plan's parity rule, normalized per corner coordinate. */
+const PARITY = 1e-3
+
+describe.skipIf(missing.length > 0)('web detector pipeline', async () => {
+  const ready = missing.length === 0
+  const core = ready ? await loadCore() : (undefined as never)
+  // Single-threaded wasm, as the worker runs it.
+  ort.env.wasm.numThreads = 1
+  const session = ready
+    ? await ort.InferenceSession.create(modelPath, { executionProviders: ['wasm'] })
+    : (undefined as never)
+  const model = detectorModel(manifest)
+  const run: RunModel = async (input, dims) => {
+    const out = await session.run({ [model.inputName]: new ort.Tensor('float32', input, dims) })
+    const data = out[model.outputName]?.data
+    if (!(data instanceof Float32Array)) throw new Error('no float output')
+    return data
+  }
+  const engine = ready ? createEngine(core, model, run) : (undefined as never)
+
+  // The pixels of fixtures/notebook-on-desk.png: that PNG stores what jpeg-js decodes here.
+  const decoded = jpeg.decode(await Bun.file(new URL('notebook-on-desk.jpg', fixtures)).bytes(), {
+    useTArray: true,
+    formatAsRGBA: true,
+  })
+  const photo: Pixels = {
+    data: new Uint8ClampedArray(decoded.data.buffer, decoded.data.byteOffset, decoded.data.length),
+    width: decoded.width,
+    height: decoded.height,
+  }
+  const expected = (await Bun.file(new URL('expected-notebook.json', fixtures)).json()) as {
+    quad: Point[]
+    peaks: number[]
+  }
+  const maxDiff = (quad: Quad) =>
+    Math.max(
+      ...quad.map((p, i) => {
+        const e = expected.quad[i] as Point
+        return Math.max(Math.abs(p.x - e.x), Math.abs(p.y - e.y))
+      }),
+    )
+
+  test('detectImage finds the corners of fixtures/expected-notebook.json', async () => {
+    const r = await engine.detectImage(photo)
+    expect(r.error).toBeUndefined()
+    expect(r.found).toBe(true)
+    expect(maxDiff(r.quad as Quad)).toBeLessThan(PARITY)
+    r.peaks.forEach((p, i) => {
+      expect(Math.abs(p - (expected.peaks[i] ?? 0))).toBeLessThan(1e-4)
+    })
+    expect(r.frame).toEqual({
+      width: photo.width,
+      height: photo.height,
+      timestampMs: 0,
+      rotation: 0,
+      mirrored: false,
+    })
+    // The values the native self-test shows for the same pixels (Android emulator, task 2).
+    expect(r.metrics?.coverage).toBeCloseTo(0.192, 3)
+    expect(r.metrics?.maxAngleDevDeg).toBeCloseTo(8.4, 1)
+    expect(r.photo.sharpness).toBeGreaterThan(0)
+  })
+
+  test('detectImage with a crop maps the corners back to the whole image', async () => {
+    // Around the page, as a capture's re-detect searches.
+    const r = await engine.detectImage(photo, { x: 0.2, y: 0.3, w: 0.6, h: 0.6 })
+    expect(r.found).toBe(true)
+    // The model saw the page larger: near the whole-image corners, not equal.
+    expect(maxDiff(r.quad as Quad)).toBeLessThan(0.01)
+    // Metrics stay about the whole image.
+    expect(r.metrics?.coverage).toBeCloseTo(0.192, 2)
+  })
+
+  test('detectImage reports a bad crop as an error result', async () => {
+    const outside = await engine.detectImage(photo, { x: 2, y: 2, w: 1, h: 1 })
+    expect(outside.error).toBe('the crop does not overlap the image')
+    expect(outside.quad).toBeNull()
+    const nan = await engine.detectImage(photo, { x: Number.NaN, y: 0, w: 1, h: 1 })
+    expect(nan.error).toBe('the crop needs finite values')
+  })
+
+  test('detectFrame measures against the visible region and keeps the timestamp', async () => {
+    // A model that sees the whole frame, so only the measuring changes: the right two corners
+    // (x 0.68 and 0.75) are near or past the edge of the left 70 %.
+    const whole = createEngine(core, { ...model, cropToVisibleRegion: false }, run)
+    const cut = await whole.detectFrame(photo, { x: 0, y: 0, w: 0.7, h: 1 }, 1234.5)
+    expect(maxDiff(cut.quad as Quad)).toBeLessThan(PARITY)
+    expect(cut.metrics?.touchesEdge).toBe(true)
+    expect(cut.frame.timestampMs).toBe(1234.5)
+    const all = await whole.detectFrame(photo, { x: 0, y: 0, w: 1, h: 1 }, 0)
+    expect(all.metrics?.touchesEdge).toBe(false)
+  })
+
+  test('detectFrame feeds the model only the visible region when the manifest says so', async () => {
+    expect(model.cropToVisibleRegion).toBe(true)
+    const visible = { x: 0.2, y: 0.3, w: 0.6, h: 0.6 }
+    const frame = await engine.detectFrame(photo, visible, 0)
+    const image = await engine.detectImage(photo, visible)
+    expect(frame.quad).toEqual(image.quad as Quad)
+  })
+
+  test('a model error becomes an error result', async () => {
+    const failing = createEngine(core, model, () => Promise.reject(new Error('boom')))
+    const r = await failing.detectImage(photo)
+    expect(r.error).toBe('ONNX Runtime: boom')
+    expect(r.found).toBe(false)
+    expect(r.timings.preprocessMs).toBeGreaterThan(0)
+  })
+
+  test('warpImage straightens the page into an opaque image', () => {
+    const page = engine.warpImage(photo, expected.quad as unknown as Quad, 'gray')
+    // The longer of each pair of opposite edges, in pixels: about 588 by 393 here.
+    expect(Math.abs(page.width - 588)).toBeLessThanOrEqual(2)
+    expect(Math.abs(page.height - 393)).toBeLessThanOrEqual(2)
+    const px = new Uint8Array(page.buffer)
+    expect(px.length).toBe(page.width * page.height * 4)
+    expect(px[3]).toBe(255)
+    expect(px[0]).toBe(px[1] as number)
+    const flat: Quad = [
+      { x: 0.5, y: 0.5 },
+      { x: 0.5, y: 0.5 },
+      { x: 0.5, y: 0.5 },
+      { x: 0.5, y: 0.5 },
+    ]
+    expect(() => engine.warpImage(photo, flat, 'color')).toThrow()
+  })
+})

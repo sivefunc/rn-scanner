@@ -28,7 +28,9 @@ export function Overlay({ state, style }: { state: ScannerState; style?: Overlay
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {state.viewQuad ? (
-        <Svg style={StyleSheet.absoluteFill}>
+        // Sized by width and height rather than an absolute-fill style, whose type the web
+        // build of react-native-svg does not accept; the parent already fills the view.
+        <Svg width="100%" height="100%">
           <Polygon
             points={state.viewQuad.map((p) => `${p.x},${p.y}`).join(' ')}
             stroke={style?.stroke ?? 'white'}

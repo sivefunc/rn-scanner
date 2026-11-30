@@ -1,0 +1,109 @@
+// The detector for a camera on the web: a ref for a `<video>` that plays the camera stream, which
+// hands each new video frame to the detector's worker, and the latest result as React state.
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { createDocumentDetector, type WebDocumentDetector } from './detector.web'
+import { type DetectorOptions, detectorModel } from './detectorModel'
+import type { ModelManifest } from './manifest'
+import { subscribeToResults } from './resultListeners'
+import type { FrameResult } from './types'
+
+/** Options of `useDocumentDetector`. */
+export interface UseDocumentDetectorOptions extends DetectorOptions {
+  /**
+   * The model's manifest. Keep its identity stable (a module constant or `useMemo`): a new object
+   * reloads the model. Keep `web` stable too.
+   */
+  readonly manifest: ModelManifest
+  /** URL of the model file. */
+  readonly modelPath: string
+}
+
+/** What `useDocumentDetector` returns on the web. */
+export interface DocumentDetectorState {
+  /** The web detector, the same instance for the life of the component. */
+  readonly detector: WebDocumentDetector
+  /**
+   * Pass it as the `ref` of a `<video>` that plays a camera stream (`getUserMedia`): every frame
+   * the video presents is handed to `detector` while it is idle (`requestVideoFrameCallback`),
+   * so at most one frame is in the worker and the others are skipped.
+   */
+  readonly frameOutput: (video: HTMLVideoElement | null) => () => void
+  /** The result of the latest processed frame; null until the first one. */
+  readonly result: FrameResult | null
+  /** Why the model could not be loaded (invalid manifest, a file not found, ...); null otherwise. */
+  readonly error: string | null
+}
+
+/**
+ * Hands each new frame of `video` to `detector` while it is idle, until the returned function is
+ * called. Frames go as `VideoFrame`s (no pixel copy), or as `ImageBitmap`s in browsers without
+ * `VideoFrame`.
+ */
+export function feedVideo(detector: WebDocumentDetector, video: HTMLVideoElement): () => void {
+  let handle = 0
+  let stopped = false
+  const onFrame = () => {
+    if (stopped) return
+    if (!detector.busy && video.videoWidth > 0) {
+      if (typeof VideoFrame === 'function') {
+        detector.enqueue(new VideoFrame(video))
+      } else {
+        createImageBitmap(video).then(
+          (bitmap) => (stopped ? bitmap.close() : detector.enqueue(bitmap)),
+          () => {},
+        )
+      }
+    }
+    handle = video.requestVideoFrameCallback(onFrame)
+  }
+  handle = video.requestVideoFrameCallback(onFrame)
+  return () => {
+    stopped = true
+    video.cancelVideoFrameCallback(handle)
+  }
+}
+
+/**
+ * Loads the model into a web detector (in a worker) and gives a `<video>` ref that feeds it.
+ * Results arrive at the detection rate (each one re-renders the component). The detector is
+ * released on unmount. The app plays the camera stream in the video (`getUserMedia`; needs a
+ * secure context, HTTPS or localhost) and draws it as it likes.
+ */
+export function useDocumentDetector({
+  manifest,
+  modelPath,
+  threads,
+  web,
+}: UseDocumentDetectorOptions): DocumentDetectorState {
+  const detector = useMemo(() => createDocumentDetector(), [])
+  const [result, setResult] = useState<FrameResult | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    const unsubscribe = subscribeToResults(detector, setResult)
+    // Inside then(), so an invalid manifest becomes a rejection like a failed load.
+    Promise.resolve()
+      .then(() =>
+        detector.configure(detectorModel(manifest, threads ? { threads } : {}), modelPath, web),
+      )
+      .then(
+        () => active && setError(null),
+        (e: unknown) => active && setError(e instanceof Error ? e.message : String(e)),
+      )
+    return () => {
+      active = false
+      unsubscribe()
+      detector.release()
+    }
+  }, [detector, manifest, modelPath, threads, web])
+
+  // A ref callback with a cleanup (React 19): the feeding stops when the video goes away.
+  const frameOutput = useCallback(
+    (video: HTMLVideoElement | null) => (video ? feedVideo(detector, video) : () => {}),
+    [detector],
+  )
+
+  return { detector, frameOutput, result, error }
+}

@@ -1,0 +1,244 @@
+// The embeddable scanner on the web: a camera stream in a `<video>`, the detector in a worker,
+// the scanner state, an overlay and capture. The parts shared with iOS and Android are in
+// scannerView.tsx.
+
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { View } from 'react-native'
+import { capturePage, pageFromImage } from './capture.web'
+import type { WebImage } from './detector.web'
+import { type Size, visibleRegion } from './logic'
+import type { CaptureOptions } from './page'
+import {
+  containerStyle,
+  renderOverlayOf,
+  type ScannerViewProps,
+  toError,
+  useScannerCore,
+  useViewSize,
+} from './scannerView'
+import { useDocumentDetector } from './useDocumentDetector.web'
+import { useReplaySource } from './useReplaySource'
+
+export type { DocumentScannerViewRef } from './scannerView'
+
+/** Props of `DocumentScannerView` on the web (see `ScannerViewProps`). */
+export type DocumentScannerViewProps = ScannerViewProps<WebImage>
+
+/**
+ * The camera the view asks for: the back camera where there is one (phones, tablets), else the
+ * only one (laptops); about 1280x960, 4:3 like the native frames. The browser picks the nearest
+ * size the camera has; the frames it delivers are both the preview and what the detector sees.
+ */
+const CAMERA: MediaStreamConstraints = {
+  audio: false,
+  video: {
+    facingMode: { ideal: 'environment' },
+    width: { ideal: 1280 },
+    height: { ideal: 960 },
+  },
+}
+
+/** A video or image filling its view, cropped to keep its aspect ratio (`cover`). */
+const COVER: CSSProperties = {
+  position: 'absolute',
+  left: 0,
+  top: 0,
+  width: '100%',
+  height: '100%',
+  objectFit: 'cover',
+}
+
+const sizeOf = (image: WebImage): Size =>
+  image instanceof ImageBitmap
+    ? { width: image.width, height: image.height }
+    : { width: image.naturalWidth, height: image.naturalHeight }
+
+/**
+ * Plays the camera in `video` while `active`, and gives the frame size once known. Failures
+ * (no permission, no camera, an insecure page) go to `onError`.
+ */
+function useCameraStream(
+  video: HTMLVideoElement | null,
+  active: boolean,
+  onError: (error: Error) => void,
+) {
+  const [preview, setPreview] = useState<Size | undefined>(undefined)
+  const track = useRef<MediaStreamTrack | null>(null)
+  const latestOnError = useRef(onError)
+  latestOnError.current = onError
+
+  useEffect(() => {
+    if (!video || !active) return
+    let stream: MediaStream | null = null
+    let stopped = false
+    const stop = (s: MediaStream) => {
+      for (const t of s.getTracks()) t.stop()
+    }
+    // `resize` fires when the size is first known and whenever the camera changes it.
+    const onResize = () => {
+      if (video.videoWidth > 0) setPreview({ width: video.videoWidth, height: video.videoHeight })
+    }
+    video.addEventListener('resize', onResize)
+    if (!navigator.mediaDevices) {
+      latestOnError.current(new Error('the camera needs a secure page (HTTPS or localhost)'))
+    } else {
+      navigator.mediaDevices.getUserMedia(CAMERA).then(
+        (s) => {
+          if (stopped) return stop(s)
+          stream = s
+          track.current = s.getVideoTracks()[0] ?? null
+          video.srcObject = s
+          video.play().catch(() => {})
+        },
+        (e: unknown) => {
+          if (!stopped) latestOnError.current(toError(e))
+        },
+      )
+    }
+    return () => {
+      stopped = true
+      video.removeEventListener('resize', onResize)
+      if (stream) stop(stream)
+      track.current = null
+      video.srcObject = null
+    }
+  }, [video, active])
+
+  // The torch is a camera constraint in Chrome on Android; elsewhere applying it fails.
+  const setTorch = useCallback((on: boolean) => {
+    const t = track.current
+    if (!t) return
+    const torch = { torch: on } as MediaTrackConstraintSet
+    t.applyConstraints({ advanced: [torch] }).catch((e: unknown) =>
+      latestOnError.current(toError(e)),
+    )
+  }, [])
+
+  return { preview, setTorch }
+}
+
+function CameraScanner(props: DocumentScannerViewProps) {
+  const { manifest, modelPath, web, isActive = true, onError, style } = props
+  const { detector, frameOutput, result, error } = useDocumentDetector({
+    manifest,
+    modelPath,
+    ...(web ? { web } : {}),
+  })
+  const [video, setVideo] = useState<HTMLVideoElement | null>(null)
+  const latestOnError = useRef(onError)
+  latestOnError.current = onError
+  const reportError = useCallback((e: Error) => latestOnError.current?.(e), [])
+  const { preview, setTorch } = useCameraStream(video, isActive, reportError)
+  const videoRef = useCallback(
+    (v: HTMLVideoElement | null) => {
+      setVideo(v)
+      if (!v) return () => {}
+      const stop = frameOutput(v)
+      return () => {
+        stop()
+        setVideo(null)
+      }
+    },
+    [frameOutput],
+  )
+  const takePage = useCallback(
+    (options: CaptureOptions) =>
+      video
+        ? capturePage(video, detector, options)
+        : Promise.reject(new Error('the camera is not shown')),
+    [video, detector],
+  )
+  const { size, onLayout } = useViewSize()
+  const state = useScannerCore(
+    props,
+    { detector, result, error, preview, takePage, setTorch },
+    size,
+  )
+
+  return (
+    <View style={[containerStyle, style]} onLayout={onLayout}>
+      <video ref={videoRef} style={COVER} autoPlay muted playsInline />
+      {renderOverlayOf(state, props)}
+    </View>
+  )
+}
+
+/** A still image filling its view (`cover`). */
+function ImagePreview({ image }: { image: WebImage }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const c = canvas.current
+    if (!c) return
+    const { width, height } = sizeOf(image)
+    c.width = width
+    c.height = height
+    c.getContext('2d')?.drawImage(image, 0, 0)
+  }, [image])
+  return <canvas ref={canvas} style={COVER} />
+}
+
+/** No camera: the replay image on show is the preview, and the photo. */
+function ReplayScanner(props: DocumentScannerViewProps & { replay: readonly WebImage[] }) {
+  const { manifest, modelPath, web, replay, isActive = true, onError, style } = props
+  const { detector, result, error } = useDocumentDetector({
+    manifest,
+    modelPath,
+    ...(web ? { web } : {}),
+  })
+  const { size, onLayout } = useViewSize()
+  // Paused (for example while the app shows a page): no images, so nothing is detected.
+  const current = useReplaySource(detector, isActive ? replay : NO_IMAGES, {
+    ...(onError ? { onError } : {}),
+    // What the view shows of an image (`cover` crops the overflow): a page must fit in it.
+    visibleRegion: (image) =>
+      size.width > 0 && size.height > 0
+        ? visibleRegion(image, size, 'cover', false, image)
+        : undefined,
+  })
+  const currentRef = useRef(current)
+  currentRef.current = current
+  // The image is its own preview: the frame and the preview have the same field.
+  const preview = useMemo(() => (current ? sizeOf(current) : undefined), [current])
+  const takePage = useCallback(
+    (options: CaptureOptions) => {
+      const image = currentRef.current
+      return image
+        ? pageFromImage(image, detector, options)
+        : Promise.reject(new Error('no replay image has been shown yet'))
+    },
+    [detector],
+  )
+  const state = useScannerCore(
+    props,
+    { detector, result, error, preview, takePage, setTorch: NO_TORCH },
+    size,
+  )
+
+  return (
+    <View style={[containerStyle, style]} onLayout={onLayout}>
+      {current ? <ImagePreview image={current} /> : null}
+      {renderOverlayOf(state, props)}
+    </View>
+  )
+}
+
+const NO_IMAGES: readonly WebImage[] = []
+const NO_TORCH = () => {}
+
+/**
+ * A ready-made scanner view for the web: a camera (`getUserMedia`, the back one where there is
+ * one) filling the view (`cover`), the detector in a worker on its frames, auto-capture, and a
+ * default overlay. A capture takes the frame on show as the photo, finds the page on it again (or
+ * keeps the live quad if it cannot), straightens it and encodes both images (see `Page`). Needs a
+ * secure page (HTTPS or localhost); the browser asks for camera permission when the view opens.
+ * Pass `web` (the URLs of the WebAssembly files). With `source={{ replay }}` it uses still images
+ * (`ImageBitmap` or `<img>`) instead of the camera, and needs no permission.
+ */
+export function DocumentScannerView(props: DocumentScannerViewProps) {
+  const { source } = props
+  return typeof source === 'object' ? (
+    <ReplayScanner {...props} replay={source.replay} />
+  ) : (
+    <CameraScanner {...props} />
+  )
+}

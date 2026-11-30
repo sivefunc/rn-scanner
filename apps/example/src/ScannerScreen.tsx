@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
-import { useCameraPermission } from 'react-native-vision-camera'
 import {
   DocumentScannerView,
   type DocumentScannerViewRef,
@@ -11,6 +10,7 @@ import {
   type ScannerState,
 } from 'rn-scanner'
 import { assetPath } from './assets'
+import { useCameraPermission, WEB_FILES } from './platform'
 
 const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp32.onnx')
 const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
@@ -92,6 +92,7 @@ function Scanner({ modelPath }: { modelPath: string }) {
         style={styles.fill}
         manifest={MANIFEST}
         modelPath={modelPath}
+        web={WEB_FILES}
         isActive={page === null}
         overlay={OVERLAY}
         onDetection={onDetection}

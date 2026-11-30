@@ -1,4 +1,6 @@
-export { createDocumentDetector, type DetectorOptions, loadDetector } from './detector'
+export { createDocumentDetector, loadDetector } from './detector'
+export type { WebDocumentDetector, WebImage } from './detector.web'
+export type { DetectorOptions, WebFiles } from './detectorModel'
 export { ManifestError, type ModelManifest, parseManifest } from './manifest'
 export type { CaptureOptions, CaptureSettings, Page } from './capture'
 export { capturePage, pageFromImage, photoResolution } from './capture'
@@ -25,5 +27,9 @@ export {
   useDocumentDetector,
 } from './useDocumentDetector'
 export type { ScannerOptions, ScannerState } from './scanner'
-export { type DocumentScanner, useDocumentScanner } from './useDocumentScanner'
+export {
+  type DocumentScanner,
+  type ScannerDetector,
+  useDocumentScanner,
+} from './useDocumentScanner'
 export { type ReplayOptions, useReplaySource } from './useReplaySource'

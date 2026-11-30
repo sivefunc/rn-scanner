@@ -1,0 +1,9 @@
+{
+  // The example and the library as the web bundle resolves them: `.web` files first.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "moduleSuffixes": [".web", ""]
+  },
+  // The detector's worker is built into a separate script (`bun run web:build`), not imported.
+  "include": ["**/*.ts", "**/*.tsx", "../../packages/rn-scanner/src/web/worker.ts"]
+}

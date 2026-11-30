@@ -47,8 +47,8 @@ jobs:
           find cpp packages/rn-scanner/cpp packages/rn-scanner/android/src -name '*.hpp' -o -name '*.cpp'
           | xargs clang-format-18 --dry-run -Werror
   # The core compiled to WebAssembly: the C++ suite, the TypeScript wrapper tests and the
-  # end-to-end model test run on it. Independent of `js`, which skips those when the build or the
-  # model is missing.
+  # end-to-end model tests run on it, and the example app is built for the web with it.
+  # Independent of `js`, which skips those when the build or the model is missing.
   wasm:
     runs-on: ubuntu-latest
     steps:
@@ -73,9 +73,15 @@ jobs:
           key: model-${{ hashFiles('packages/models/docaligner-fastvit-t8/manifest.json') }}
       - run: bun run fetch
         working-directory: packages/models/docaligner-fastvit-t8
-      - run: bun test packages/rn-scanner/src/e2e.test.ts
+      # The same pipeline through the web detector's code (engine.ts), on the fixture photo.
+      - run: bun test packages/rn-scanner/src/e2e.test.ts packages/rn-scanner/src/web/engine.test.ts
         env:
           REQUIRE_MODEL: '1'
+      # The web detector's worker (one script with the core and ONNX Runtime Web), then the example
+      # app's web build, which bundles it with the model and the .wasm files as assets.
+      - run: bun run web:build
+      - run: bunx expo export --platform web
+        working-directory: apps/example
   # The example app's debug APK, built for the two 64-bit ABIs. Every native library in it must have
   # 16 KB aligned ELF LOAD segments and 16 KB aligned zip entries, which devices with 16 KB memory
   # pages require (https://developer.android.com/guide/practices/page-sizes). The runner image

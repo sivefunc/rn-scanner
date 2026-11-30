@@ -3,9 +3,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Image as RNImage, Pressable, StyleSheet, Text, View } from 'react-native'
-import { type Image, Images } from 'react-native-nitro-image'
 import { DocumentScannerView, type OverlayStyle, type Page } from 'rn-scanner'
 import { assetPath } from './assets'
+import { loadImage, type StillImage, WEB_FILES } from './platform'
 
 const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp32.onnx')
 const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
@@ -33,13 +33,13 @@ const OVERLAY: OverlayStyle = {
   },
 }
 
-function Replay({ modelPath, frames }: { modelPath: string; frames: Image[] }) {
+function Replay({ modelPath, frames }: { modelPath: string; frames: StillImage[] }) {
   const [index, setIndex] = useState(0)
   const [cycle, setCycle] = useState(true)
   const [page, setPage] = useState<Page | null>(null)
   const [error, setError] = useState<string | null>(null)
   // One image at a time, so each frame is held steady, as a person holding a page would.
-  const replay = useMemo(() => [frames[index] as Image], [frames, index])
+  const replay = useMemo(() => [frames[index] as StillImage], [frames, index])
   const onCapture = useCallback((p: Page) => setPage(p), [])
   const onError = useCallback((e: Error) => setError(e.message), [])
 
@@ -57,6 +57,7 @@ function Replay({ modelPath, frames }: { modelPath: string; frames: Image[] }) {
         style={styles.fill}
         manifest={MANIFEST}
         modelPath={modelPath}
+        web={WEB_FILES}
         source={{ replay }}
         isActive={page === null}
         overlay={OVERLAY}
@@ -105,15 +106,12 @@ function Replay({ modelPath, frames }: { modelPath: string; frames: Image[] }) {
 /** Loads the model and the frames, then the scanner. No camera and no permission. */
 export function ReplayScreen() {
   const [modelPath, setModelPath] = useState<string | null>(null)
-  const [frames, setFrames] = useState<Image[] | null>(null)
+  const [frames, setFrames] = useState<StillImage[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     assetPath(MODEL).then(setModelPath, (e: unknown) => setError(String(e)))
-    Promise.all(FRAMES.map(async (f) => Images.loadFromFileAsync(await assetPath(f)))).then(
-      setFrames,
-      (e: unknown) => setError(String(e)),
-    )
+    Promise.all(FRAMES.map(loadImage)).then(setFrames, (e: unknown) => setError(String(e)))
   }, [])
 
   if (error) return <Text style={[styles.message, styles.fail]}>{error}</Text>

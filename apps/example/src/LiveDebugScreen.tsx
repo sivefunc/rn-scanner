@@ -2,12 +2,12 @@
 // detection rate and per-step timings (median over the last 60 s). No stabilizer or quality
 // gate: what the detector returns for each frame, as it returns it.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native'
-import { Camera, useCameraPermission } from 'react-native-vision-camera'
 import { type FrameResult, type Point, useDocumentDetector } from 'rn-scanner'
 import { frameToView } from 'rn-scanner/src/logic/coordinates'
 import { assetPath } from './assets'
+import { CameraPreview, useCameraPermission, WEB_FILES } from './platform'
 
 const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp32.onnx')
 const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
@@ -110,22 +110,18 @@ function QuadOverlay({
 const ms = (n: number) => `${n.toFixed(1)} ms`
 
 function LiveCamera({ modelPath }: { modelPath: string }) {
-  const { frameOutput, result, error } = useDocumentDetector({ manifest: MANIFEST, modelPath })
-  const outputs = useMemo(() => [frameOutput], [frameOutput])
+  const { frameOutput, result, error } = useDocumentDetector({
+    manifest: MANIFEST,
+    modelPath,
+    web: WEB_FILES,
+  })
   const stats = useStats(result)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const onLayout = (e: LayoutChangeEvent) => setSize(e.nativeEvent.layout)
 
   return (
     <View style={styles.fill} onLayout={onLayout}>
-      <Camera
-        style={StyleSheet.absoluteFill}
-        device="back"
-        isActive
-        outputs={outputs}
-        orientationSource="interface"
-        resizeMode="contain"
-      />
+      <CameraPreview frameOutput={frameOutput} />
       {result ? <QuadOverlay result={result} size={size} /> : null}
       <View style={styles.panel}>
         {error ? <Text style={[styles.text, styles.fail]}>{error}</Text> : null}
