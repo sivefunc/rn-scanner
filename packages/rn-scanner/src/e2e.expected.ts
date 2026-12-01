@@ -1,7 +1,7 @@
 // Writes the reference of the example app's native self-test, from the web pipeline of the
 // end-to-end test (src/e2e.test.ts: jpeg-js, core preprocess in wasm, onnxruntime-web, core decode)
 // on fixtures/notebook-on-desk.jpg:
-//  - fixtures/notebook-on-desk.png: the photo as jpeg-js decodes it, stored losslessly. JPEG
+//  - fixtures/notebook-on-desk-decoded.png: the photo as jpeg-js decodes it, stored losslessly. JPEG
 //    decoders differ (jpeg-js and Android's libjpeg-turbo differ by up to 69 levels on this photo,
 //    which moves a corner by 7e-3), so the native test reads these exact pixels instead.
 //  - fixtures/expected-notebook.json: the corners and peaks the web pipeline finds on them.
@@ -56,7 +56,7 @@ const expected = {
 }
 const json = new URL('expected-notebook.json', fixtures)
 await Bun.write(json, `${JSON.stringify(expected, null, 2)}\n`)
-const png = new URL('notebook-on-desk.png', fixtures)
+const png = new URL('notebook-on-desk-decoded.png', fixtures)
 await Bun.write(png, encodePng(rgba, img.width, img.height))
 console.log(`wrote ${fileURLToPath(json)} and ${fileURLToPath(png)}`)
 
