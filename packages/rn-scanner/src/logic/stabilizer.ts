@@ -4,6 +4,7 @@
 
 import type { Detection, Point, Quad } from '../types'
 import { createOneEuro } from './oneEuro'
+import { createPace } from './pace'
 
 /** Options of {@link createStabilizer}. Every field is optional. */
 export interface StabilizerOptions {
@@ -27,10 +28,11 @@ export interface StabilizerOptions {
    */
   readonly aspect?: number
   /**
-   * Milliseconds over which missed detections are bridged. Default 500. A detection that is not
-   * `found` within this of the last one that was keeps the previous state; a found detection
-   * more than this after the last one starts afresh. Detections must therefore come at least
-   * this often (2 per second by default): slower, stability stays at 0.5 and nothing is captured.
+   * Milliseconds over which missed detections are bridged, at least. Default 500. A detection
+   * that is not `found` within the grace period of the last one that was keeps the previous state;
+   * a found detection after more than that starts afresh. The grace period is this or, if more,
+   * 2.5 times the median interval between the latest detections, so a slow detector (1 or 2 per
+   * second) is bridged as well as a fast one.
    */
   readonly graceMs?: number
 }
@@ -53,28 +55,36 @@ export interface StableState {
    * first detection gives 0.5, a second one in the same place 1.
    */
   readonly stability: number
+  /**
+   * True when this is the previous state repeated because the detector missed the document (a
+   * miss within the grace period): `quad` is the one of the last detection, not of this one.
+   * Never act on a stale state as if the document were seen now (capture it, for one).
+   */
+  readonly stale: boolean
 }
 
 /** Feeds detections in, in order, and gets the stable state out. */
 export interface Stabilizer {
   /**
    * Adds a detection taken at `tMs` (milliseconds, non-decreasing), its quad in the upright image
-   * as `decodeHeatmaps` returns it. A detection that is not `found` returns the previous state
-   * while it is within `graceMs` of the last found one, and clears everything after that.
+   * as `decodeHeatmaps` returns it. A detection that is not `found` returns the previous state,
+   * marked `stale`, while it is within the grace period of the last found one, and clears
+   * everything after that. Feed every detection, found or not: their times give the rate the
+   * grace period is derived from.
    */
   push(d: Detection, tMs: number): StableState
   /** Forgets every detection and the smoothing state. */
   reset(): void
 }
 
-const NOTHING: StableState = { quad: null, displayQuad: null, stability: 0 }
+const NOTHING: StableState = { quad: null, displayQuad: null, stability: 0, stale: false }
 
 /** Stability of a first detection, which covers no time yet: one detection alone is not "stable". */
 const FIRST_STABILITY = 0.5
 
 /**
  * Creates a stabilizer. Defaults: `windowMs` 600, `tolerance` 0.02 of the image diagonal,
- * `aspect` 3/4, `graceMs` 500.
+ * `aspect` 3/4, `graceMs` 500 (a floor).
  */
 export function createStabilizer(o: StabilizerOptions = {}): Stabilizer {
   const windowMs = o.windowMs ?? 600
@@ -82,6 +92,7 @@ export function createStabilizer(o: StabilizerOptions = {}): Stabilizer {
   const aspect = o.aspect ?? 3 / 4
   const graceMs = o.graceMs ?? 500
   const diagonal = Math.hypot(aspect, 1)
+  const pace = createPace(graceMs)
 
   let history: { quad: Quad; tMs: number }[] = []
   let filters = newFilters()
@@ -152,10 +163,11 @@ export function createStabilizer(o: StabilizerOptions = {}): Stabilizer {
 
   return {
     push(d, tMs) {
-      const bridged = last !== NOTHING && tMs - lastFoundMs <= graceMs
+      const grace = pace.observe(tMs)
+      const bridged = last !== NOTHING && tMs - lastFoundMs <= grace
       if (!d.found) {
         if (!bridged) clear()
-        return last
+        return bridged ? { ...last, stale: true } : last
       }
       if (!bridged) clear()
       lastFoundMs = tMs
@@ -187,6 +199,7 @@ export function createStabilizer(o: StabilizerOptions = {}): Stabilizer {
         quad,
         displayQuad,
         stability: covered > 0 ? Math.min(1, near / covered) : FIRST_STABILITY,
+        stale: false,
       }
       return last
     },

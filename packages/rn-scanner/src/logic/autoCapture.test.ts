@@ -130,4 +130,34 @@ describe('createAutoCapture', () => {
     a.reset()
     expect(a.update('ready', 5000).progress).toBe(0)
   })
+
+  // N3: the countdown could complete on an update where the detector found nothing.
+  test('an update that repeats the previous detection never fires', () => {
+    const a = createAutoCapture()
+    for (let t = 0; t < 1020; t += 30) expect(a.update('ready', t).fire).toBe(false)
+    // 990 ms counted; this miss brings it to 1020 but may not fire.
+    expect(a.update('ready', 1020, false)).toEqual({ state: 'countdown', progress: 1, fire: false })
+    expect(a.update('ready', 1050, false).fire).toBe(false)
+    const r = a.update('ready', 1080)
+    expect(r).toEqual({ state: 'capturing', progress: 1, fire: true })
+  })
+
+  // N2: ready updates further apart than graceMs each started a new countdown.
+  test('a detector slower than 2 per second still completes a countdown', () => {
+    for (const interval of [667, 526]) {
+      const a = createAutoCapture()
+      let firedAt: number | null = null
+      for (let t = 0; t <= 20_000 && firedAt === null; t += interval) {
+        if (a.update('ready', t).fire) firedAt = t
+      }
+      expect(firedAt).not.toBeNull()
+      expect(firedAt ?? 0).toBeLessThan(2500)
+    }
+  })
+
+  test('a long pause in the updates still starts a new countdown at a low rate', () => {
+    const a = createAutoCapture()
+    for (let i = 0; i < 4; i++) a.update('moving', i * 667)
+    expect(a.update('ready', 30_000)).toEqual({ state: 'countdown', progress: 0, fire: false })
+  })
 })

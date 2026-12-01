@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { type CameraFrameOutput, type Frame, useFrameOutput } from 'react-native-vision-camera'
 import { createDocumentDetector, type DetectorOptions, detectorModel } from './detector'
 import type { ModelManifest } from './manifest'
+import { subscribeToResults } from './resultListeners'
 import type { DocumentDetector, FrameResult } from './specs/DocumentDetector.nitro'
 
 /**
@@ -55,7 +56,7 @@ export function useDocumentDetector({
 
   useEffect(() => {
     let active = true
-    detector.setOnResult(setResult)
+    const unsubscribe = subscribeToResults(detector, setResult)
     // Inside then(), so an invalid manifest becomes a rejection like a failed load.
     Promise.resolve()
       .then(() =>
@@ -67,6 +68,7 @@ export function useDocumentDetector({
       )
     return () => {
       active = false
+      unsubscribe()
       detector.release()
     }
   }, [detector, manifest, modelPath, threads])

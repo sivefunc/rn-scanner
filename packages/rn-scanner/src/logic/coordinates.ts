@@ -1,6 +1,6 @@
 // Mapping between the camera frame (normalized, upright) and the view that shows it (pixels).
 
-import type { Point } from '../types'
+import type { Point, Rect } from '../types'
 
 /** A size, in pixels or in any unit shared with its counterpart (only the ratio matters). */
 export interface Size {
@@ -54,4 +54,24 @@ export function viewToFrame(
   const f = placement(frame, view, mode)
   const x = mirrored ? view.width - p.x : p.x
   return { x: (x - f.left) / f.width, y: (p.y - f.top) / f.height }
+}
+
+/**
+ * The part of the upright frame that the view shows, normalized 0..1 (what
+ * `DocumentDetector.setVisibleRegion` takes). `cover` crops the frame's overflow, so the region
+ * is smaller than the frame in one direction; `contain` shows all of it. Same arguments as
+ * {@link viewToFrame}; `mirrored` makes no difference to the size, only to which side is cut.
+ */
+export function visibleRegion(frame: Size, view: Size, mode: FitMode, mirrored: boolean): Rect {
+  const a = viewToFrame({ x: 0, y: 0 }, frame, view, mode, mirrored)
+  const b = viewToFrame({ x: view.width, y: view.height }, frame, view, mode, mirrored)
+  const clamp = (v: number) => Math.min(1, Math.max(0, v))
+  const x0 = clamp(Math.min(a.x, b.x))
+  const y0 = clamp(Math.min(a.y, b.y))
+  return {
+    x: x0,
+    y: y0,
+    w: clamp(Math.max(a.x, b.x)) - x0,
+    h: clamp(Math.max(a.y, b.y)) - y0,
+  }
 }

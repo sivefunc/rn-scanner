@@ -8,7 +8,7 @@ export {
   type CaptureState,
   createAutoCapture,
 } from './autoCapture'
-export { type FitMode, frameToView, type Size, viewToFrame } from './coordinates'
+export { type FitMode, frameToView, type Size, viewToFrame, visibleRegion } from './coordinates'
 export { type Guidance, type GuideInput, guide } from './guidance'
 export {
   checkQuality,

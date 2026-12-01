@@ -23,7 +23,8 @@ Android emulator (example app in `apps/example`); it has not been checked on a p
 | Model manifest and DocAligner package  | `packages/rn-scanner/src/manifest.ts`, `packages/models/docaligner-fastvit-t8` | Done. End-to-end test on a real photo                                                            |
 | Decision layer (TypeScript)            | `packages/rn-scanner/src/logic`                                                | Done: stabilizer, quality, guidance, auto-capture, coordinates                                   |
 | Native module (Nitro, iOS/Android)     | `packages/rn-scanner/cpp`, `packages/rn-scanner/src`                           | Android: `detectImage(image)` and live frames (`useDocumentDetector`), on the emulator; iOS next |
-| View, scanner hook, web camera         |                                                                                | Plan 2                                                                                           |
+| Scanner hook (headless)                | `packages/rn-scanner/src/useDocumentScanner.ts`                                | `useDocumentScanner`: quad in view pixels, guidance, auto-capture. Tested; not yet on a device   |
+| View, web camera                       |                                                                                | Plan 2                                                                                           |
 | Benchmark, providers list, release     |                                                                                | Plan 3                                                                                           |
 
 ## How detection works
