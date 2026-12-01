@@ -11,6 +11,19 @@ export {
   type DocumentScannerViewRef,
 } from './DocumentScannerView'
 export type { OverlayStyle } from './Overlay'
+export {
+  type AppleVisionDetectorState,
+  createAppleVisionDetector,
+  DEFAULT_MIN_CONFIDENCE,
+  type UseAppleVisionDetectorOptions,
+  useAppleVisionDetector,
+} from './providers/appleVision'
+export type {
+  AppleVisionDetectorProps,
+  ModelDetectorProps,
+  ScannerViewBaseProps,
+} from './scannerView'
+export type { AppleVisionDetector } from './specs/AppleVisionDetector.nitro'
 export type {
   DetectionResult,
   DetectionTimings,

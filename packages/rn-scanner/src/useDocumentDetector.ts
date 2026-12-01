@@ -62,6 +62,26 @@ export function useDocumentDetector({
   threads,
 }: UseDocumentDetectorOptions): DocumentDetectorState {
   const detector = useMemo(() => createDocumentDetector(), [])
+  const start = useCallback(
+    () => detector.configure(detectorModel(manifest, threads ? { threads } : {}), modelPath),
+    [detector, manifest, modelPath, threads],
+  )
+  return { detector, ...useFrameDetector(detector, start) }
+}
+
+/** The parts of a native detector `useFrameDetector` uses. */
+export type FrameDetector = Pick<DocumentDetector, 'enqueue' | 'setOnResult' | 'release'>
+
+/**
+ * The frame output, latest result and error of a native detector (`DocumentDetector` or
+ * `AppleVisionDetector`): runs `start` (load the model, start the frame thread) when mounted and
+ * whenever `start` changes, and releases the detector on unmount. Keep `start` stable
+ * (`useCallback`). Internal: the public hooks and the view build on it.
+ */
+export function useFrameDetector(
+  detector: FrameDetector,
+  start: () => unknown,
+): Omit<DocumentDetectorState, 'detector'> {
   const [result, setResult] = useState<FrameResult | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -70,9 +90,7 @@ export function useDocumentDetector({
     const unsubscribe = subscribeToResults(detector, setResult)
     // Inside then(), so an invalid manifest becomes a rejection like a failed load.
     Promise.resolve()
-      .then(() =>
-        detector.configure(detectorModel(manifest, threads ? { threads } : {}), modelPath),
-      )
+      .then(start)
       .then(
         () => active && setError(null),
         (e: unknown) => active && setError(e instanceof Error ? e.message : String(e)),
@@ -82,7 +100,7 @@ export function useDocumentDetector({
       unsubscribe()
       detector.release()
     }
-  }, [detector, manifest, modelPath, threads])
+  }, [detector, start])
 
   // The frame worklet makes one native call and disposes the frame, nothing else: work or a
   // SharedValue in this worklet can deadlock with the JS garbage collector. The detector copies
@@ -100,5 +118,5 @@ export function useDocumentDetector({
   )
   const frameOutput = useFrameOutput({ ...FRAME_OUTPUT_OPTIONS, onFrame })
 
-  return { detector, frameOutput, result, error }
+  return { frameOutput, result, error }
 }

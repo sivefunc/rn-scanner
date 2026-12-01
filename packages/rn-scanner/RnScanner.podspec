@@ -38,6 +38,8 @@ Pod::Spec.new do |s|
     "cpp/*.{hpp,cpp}",
     # The C++ core of this repository (cpp/core), compiled through one wrapper per source file
     "ios/core/*.cpp",
+    # The Apple Vision detector: C++ HybridObject, Vision called from Objective-C++
+    "ios/*.{hpp,cpp,mm}",
   ]
 
   # ONNX Runtime 1.31.1: a static library with its C and C++ headers.
@@ -45,7 +47,8 @@ Pod::Spec.new do |s|
   # What the static library needs from the system: CoreML for its CoreML execution provider (unused:
   # the session runs on the CPU), sqlite3 and zlib for its telemetry client's storage and uploads
   # (turned off by OrtSession unless the app opts in, see above).
-  s.frameworks = "CoreML"
+  # Vision, CoreVideo, CoreGraphics and ImageIO for the Apple Vision detector.
+  s.frameworks = "CoreML", "Vision", "CoreVideo", "CoreGraphics", "ImageIO"
   s.libraries = "sqlite3", "z"
 
   xcconfig = {

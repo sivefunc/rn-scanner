@@ -15,8 +15,12 @@ import {
   usePreviewOutput,
 } from 'react-native-vision-camera'
 import { capturePage, pageFromImage, photoResolution } from './capture'
+import { createDocumentDetector } from './detector'
+import { detectorModel } from './detectorModel'
 import { visibleRegion } from './logic'
+import type { ModelManifest } from './manifest'
 import type { CaptureOptions } from './page'
+import { createAppleVisionDetector, DEFAULT_MIN_CONFIDENCE } from './providers/appleVision'
 import {
   containerStyle,
   renderOverlayOf,
@@ -24,7 +28,7 @@ import {
   useScannerCore,
   useViewSize,
 } from './scannerView'
-import { useDocumentDetector } from './useDocumentDetector'
+import { useFrameDetector } from './useDocumentDetector'
 import { useReplaySource } from './useReplaySource'
 
 export type { DocumentScannerViewRef } from './scannerView'
@@ -32,9 +36,32 @@ export type { DocumentScannerViewRef } from './scannerView'
 /** Props of `DocumentScannerView` (see `ScannerViewProps`). */
 export type DocumentScannerViewProps = ScannerViewProps<Image>
 
+/**
+ * The detector of `props.provider`, started, with its frame output and latest result. The view is
+ * keyed by `provider` (see `DocumentScannerView`), so the detector kind never changes under a
+ * mounted view; a new manifest or model path reloads the model.
+ */
+function useViewDetector(props: DocumentScannerViewProps) {
+  const vision = props.provider === 'apple-vision'
+  const { manifest, modelPath } = props
+  const pair = useMemo(
+    () =>
+      vision
+        ? ({ vision: true, detector: createAppleVisionDetector() } as const)
+        : ({ vision: false, detector: createDocumentDetector() } as const),
+    [vision],
+  )
+  const start = useCallback(() => {
+    if (pair.vision) return pair.detector.start(DEFAULT_MIN_CONFIDENCE)
+    // Set whenever `provider` is the model's (ModelDetectorProps).
+    return pair.detector.configure(detectorModel(manifest as ModelManifest), modelPath as string)
+  }, [pair, manifest, modelPath])
+  return { detector: pair.detector, ...useFrameDetector(pair.detector, start) }
+}
+
 function CameraScanner(props: DocumentScannerViewProps) {
-  const { manifest, modelPath, isActive = true, onError, style, capture } = props
-  const { detector, frameOutput, result, error } = useDocumentDetector({ manifest, modelPath })
+  const { isActive = true, onError, style, capture } = props
+  const { detector, frameOutput, result, error } = useViewDetector(props)
   // 4:3 like the frames (`useDocumentDetector`) and Android's preview, so the photo shows what the
   // user and the detector saw and the live quad maps to it unchanged. usePhotoOutput compares the
   // size by value, so a new object per render does not rebuild the session.
@@ -96,8 +123,8 @@ function CameraScanner(props: DocumentScannerViewProps) {
 
 /** No camera: the replay image on show is the preview, and the photo. */
 function ReplayScanner(props: DocumentScannerViewProps & { replay: readonly Image[] }) {
-  const { manifest, modelPath, replay, isActive = true, onError, style } = props
-  const { detector, result, error } = useDocumentDetector({ manifest, modelPath })
+  const { replay, isActive = true, onError, style } = props
+  const { detector, result, error } = useViewDetector(props)
   const { size, onLayout } = useViewSize()
   // Paused (for example while the app shows a page): no images, so nothing is detected.
   const current = useReplaySource(detector, isActive ? replay : NO_IMAGES, {
@@ -157,13 +184,16 @@ const NO_TORCH = () => {}
  * saves both images (see `Page`). Needs camera permission (VisionCamera's `useCameraPermission`)
  * and `react-native-svg` for the default overlay. The UI orientation drives the camera
  * (`orientationSource="interface"`). With `source={{ replay }}` it uses still images instead of
- * the camera, and needs no permission.
+ * the camera, and needs no permission. With `provider="apple-vision"` (iOS only) Apple Vision
+ * finds the page instead of the model.
  */
 export function DocumentScannerView(props: DocumentScannerViewProps) {
   const { source } = props
+  // A new provider is a new detector: remount, rather than swap it under a running camera.
+  const key = props.provider ?? 'model'
   return typeof source === 'object' ? (
-    <ReplayScanner {...props} replay={source.replay} />
+    <ReplayScanner key={key} {...props} replay={source.replay} />
   ) : (
-    <CameraScanner {...props} />
+    <CameraScanner key={key} {...props} />
   )
 }

@@ -41,14 +41,14 @@ jobs:
           -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
       - run: cmake --build build-sanitize
       - run: ctest --test-dir build-sanitize --output-on-failure
-      # Host tests of the native module's platform-free code (the frame adapter), sanitized too.
+      # Host tests of the native module's platform-free code (frame adapter, Vision corners), sanitized too.
       - run: >-
           cmake -S packages/rn-scanner/cpp/tests -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Debug
           -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
       - run: cmake --build build-native
       - run: ctest --test-dir build-native --output-on-failure
       - run: >-
-          find cpp packages/rn-scanner/cpp packages/rn-scanner/android/src packages/rn-scanner/ios -name '*.hpp' -o -name '*.cpp'
+          find cpp packages/rn-scanner/cpp packages/rn-scanner/android/src packages/rn-scanner/ios -name '*.hpp' -o -name '*.cpp' -o -name '*.mm'
           | xargs clang-format-18 --dry-run -Werror
   # The core compiled to WebAssembly: the C++ suite, the TypeScript wrapper tests and the
   # end-to-end model tests run on it, and the example app is built for the web with it.

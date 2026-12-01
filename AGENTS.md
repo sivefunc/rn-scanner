@@ -57,7 +57,7 @@ Bun 1.4.5 runs everything it can. Before pushing, run what CI runs:
 | `bun run check`                      | Type check (`bun check`)                                                                              |
 | `bun run test`                       | All TS tests; wasm and model tests skip if their files are missing                                    |
 | `bun run cpp:test`                   | C++ core, native build + doctest                                                                      |
-| `bun run native:test`                | Platform-free C++ of the native module (frame adapter), host build + doctest                          |
+| `bun run native:test`                | Native module's platform-free C++, host build + doctest; on macOS also the Apple Vision runner        |
 | `bun run wasm:build` / `wasm:test`   | Core with Emscripten 7.0.1 (same version as CI); C++ suite and wrapper tests on it                    |
 | `bun run web:build`                  | The web detector's worker as one script (`wasm/worker-source.js`); needs `wasm:build` first           |
 | `bun run fetch` (in a model package) | Download the model from the GitHub release, check its sha256                                          |

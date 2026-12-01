@@ -10,7 +10,9 @@ import { type Size, visibleRegion } from './logic'
 import type { CaptureOptions } from './page'
 import {
   containerStyle,
+  type ModelDetectorProps,
   renderOverlayOf,
+  type ScannerViewBaseProps,
   type ScannerViewProps,
   toError,
   useScannerCore,
@@ -23,6 +25,9 @@ export type { DocumentScannerViewRef } from './scannerView'
 
 /** Props of `DocumentScannerView` on the web (see `ScannerViewProps`). */
 export type DocumentScannerViewProps = ScannerViewProps<WebImage>
+
+/** The props once the detector is known to be the model's: the only one on the web. */
+type ModelViewProps = ScannerViewBaseProps<WebImage> & ModelDetectorProps
 
 /**
  * The camera the view asks for: the back camera where there is one (phones, tablets), else the
@@ -117,7 +122,7 @@ function useCameraStream(
   return { preview, setTorch }
 }
 
-function CameraScanner(props: DocumentScannerViewProps) {
+function CameraScanner(props: ModelViewProps) {
   const { manifest, modelPath, web, isActive = true, onError, style } = props
   const { detector, frameOutput, result, error } = useDocumentDetector({
     manifest,
@@ -178,7 +183,7 @@ function ImagePreview({ image }: { image: WebImage }) {
 }
 
 /** No camera: the replay image on show is the preview, and the photo. */
-function ReplayScanner(props: DocumentScannerViewProps & { replay: readonly WebImage[] }) {
+function ReplayScanner(props: ModelViewProps & { replay: readonly WebImage[] }) {
   const { manifest, modelPath, web, replay, isActive = true, onError, style } = props
   const { detector, result, error } = useDocumentDetector({
     manifest,
@@ -232,9 +237,11 @@ const NO_TORCH = () => {}
  * keeps the live quad if it cannot), straightens it and encodes both images (see `Page`). Needs a
  * secure page (HTTPS or localhost); the browser asks for camera permission when the view opens.
  * Pass `web` (the URLs of the WebAssembly files). With `source={{ replay }}` it uses still images
- * (`ImageBitmap` or `<img>`) instead of the camera, and needs no permission.
+ * (`ImageBitmap` or `<img>`) instead of the camera, and needs no permission. Throws with
+ * `provider="apple-vision"`, which is iOS only.
  */
 export function DocumentScannerView(props: DocumentScannerViewProps) {
+  if (props.provider === 'apple-vision') throw new Error('Apple Vision is only available on iOS')
   const { source } = props
   return typeof source === 'object' ? (
     <ReplayScanner {...props} replay={source.replay} />

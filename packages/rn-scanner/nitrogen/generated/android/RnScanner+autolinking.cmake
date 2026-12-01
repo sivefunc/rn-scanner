@@ -33,6 +33,7 @@ target_sources(
   # Autolinking Setup
   ../nitrogen/generated/android/RnScannerOnLoad.cpp
   # Shared Nitrogen C++ sources
+  ../nitrogen/generated/shared/c++/HybridAppleVisionDetectorSpec.cpp
   ../nitrogen/generated/shared/c++/HybridDocumentDetectorSpec.cpp
   # Android-specific Nitrogen C++ sources
   

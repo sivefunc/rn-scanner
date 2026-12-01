@@ -17,6 +17,7 @@
     "packages/rn-scanner/src/useReplaySource.ts",
     "packages/rn-scanner/src/specs",
     "packages/rn-scanner/src/scannerView.tsx",
+    "packages/rn-scanner/src/providers",
     // Browser code, checked with the DOM types through apps/example/tsconfig.web.json.
     "packages/rn-scanner/src/**/*.web.ts",
     "packages/rn-scanner/src/**/*.web.tsx",
