@@ -3,6 +3,6 @@
   "compilerOptions": {
     "strict": true
   },
-  // A Bun script, checked with the root tsconfig.
-  "exclude": ["scripts"]
+  // Bun scripts and tests, checked with the root tsconfig.
+  "exclude": ["scripts", "src/**/*.test.ts"]
 }

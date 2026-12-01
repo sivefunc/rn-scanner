@@ -1,15 +1,35 @@
 // Live camera debug view: the back camera with the detected quad drawn over it, and the
 // detection rate and per-step timings (median over the last 60 s). No stabilizer or quality
-// gate: what the detector returns for each frame, as it returns it.
+// gate: what the detector returns for each frame, as it returns it. A switch picks the model
+// package, and "Run 120 s" measures the device (spec §8): it shows p50/p95 and logs one
+// `RNSCANNER_BENCH` line that tools/benchmark/src/device.ts reads over adb.
 
 import { useEffect, useRef, useState } from 'react'
-import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native'
-import { type FrameResult, type Point, useDocumentDetector } from 'rn-scanner'
+import { type LayoutChangeEvent, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import { type FrameResult, type ModelManifest, type Point, useDocumentDetector } from 'rn-scanner'
 import { assetPath } from './assets'
+import { benchLine, type P, type PerfSample, type PerfSummary, summarize } from './perf'
 import { CameraPreview, useCameraPermission, WEB_FILES } from './platform'
 
-const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp32.onnx')
-const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
+/** A model package the example depends on: its manifest and its model file (an asset module). */
+interface ModelChoice {
+  readonly manifest: ModelManifest
+  readonly model: number
+}
+
+/**
+ * The model switch. One entry per model package in package.json; Metro needs literal `require`
+ * paths, so each package is one line here.
+ */
+const MODELS: readonly ModelChoice[] = [
+  {
+    manifest: require('rn-scanner-model-docaligner-fastvit-t8/manifest.json'),
+    model: require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp32.onnx'),
+  },
+]
+
+/** Length of the performance run, milliseconds (spec §8). */
+const RUN_MS = 120_000
 
 /** Statistics window, milliseconds. */
 const WINDOW_MS = 60_000
@@ -118,15 +138,62 @@ function QuadOverlay({
   )
 }
 
-const ms = (n: number) => `${n.toFixed(1)} ms`
+/**
+ * The 120 s run: `start` clears the samples, the results of the next 120 s are kept, then the
+ * summary is set and its `benchLine` logged. `remainingS` counts down while it runs.
+ */
+function usePerfRun(result: FrameResult | null, provider: string) {
+  const samples = useRef<PerfSample[]>([])
+  const [startedAt, setStartedAt] = useState<number | null>(null)
+  const [remainingS, setRemainingS] = useState(0)
+  const [summary, setSummary] = useState<PerfSummary | null>(null)
+  useEffect(() => {
+    if (startedAt === null || !result || result.error) return
+    const { preprocessMs, inferMs, decodeMs } = result.timings
+    samples.current.push({ tMs: performance.now(), preprocessMs, inferMs, decodeMs })
+  }, [result, startedAt])
+  useEffect(() => {
+    if (startedAt === null) return
+    const tick = setInterval(
+      () => setRemainingS(Math.ceil((RUN_MS - (performance.now() - startedAt)) / 1000)),
+      1000,
+    )
+    const end = setTimeout(() => {
+      const s = summarize(samples.current, performance.now() - startedAt)
+      setSummary(s)
+      setStartedAt(null)
+      // React Native sends console.log to logcat (tag ReactNativeJS), release builds included.
+      console.log(benchLine(s, provider, Platform.OS))
+    }, RUN_MS)
+    return () => {
+      clearInterval(tick)
+      clearTimeout(end)
+    }
+  }, [startedAt, provider])
+  const start = () => {
+    samples.current = []
+    setSummary(null)
+    setRemainingS(RUN_MS / 1000)
+    setStartedAt(performance.now())
+  }
+  return { running: startedAt !== null, remainingS, summary, start }
+}
 
-function LiveCamera({ modelPath }: { modelPath: string }) {
+const ms = (n: number) => `${n.toFixed(1)} ms`
+const pp = ({ p50, p95 }: P) => `${p50.toFixed(1)}/${p95.toFixed(1)}`
+
+/** Memory is read by the host over adb on Android (device.ts); a page cannot read its own. */
+const MEMORY_NOTE =
+  Platform.OS === 'web' ? 'memory: not measured' : 'memory: read over adb by the host script'
+
+function LiveCamera({ choice, modelPath }: { choice: ModelChoice; modelPath: string }) {
   const { frameOutput, result, error } = useDocumentDetector({
-    manifest: MANIFEST,
+    manifest: choice.manifest,
     modelPath,
     web: WEB_FILES,
   })
   const stats = useStats(result)
+  const run = usePerfRun(result, choice.manifest.id)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const onLayout = (e: LayoutChangeEvent) => setSize(e.nativeEvent.layout)
 
@@ -150,20 +217,62 @@ function LiveCamera({ modelPath }: { modelPath: string }) {
             sharpness {result.photo.sharpness.toFixed(0)}
           </Text>
         ) : null}
+        {run.summary ? (
+          <Text style={styles.text}>
+            {`120 s run, ${choice.manifest.id}: ${run.summary.detectionsPerS.toFixed(1)} detections/s · p50/p95 ms preprocess ${pp(run.summary.preprocessMs)}, infer ${pp(run.summary.inferMs)}, decode ${pp(run.summary.decodeMs)}, total ${pp(run.summary.totalMs)} · ${MEMORY_NOTE}`}
+          </Text>
+        ) : null}
+        <Pressable
+          style={[styles.runButton, run.running && styles.disabled]}
+          disabled={run.running}
+          onPress={run.start}
+        >
+          <Text style={styles.buttonText}>
+            {run.running ? `Running… ${run.remainingS} s` : 'Run 120 s'}
+          </Text>
+        </Pressable>
       </View>
     </View>
   )
 }
 
-/** Camera permission, then the live camera with the detector. */
+/** One button per model package; the selected one is highlighted. */
+function ModelSwitch({ index, onSelect }: { index: number; onSelect: (i: number) => void }) {
+  return (
+    <View style={styles.switch}>
+      {MODELS.map((m, i) => (
+        <Pressable
+          key={m.manifest.id}
+          style={[styles.choice, i === index && styles.chosen]}
+          onPress={() => onSelect(i)}
+        >
+          <Text style={styles.choiceText}>{m.manifest.id}</Text>
+        </Pressable>
+      ))}
+    </View>
+  )
+}
+
+/** Camera permission, then the model switch and the live camera with the detector. */
 export function LiveDebugScreen() {
   const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission()
+  const [index, setIndex] = useState(0)
   const [modelPath, setModelPath] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const choice = MODELS[index] as ModelChoice
 
   useEffect(() => {
-    assetPath(MODEL).then(setModelPath, (e: unknown) => setError(String(e)))
-  }, [])
+    let current = true
+    setModelPath(null)
+    setError(null)
+    assetPath(choice.model).then(
+      (path) => current && setModelPath(path),
+      (e: unknown) => current && setError(String(e)),
+    )
+    return () => {
+      current = false
+    }
+  }, [choice])
 
   if (error) return <Text style={[styles.message, styles.fail]}>{error}</Text>
   if (!hasPermission) {
@@ -175,8 +284,17 @@ export function LiveDebugScreen() {
       <Text style={styles.message}>Camera permission denied: allow it in the system settings.</Text>
     )
   }
-  if (!modelPath) return <Text style={styles.message}>Loading model…</Text>
-  return <LiveCamera modelPath={modelPath} />
+  return (
+    <View style={styles.fill}>
+      <ModelSwitch index={index} onSelect={setIndex} />
+      {modelPath ? (
+        // Keyed by model: a switch starts a new detector, with new statistics.
+        <LiveCamera key={choice.manifest.id} choice={choice} modelPath={modelPath} />
+      ) : (
+        <Text style={[styles.message, styles.light]}>Loading model…</Text>
+      )}
+    </View>
+  )
 }
 
 const styles = StyleSheet.create({
@@ -203,4 +321,29 @@ const styles = StyleSheet.create({
     backgroundColor: '#1b6ef3',
   },
   buttonText: { color: 'white', fontSize: 16 },
+  runButton: {
+    alignSelf: 'flex-start',
+    marginTop: 4,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: '#1b6ef3',
+  },
+  disabled: { opacity: 0.5 },
+  light: { color: 'white' },
+  switch: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    padding: 8,
+    backgroundColor: '#202124',
+  },
+  choice: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+    backgroundColor: '#3c4043',
+  },
+  chosen: { backgroundColor: '#1b6ef3' },
+  choiceText: { color: 'white', fontSize: 13 },
 })

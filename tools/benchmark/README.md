@@ -134,3 +134,26 @@ them. They are drawn to look like a phone photo of a printed page.
 
 **Run time.** The full synthetic set (1200 scenes) of `docaligner-fastvit-t8` took 7.5 minutes
 (450 s of wall time, 2.7 scenes/s) on the same machine; drawing a scene takes longer than the model.
+
+## Device speed and memory (Android)
+
+The example app's live screen measures the device: "Run 120 s" keeps the timings of every result
+for 120 s, shows detections per second and the p50/p95 of preprocess, infer, decode and their
+total, and logs one `RNSCANNER_BENCH` line with them (`apps/example/src/perf.ts`). A model switch
+on that screen picks the model package. A host script reads the line over adb:
+
+```sh
+# Open the example on the live screen, start this, then press "Run 120 s".
+bun tools/benchmark/src/device.ts --serial <adb serial> --package dev.rnscanner.example [--soak <minutes>]
+```
+
+- It clears logcat, waits for the line (up to 10 minutes) and samples `dumpsys meminfo` TOTAL PSS
+  every 5 s meanwhile.
+- It writes `results/device/<device model>-<provider>.json`: the device and Android version, the
+  timings from the app, memory (p50, max and every sample, KiB) and the date.
+- `--soak N` keeps watching for N minutes from the start and fails (exit 1, `soak.passed: false`)
+  on a crash of the app in logcat (`FATAL EXCEPTION`, `Fatal signal`, `SIGABRT`) or a change of its
+  PID.
+
+Timings from an emulator describe the host computer, not a device. On the web the screen shows the
+same timings; memory there is not measured.
