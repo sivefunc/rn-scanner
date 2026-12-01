@@ -69,6 +69,15 @@
         "react-native-nitro-modules",
       ],
     },
+    "tools/benchmark": {
+      "name": "rn-scanner-benchmark",
+      "version": "0.0.0",
+      "devDependencies": {
+        "jpeg-js": "0.4.4",
+        "onnxruntime-web": "1.31.1",
+        "rn-scanner": "workspace:*",
+      },
+    },
   },
   "packages": {
     "2g": ["2g@1.0.1", "", { "peerDependencies": { "typescript": ">=5.8.0" }, "optionalPeers": ["typescript"], "bin": { "2g": "bin/cli.js" } }, "sha512-+uViadKOS/wwR4pFu5g8TPn3QHpKqoX19JHCnp8k/3cLpImdcXozwvZA6Q/5PeW3AcU8neL8faaMidBcv7o8CA=="],
@@ -938,6 +947,8 @@
     "restore-cursor": ["restore-cursor@2.0.0", "", { "dependencies": { "onetime": "^2.0.0", "signal-exit": "^3.0.2" } }, "sha512-6IzJLuGi4+R14vwagDHX+JrXmPVtPpn4mffDJ1UdR7/Edm87fl6yi8mMBIVvFtJaNTUvjughmW4hwLhRG7gC1Q=="],
 
     "rn-scanner": ["rn-scanner@workspace:packages/rn-scanner"],
+
+    "rn-scanner-benchmark": ["rn-scanner-benchmark@workspace:tools/benchmark"],
 
     "rn-scanner-example": ["rn-scanner-example@workspace:apps/example"],
 
