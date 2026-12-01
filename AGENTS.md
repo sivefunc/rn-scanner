@@ -26,12 +26,17 @@ changing it.
 - **Tests where a defect would be silent:** pixel math, coordinates, corner order, decoding, state
   machines, native-vs-wasm parity. No test ceremony beyond that.
 - **Releases.** Semantic versioning, changelog, the Android 16 KB ELF check and a 30-minute soak
-  on a budget Android device before 1.0.
+  on a budget Android device before 1.0. A release is published only when CI's `android` and `ios`
+  jobs pass on its tag.
 
 ## How work lands
 
 - `main` is protected: required checks `js`, `cpp`, `wasm`; no force pushes. Every change is a PR;
   commits follow Conventional Commits.
+- CI's `android` and `ios` jobs (the example app built for each platform, 13 to 16 minutes each)
+  run only on a release tag (`v*`) or by hand (Actions tab, "Run workflow"), not on pull requests.
+  A PR that touches native code (`packages/rn-scanner/cpp`, `android`, `ios`, the podspec) is built
+  for Android and iOS locally before it merges.
 - CodeRabbit reviews PRs, but on this repo's free tier only **about one review per hour**, and it
   must be **triggered by hand** (comment `@coderabbitai review`; under 10 stars there are no
   automatic reviews). Spend it on code, one PR at a time. For a stack of PRs, open one draft PR
@@ -70,6 +75,17 @@ Gotchas:
   again (Metro does not rebuild it).
 - Model files (`*.onnx`) are never committed. A model package's `manifest.json` pins the file's
   sha256, and the library refuses a manifest without license or sha256.
+- iOS build of the example: `cd apps/example && bunx expo prebuild --platform ios`, then
+  `pod install` in `ios/` and `xcodebuild` (see CI's `ios` job). `pod install` reads
+  `RnScanner.podspec`, which downloads ONNX Runtime from NuGet once into
+  `~/Library/Caches/rn-scanner` (or `$RNSCANNER_CACHE_DIR`) and extracts it into
+  `packages/rn-scanner/ios/onnxruntime/` (git-ignored). The module's C++ core comes in through the
+  one-line wrappers in `packages/rn-scanner/ios/core/`: a new core source file needs a wrapper.
+- macOS file systems ignore case, and CocoaPods links the pod's headers under `RnScanner/`. A core
+  header whose name matches one of the module's headers (for example the generated
+  `Photometrics.hpp`) is shadowed by it on iOS: `<rnscanner/photometrics.hpp>` resolved to the Nitro
+  struct, which is why that header is `rnscanner/luma.hpp`. Name new core headers apart from the
+  Nitro spec's types.
 
 ## Dependencies to watch
 
@@ -79,13 +95,27 @@ Gotchas:
   package `Microsoft.ML.OnnxRuntime`, because the `onnxruntime-c` pod downloads from
   `download.onnxruntime.ai`, which on 2026-11-29 failed TLS. Since about 2026-11-17 the
   `microsoft/onnxruntime` GitHub repository returns 404. Change the version on all three together.
-  The Android AAR declares a telemetry provider; the library's `android/src/main/AndroidManifest.xml`
-  removes it and `OrtSession` disables ONNX Runtime telemetry. The AAR's INTERNET and
-  ACCESS_NETWORK_STATE stay (React Native apps have them by default). Recheck both on a version bump.
+  Both native builds contain Microsoft's 1DS telemetry client (endpoint
+  `mobile.events.data.microsoft.com`). By default `OrtSession` sets `ORT_DISABLE_TELEMETRY=1` before
+  the first `Ort::Env` (creating it already uploads a `ProcessInfo` event, seen on the iOS
+  simulator; `DisableTelemetryEvents` alone comes too late) and also calls `DisableTelemetryEvents`.
+  The Android AAR also declares a telemetry provider; the library's
+  `android/src/main/AndroidManifest.xml` removes it. An app can turn ONNX Runtime's telemetry back
+  on only at build time: `RnScanner_enableOrtTelemetry=true` in its `gradle.properties` (Android) or
+  `$RnScannerEnableOrtTelemetry = true` in its Podfile (iOS). Then the C++ is compiled with
+  `RNSCANNER_ORT_TELEMETRY` (CMake option on Android, `GCC_PREPROCESSOR_DEFINITIONS` from the
+  podspec on iOS), which drops both calls, and Gradle uses
+  `android/src/ortTelemetry/AndroidManifest.xml`, which keeps the provider. Keep the two platforms'
+  switches with the same meaning and the README's table in sync. On the Android emulator
+  (2026-11-30) nothing reached Microsoft in either setting: with the switch on, the 1.31.1 provider
+  fails to start (`UnsatisfiedLinkError`: the native `HttpClient.isDeviceIdCollectionEnabled` is
+  missing from `libonnxruntime.so`). The AAR's INTERNET and ACCESS_NETWORK_STATE stay (React Native
+  apps have them by default). The iOS static library needs CoreML, sqlite3 and zlib from the system
+  (podspec). Recheck all of this on a version bump.
 - Pin exact versions **and hashes**: `bun.lock` integrity (npm), a sha256 check of the AAR in
   `packages/rn-scanner/android/build.gradle` (Maven; it runs in every app's build, while Gradle's
-  `verification-metadata.xml` would belong to the app's root project), sha256 in the podspec
-  (NuGet). A changed file fails the build instead of being used. Unpinned pods float silently.
+  `verification-metadata.xml` would belong to the app's root project), the sha256 of the .nupkg in
+  `packages/rn-scanner/ios/onnxruntime.rb` (NuGet). A changed file fails the build instead of being used. Unpinned pods float silently.
   Binaries are never committed.
 
 ## Agent skills

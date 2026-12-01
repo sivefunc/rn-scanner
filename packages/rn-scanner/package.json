@@ -22,6 +22,9 @@
     "android/gradle.properties",
     "android/CMakeLists.txt",
     "android/src",
+    "RnScanner.podspec",
+    "ios/onnxruntime.rb",
+    "ios/core",
     "react-native.config.js"
   ],
   "scripts": {

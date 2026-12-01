@@ -1,4 +1,4 @@
-#include "rnscanner/photometrics.hpp"
+#include "rnscanner/luma.hpp"
 
 #include <algorithm>
 #include <cmath>
