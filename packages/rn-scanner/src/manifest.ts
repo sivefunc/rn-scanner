@@ -46,6 +46,11 @@ export interface ModelManifest {
   readonly file: string
   /** SHA-256 of the model file, 64 lowercase hex digits. */
   readonly sha256: string
+  /**
+   * Where the model file is downloaded from (`bun run model:fetch`), an `https:` URL. The file is
+   * never committed; the download is checked against `sha256`.
+   */
+  readonly url: string
   /** Model format. */
   readonly format: 'onnx'
   /** Licenses of the code and the weights. */
@@ -99,6 +104,11 @@ export function parseManifest(json: unknown): ModelManifest {
     throw new ManifestError('output.shape', 'must be [4, height, width]')
   }
 
+  const url = string(root.url, 'url')
+  if (!URL.canParse(url) || new URL(url).protocol !== 'https:') {
+    throw new ManifestError('url', 'must be an https: URL')
+  }
+
   const file = string(root.file, 'file')
   // It is joined to the manifest's folder, so it must not lead out of it.
   if (/[/\\]/.test(file) || file === '.' || file === '..') {
@@ -121,6 +131,7 @@ export function parseManifest(json: unknown): ModelManifest {
     version: string(root.version, 'version'),
     file,
     sha256,
+    url,
     format: oneOf(root.format, 'format', ['onnx']),
     license: {
       code: string(license.code, 'license.code'),

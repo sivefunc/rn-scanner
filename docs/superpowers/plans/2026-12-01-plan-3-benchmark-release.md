@@ -62,8 +62,9 @@ for the one-off NCNN-to-ONNX conversion of DocQuad (Task 5), with pinned require
    corner order, and corner error pairs corners by place (the closest of the four ways to start the annotated quad). Test in Task 1.
 4. A `coords` model whose presence output is low but whose points still form a quad: `found` is
    false. And corners outside 0..1 or a mirrored quad: `found` is false. Tests in Task 4.
-5. A model with the right shapes but the wrong channel order or normalization (BGR read as RGB):
-   `model:check` fails it with a message that names the likely cause. Test in Task 3.
+5. A model with the right shapes but the wrong normalization (`input.scale` 1 instead of 1/255 on
+   T8, which barely reacts to a wrong channel order: 33 vs 29 of 50 pages found): `model:check`
+   fails it and points at the preprocessing fields to compare. Test in Task 3.
 
 ---
 
@@ -172,12 +173,12 @@ command tells a contributor (person or agent) whether a model package is ready f
     4. **Smoke:** 50 easy synthetic pages (coverage at least 0.4, tilt at most 10°, blur sigma at most 1). The median corner error must be at most 3 % of the diagonal.
     5. **Empty scenes:** 50 synthetic scenes with no page. At most 10 % may be found.
     6. With `--smartdoc`, it also runs the benchmark and writes the summaries.
-  - When check 4 fails, `check.ts` reruns the smoke with the channel order swapped, then with the corners in the opposite order. If one of those passes, it says which manifest field is probably wrong.
+  - When check 4 fails, `check.ts` reruns the smoke with the channel order swapped, then with the corners in the opposite order. It names one as the likely mistake only when it reads clearly better (at least 10 more pages found of 50 and a lower median corner error, `diagnoseSmoke`); otherwise it says it could not tell.
   - `checkSmoke(results: readonly SmokeCase[]): { pass: boolean; medianCornerErrPct: number }`, a pure function, tested alone.
 
 - [ ] **Step 1: Write `check.test.ts`:**
   - `checkSmoke` with corner errors `[1, 2, 2.5]` passes, and with `[2, 4, 5]` fails;
-  - on the T8 model (skipped when the `.onnx` is missing), a manifest with `channels` flipped to RGB fails check 4. The output names `channels`.
+  - on the T8 model (skipped when the `.onnx` is missing), a manifest with `input.scale` 1 instead of 1/255 fails check 4, and the line names `input.scale` among the fields to compare (a flipped `channels` does not fail T8's smoke, so it cannot be the test).
 - [ ] **Step 2: Implement `fetch.ts`** and the `url` field. Move T8 to it. Run `bun run model:fetch packages/models/docaligner-fastvit-t8`. Expected: "already present, sha256 ok".
 - [ ] **Step 3: Implement `check.ts`.** Run `bun run model:check packages/models/docaligner-fastvit-t8`. Expected: all checks pass.
 - [ ] **Step 4: Write `docs/ADDING-A-MODEL.md`.** It is written for people and for coding agents: numbered steps, each with the command and the expected output.

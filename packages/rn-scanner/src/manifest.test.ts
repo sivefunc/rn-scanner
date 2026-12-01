@@ -47,8 +47,15 @@ describe('parseManifest', () => {
     expect(fieldOf(() => parseManifest(without('sha256')))).toBe('sha256')
   })
 
+  // The file is downloaded from it and is never committed.
+  test('missing url throws naming it', () => {
+    expect(fieldOf(() => parseManifest(without('url')))).toBe('url')
+  })
+
   test('refuses values the pipeline would misread', () => {
     const bad: [string, unknown][] = [
+      ['url', 'http://example.com/model.onnx'],
+      ['url', 'model.onnx'],
       ['file', '../model.onnx'],
       ['file', 'models/model.onnx'],
       ['file', '..'],

@@ -66,6 +66,16 @@ reviews:
         - $RnScannerEnableOrtTelemetry = true adds RNSCANNER_ORT_TELEMETRY to GCC_PREPROCESSOR_DEFINITIONS
           (the only effect on the build); same meaning as Android's RnScanner_enableOrtTelemetry.
         - No new framework or library without a stated reason in the PR description.
+    - path: 'packages/models/**'
+      instructions: |
+        - A model package follows docs/ADDING-A-MODEL.md. Its manifest.json is complete: url
+          (https), sha256, license.code, license.weights, license.source and trainingData.
+        - The weights license allows redistribution; LICENSE holds its text and NOTICE says where
+          the file comes from (URL, upstream commit) and whether it was modified.
+        - Every input field (size, resize, channel order, scale, mean, std, layout) cites the
+          upstream preprocessing line it comes from, in the package README or the PR. A passing
+          model:check does not prove the channel order.
+        - No model file (*.onnx or any other weights) is committed.
     - path: 'apps/example/**'
       instructions: |
         - Example app only: it shows the public API and is never imported by the library.
