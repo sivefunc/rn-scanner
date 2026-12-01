@@ -97,6 +97,20 @@ describe.skipIf(missing.length > 0)(`end to end with ${manifest.id}`, async () =
     })
   })
 
+  // The reference of the native self-test (example app) must stay what this pipeline finds.
+  // Regenerate it with src/e2e.expected.ts when the pipeline changes on purpose.
+  test('finds the corners stored in fixtures/expected-notebook.json', async () => {
+    const reference = (await Bun.file(new URL('expected-notebook.json', fixtures)).json()) as {
+      quad: Point[]
+    }
+    const d = await detect(await load('notebook-on-desk.jpg'))
+    d.quad.forEach((p, i) => {
+      const e = reference.quad[i] as Point
+      expect(Math.abs(p.x - e.x)).toBeLessThan(1e-4)
+      expect(Math.abs(p.y - e.y)).toBeLessThan(1e-4)
+    })
+  })
+
   test('finds nothing confident on a photo without a document', async () => {
     const d = await detect(await load('table-no-document.jpg'))
     expect(!d.found || d.confidence < manifest.decoder.threshold).toBe(true)

@@ -41,6 +41,8 @@ image ─▶ C++ preprocess ─▶ model (ONNX Runtime) ─▶ C++ decode ─▶
 - Everything model-specific (input size, channel order, tensor names, threshold) is in the model's
   `manifest.json`. A model with a new output kind needs a new decoder; nothing else changes.
 - On a phone the model runs in a native worker thread; only the corners reach JavaScript.
+- On Android the library turns ONNX Runtime's telemetry off and removes its startup component.
+  ONNX Runtime's AAR still declares network permissions, which React Native apps have by default.
 
 ## Repository layout
 

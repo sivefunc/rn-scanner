@@ -85,6 +85,9 @@ enum class PixelFormat {
   /// 8-bit R, G, B, A in memory order, in `planes[0]` only (pixelStride normally 4). Alpha is
   /// ignored.
   Rgba8,
+  /// 8-bit B, G, R, A in memory order, in `planes[0]` only (pixelStride normally 4). Alpha is
+  /// ignored. Apple bitmaps (`kCVPixelFormatType_32BGRA`) and some Android bitmaps use it.
+  Bgra8,
 };
 
 /// A read-only view of one camera frame or bitmap in its stored (sensor) orientation.

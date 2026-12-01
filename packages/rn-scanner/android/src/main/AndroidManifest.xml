@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The ONNX Runtime AAR (onnxruntime-android 1.31.1) declares a telemetry ContentProvider
+  (ai.onnxruntime.TelemetryInitializer) that starts with the app; it is removed here. A merge rule
+  marker acts on the manifests of lower priority, and the merger ranks a library above its
+  dependencies, so this marker removes the AAR's provider.
+  https://developer.android.com/build/manage-manifests#merge_priorities
+  https://developer.android.com/build/manage-manifests#node_markers
+
+  The AAR's INTERNET and ACCESS_NETWORK_STATE permissions are left as they are: React Native apps
+  declare INTERNET already, and removing a permission here would remove it for every library.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools">
+
+  <application>
+    <provider android:name="ai.onnxruntime.TelemetryInitializer" tools:node="remove" />
+  </application>
+</manifest>

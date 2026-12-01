@@ -6,5 +6,9 @@
   "include": ["packages/*/src", "packages/models/*/scripts"],
   // The React Native entry and Nitro specs are checked with React Native's types, through the
   // example app (apps/example/tsconfig.json); those types clash with Bun's globals.
-  "exclude": ["packages/rn-scanner/src/index.ts", "packages/rn-scanner/src/specs"]
+  "exclude": [
+    "packages/rn-scanner/src/index.ts",
+    "packages/rn-scanner/src/detector.ts",
+    "packages/rn-scanner/src/specs"
+  ]
 }

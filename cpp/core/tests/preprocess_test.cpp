@@ -151,6 +151,40 @@ TEST_CASE("BGR is RGB with channels swapped") {
   CHECK(px[0] != px[2]);
 }
 
+TEST_CASE("a BGRA image gives the same tensor as the RGBA image with the same colors") {
+  constexpr int W = 9, H = 7;
+  std::vector<uint8_t> rgba(W * H * 4), bgra(rgba.size());
+  for (int i = 0; i < W * H; ++i) {
+    const uint8_t r = static_cast<uint8_t>(i * 5), g = static_cast<uint8_t>(i * 3 + 50),
+                  b = static_cast<uint8_t>(255 - i * 4);
+    rgba[i * 4] = r;
+    rgba[i * 4 + 1] = g;
+    rgba[i * 4 + 2] = b;
+    bgra[i * 4] = b;
+    bgra[i * 4 + 1] = g;
+    bgra[i * 4 + 2] = r;
+    rgba[i * 4 + 3] = bgra[i * 4 + 3] = 255;
+  }
+  const ImageView a{PixelFormat::Rgba8, W, H, {{rgba.data(), W * 4, 4}, {}, {}}};
+  const ImageView b{PixelFormat::Bgra8, W, H, {{bgra.data(), W * 4, 4}, {}, {}}};
+  for (Channels ch : {Channels::RGB, Channels::BGR}) {
+    for (Rotation rot : {Rotation::R0, Rotation::R90}) {
+      // 5x4 output: resampled, so the bilinear path is compared, not only a copy.
+      std::vector<float> fromRgba(5 * 4 * 3), fromBgra(fromRgba.size());
+      const InputSpec spec = unitSpec(5, 4, Resize::Stretch, ch);
+      preprocess(a, rot, {0.1f, 0.f, 0.8f, 1.f}, spec, fromRgba.data());
+      preprocess(b, rot, {0.1f, 0.f, 0.8f, 1.f}, spec, fromBgra.data());
+      CHECK(maxAbsDiff(fromRgba, fromBgra) == 0.f);
+    }
+  }
+  // Read as RGBA, the BGRA bytes give a different tensor: the format is not ignored.
+  const ImageView wrong{PixelFormat::Rgba8, W, H, {{bgra.data(), W * 4, 4}, {}, {}}};
+  std::vector<float> right(W * H * 3), swapped(right.size());
+  preprocess(b, Rotation::R0, {0, 0, 1, 1}, unitSpec(W, H), right.data());
+  preprocess(wrong, Rotation::R0, {0, 0, 1, 1}, unitSpec(W, H), swapped.data());
+  CHECK(maxAbsDiff(right, swapped) > 0.5f);
+}
+
 TEST_CASE("rotation moves an asymmetric marker to the expected corner") {
   // 16x12 stored image, black, with a white 4x4 block at its top-left.
   constexpr int W = 16, H = 12;
