@@ -15,6 +15,7 @@
 #include "rnscanner/imageops.hpp"
 #include "rnscanner/photometrics.hpp"
 #include "rnscanner/preprocess.hpp"
+#include "rnscanner/version.hpp"
 
 using namespace rnscanner;
 
@@ -43,16 +44,19 @@ EMSCRIPTEN_KEEPALIVE void* rns_malloc(size_t size) { return std::malloc(size); }
 /// Frees memory returned by rns_malloc.
 EMSCRIPTEN_KEEPALIVE void rns_free(void* ptr) { std::free(ptr); }
 
-/// preprocess() of a `width` by `height` RGBA image (row stride `width * 4`), upright, whole
-/// image. The InputSpec fields are passed one by one, enums as their declaration index. Writes
-/// `specWidth * specHeight * 3` floats to `out` and the transform as sx, sy, tx, ty to
-/// `transformOut`.
-EMSCRIPTEN_KEEPALIVE void rns_preprocess_rgba(const uint8_t* rgba, int width, int height,
-                                              int specWidth, int specHeight, int layout,
-                                              int channels, float scale, float mean0, float mean1,
-                                              float mean2, float std0, float std1, float std2,
-                                              int resize, int pad, float* out,
-                                              float* transformOut) {
+/// Version of the core, RNSCANNER_CORE_VERSION: a NUL-terminated ASCII string in static memory.
+EMSCRIPTEN_KEEPALIVE const char* rns_core_version() { return RNSCANNER_CORE_VERSION; }
+
+/// preprocess() of a `width` by `height` RGBA image (row stride `width * 4`), upright, of the
+/// region cx, cy, cw, ch of it (normalized; 0, 0, 1, 1 for all of it). The InputSpec fields are
+/// passed one by one, enums as their declaration index. Writes `specWidth * specHeight * 3` floats
+/// to `out` and the transform as sx, sy, tx, ty to `transformOut`.
+EMSCRIPTEN_KEEPALIVE void rns_preprocess_rgba(const uint8_t* rgba, int width, int height, float cx,
+                                              float cy, float cw, float ch, int specWidth,
+                                              int specHeight, int layout, int channels, float scale,
+                                              float mean0, float mean1, float mean2, float std0,
+                                              float std1, float std2, int resize, int pad,
+                                              float* out, float* transformOut) {
   const InputSpec spec{specWidth,
                        specHeight,
                        static_cast<Layout>(layout),
@@ -63,7 +67,7 @@ EMSCRIPTEN_KEEPALIVE void rns_preprocess_rgba(const uint8_t* rgba, int width, in
                        static_cast<Resize>(resize),
                        static_cast<uint8_t>(pad)};
   const InputTransform t =
-      preprocess(rgbaView(rgba, width, height), Rotation::R0, {0.f, 0.f, 1.f, 1.f}, spec, out);
+      preprocess(rgbaView(rgba, width, height), Rotation::R0, {cx, cy, cw, ch}, spec, out);
   transformOut[0] = t.sx;
   transformOut[1] = t.sy;
   transformOut[2] = t.tx;

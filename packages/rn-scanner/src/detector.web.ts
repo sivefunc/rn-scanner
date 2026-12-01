@@ -1,0 +1,263 @@
+// The document detector on the web: the same members as the native one, backed by a Web Worker
+// that holds the WebAssembly core and ONNX Runtime Web (web/worker.ts). Images and frames are
+// transferred to the worker as `ImageBitmap`s or `VideoFrame`s, never copied into JS arrays here.
+
+import { type DetectorOptions, detectorModel, type WebFiles } from './detectorModel'
+import type { ModelManifest } from './manifest'
+import type {
+  DetectorModel,
+  FrameInfo,
+  FrameResult,
+  PageFilter,
+  Quad,
+  Rect,
+  WarpedImage,
+} from './types'
+import workerSource from '../wasm/worker-source.js'
+import { failure } from './web/engine'
+import { absoluteUrls } from './web/urls'
+import type { Configured, WorkerMessage, WorkerRequest } from './web/protocol'
+
+/** A still image the web detector reads: decoded, from an origin whose pixels the page may read. */
+export type WebImage = ImageBitmap | HTMLImageElement
+
+/** The worker's script as an object URL, made once per page (see scripts/build-worker.ts). */
+let workerUrl: string | null = null
+
+const WHOLE: Rect = { x: 0, y: 0, w: 1, h: 1 }
+const NO_FRAME: FrameInfo = { width: 0, height: 0, timestampMs: 0, rotation: 0, mirrored: false }
+
+/** A copy of `image` as an `ImageBitmap` to transfer; the caller's image stays usable. */
+async function toBitmap(image: WebImage): Promise<ImageBitmap> {
+  // createImageBitmap rejects an <img> that has not finished loading.
+  if (typeof HTMLImageElement !== 'undefined' && image instanceof HTMLImageElement) {
+    await image.decode()
+  }
+  return createImageBitmap(image)
+}
+
+/**
+ * The web document detector. Create it with `useDocumentDetector()` for a camera, or
+ * `loadDetector()`. Detections run one at a time in its worker, in the order they were asked
+ * for. Use it from the main thread.
+ */
+export class WebDocumentDetector {
+  /** Version of the C++ core in `core.wasm`; empty until `configure` has resolved. */
+  coreVersion = ''
+  /**
+   * Web only: the ONNX Runtime execution provider the model runs on, WebGPU when the browser has
+   * it and the model runs there, else WebAssembly; null until `configure` has resolved.
+   */
+  backend: Configured['backend'] | null = null
+
+  private worker: Worker | null = null
+  private configured = false
+  private frameInFlight = false
+  private nextId = 1
+  private readonly pending = new Map<
+    number,
+    { resolve: (value: unknown) => void; reject: (error: Error) => void }
+  >()
+  private onResult: ((result: FrameResult) => void) | null = null
+  private visible: Rect = WHOLE
+
+  /** True while a camera frame is in the worker: `enqueue` would drop the next one. */
+  get busy(): boolean {
+    return this.frameInFlight
+  }
+
+  /**
+   * Starts the worker if needed, then loads the WebAssembly core and the model in it. Replaces
+   * any model loaded before.
+   *
+   * @param model     What the model expects, from its manifest (`loadDetector` builds it).
+   * @param modelPath URL of the `.onnx` file; a relative URL is resolved against the page.
+   * @param files     URLs of the WebAssembly files (see `WebFiles`), resolved the same way.
+   * @throws (rejects) when a file cannot be fetched or the model cannot be loaded.
+   */
+  async configure(model: DetectorModel, modelPath: string, files?: WebFiles): Promise<void> {
+    if (!files) {
+      throw new Error(
+        'rn-scanner: on the web, pass the URLs of core.wasm and of ONNX Runtime Web (options.web)',
+      )
+    }
+    this.configured = false
+    // The worker's `blob:` URL is no base for relative URLs: resolve them against the page here.
+    const urls = absoluteUrls(modelPath, files, globalThis.location.href)
+    const value = (await this.request(
+      { type: 'configure', id: 0, model, ...urls },
+      [],
+    )) as Configured
+    this.coreVersion = value.coreVersion
+    this.backend = value.backend
+    this.configured = true
+  }
+
+  /**
+   * Finds the document in a still image, in the worker. The image's pixels are taken as upright.
+   * Never rejects: problems come back as `error`.
+   *
+   * @param image A decoded image (an `<img>` is awaited until it has loaded).
+   * @param crop  The part of the image fed to the model, normalized 0..1 (clamped to the image);
+   *              default the whole image. The quad is still normalized in the whole image, and
+   *              metrics are measured against the whole image.
+   */
+  async detectImage(image: WebImage, crop?: Rect): Promise<FrameResult> {
+    try {
+      if (!this.worker) return failure('no model is loaded: call configure() first', NO_FRAME)
+      const bitmap = await toBitmap(image)
+      return (await this.request({ type: 'detect', id: 0, image: bitmap, crop }, [
+        bitmap,
+      ])) as FrameResult
+    } catch (e) {
+      return failure(e instanceof Error ? e.message : String(e), NO_FRAME)
+    }
+  }
+
+  /**
+   * Cuts the quad out of a still image, straightens it and applies `filter`, in the worker. The
+   * output is as large as the quad's longer opposite edges, in the image's pixels. Needs
+   * `configure` to have run (the worker loads the core then).
+   *
+   * @param image  A decoded, upright image.
+   * @param quad   Corners TL, TR, BR, BL of the page, normalized 0..1 in `image`, clockwise.
+   * @param filter The look of the page.
+   * @throws (rejects) when the image cannot be read or the quad is not valid.
+   */
+  async warpImage(image: WebImage, quad: Quad, filter: PageFilter): Promise<WarpedImage> {
+    if (!this.worker) throw new Error('rn-scanner: no model is loaded: call configure() first')
+    const bitmap = await toBitmap(image)
+    return (await this.request({ type: 'warp', id: 0, image: bitmap, quad, filter }, [
+      bitmap,
+    ])) as WarpedImage
+  }
+
+  /**
+   * Hands a camera frame to the worker (transferred, so `frame` is unusable afterwards). The
+   * frame is closed and dropped, and false returned, while the previous frame is still being
+   * processed, before `configure` has finished, or after `release`. The result arrives through
+   * `setOnResult`, stamped with the time of this call (`performance.now()`, milliseconds).
+   */
+  enqueue(frame: VideoFrame | ImageBitmap): boolean {
+    const worker = this.worker
+    if (!worker || !this.configured || this.frameInFlight) {
+      frame.close()
+      return false
+    }
+    this.frameInFlight = true
+    const request: WorkerRequest = {
+      type: 'frame',
+      frame,
+      timestampMs: performance.now(),
+      visible: this.visible,
+    }
+    worker.postMessage(request, [frame])
+    return true
+  }
+
+  /** Sets the function that receives the result of every processed camera frame. */
+  setOnResult(onResult: (result: FrameResult) => void): void {
+    this.onResult = onResult
+  }
+
+  /**
+   * Sets the part of the camera frame the user sees, normalized 0..1. Metrics are measured
+   * against it, and models whose manifest says `crop: 'visible-preview'` see only this region.
+   * Default: the whole frame.
+   *
+   * @throws when a value is not finite or the width or height is not positive.
+   */
+  setVisibleRegion(region: Rect): void {
+    const { x, y, w, h } = region
+    if (![x, y, w, h].every(Number.isFinite) || !(w > 0) || !(h > 0)) {
+      throw new Error('the visible region needs finite values and a positive size')
+    }
+    this.visible = { x, y, w, h }
+  }
+
+  /**
+   * Stops the worker and frees the model. Pending detections reject (`detectImage` resolves to
+   * an error). `configure` may be called again afterwards.
+   */
+  release(): void {
+    this.worker?.terminate()
+    this.worker = null
+    this.configured = false
+    this.frameInFlight = false
+    this.failAll(new Error('rn-scanner: the detector was released'))
+  }
+
+  private ensureWorker(): Worker {
+    if (this.worker) return this.worker
+    // A module worker from the prebuilt script (`bun run web:build`), so the app's bundler never
+    // processes ONNX Runtime Web: Metro rejects its dynamic `import()`. A page's Content Security
+    // Policy must allow `worker-src blob:`.
+    workerUrl ??= URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }))
+    const worker = new Worker(workerUrl, { type: 'module' })
+    worker.onmessage = (event: MessageEvent<WorkerMessage>) => this.receive(event.data)
+    worker.onerror = (event) => {
+      event.preventDefault()
+      this.frameInFlight = false
+      this.failAll(new Error(`rn-scanner: the detector's worker failed: ${event.message}`))
+    }
+    this.worker = worker
+    return worker
+  }
+
+  private request(message: WorkerRequest & { id: number }, transfer: Transferable[]) {
+    const worker = this.ensureWorker()
+    const id = this.nextId++
+    return new Promise<unknown>((resolve, reject) => {
+      this.pending.set(id, { resolve, reject })
+      worker.postMessage({ ...message, id }, transfer)
+    })
+  }
+
+  private receive(message: WorkerMessage): void {
+    if (message.type === 'frame') {
+      this.frameInFlight = false
+      this.onResult?.(message.result)
+      return
+    }
+    const call = this.pending.get(message.id)
+    if (!call) return
+    this.pending.delete(message.id)
+    if (message.error !== undefined) call.reject(new Error(message.error))
+    else call.resolve(message.value)
+  }
+
+  private failAll(error: Error): void {
+    for (const call of this.pending.values()) call.reject(error)
+    this.pending.clear()
+  }
+}
+
+/** Creates a web document detector with no model. Each call returns a new instance. */
+export function createDocumentDetector(): WebDocumentDetector {
+  return new WebDocumentDetector()
+}
+
+/**
+ * Creates a web detector and loads a model into it, in a worker. Call `release()` on it when
+ * done.
+ *
+ * @param manifest  The model's manifest; validated again with `parseManifest`.
+ * @param modelPath URL of the model file.
+ * @param options   `web` (required): the URLs of the WebAssembly files.
+ * @throws ManifestError for an invalid manifest; rejects when a file cannot be loaded.
+ */
+export async function loadDetector(
+  manifest: ModelManifest,
+  modelPath: string,
+  options: DetectorOptions = {},
+): Promise<WebDocumentDetector> {
+  const model = detectorModel(manifest, options)
+  const detector = createDocumentDetector()
+  try {
+    await detector.configure(model, modelPath, options.web)
+  } catch (e) {
+    detector.release()
+    throw e
+  }
+  return detector
+}

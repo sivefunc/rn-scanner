@@ -8,7 +8,8 @@ import {
   type Frame,
   useFrameOutput,
 } from 'react-native-vision-camera'
-import { createDocumentDetector, type DetectorOptions, detectorModel } from './detector'
+import { createDocumentDetector } from './detector'
+import { type DetectorOptions, detectorModel } from './detectorModel'
 import type { ModelManifest } from './manifest'
 import { subscribeToResults } from './resultListeners'
 import type { DocumentDetector, FrameResult } from './specs/DocumentDetector.nitro'

@@ -1,0 +1,99 @@
+// Capture on the web: the camera frame on show is the photo; find the page again on it,
+// straighten it, and encode both as JPEG object URLs.
+
+import type { WebDocumentDetector, WebImage } from './detector.web'
+import { DEFAULT_REDETECT_MARGIN, findPageQuad, frameQuadToPhoto, type Size } from './logic'
+import type { CaptureOptions, CaptureSettings, Page } from './page'
+
+export type { CaptureOptions, CaptureSettings, Page } from './page'
+
+/**
+ * The photo size `photoSize` stands for (see `CaptureSettings.photoSize`), as on iOS and Android.
+ * The web takes the camera frame on show as the photo, so its scanner view does not use it.
+ */
+export function photoResolution(photoSize: CaptureSettings['photoSize'] = 'document'): Size {
+  // VisionCamera's CommonResolutions.QHD_4_3 and HIGHEST_4_3.
+  if (photoSize === 'document') return { width: 1944, height: 2592 }
+  if (photoSize === 'max') return { width: 30000, height: 40000 }
+  return photoSize
+}
+
+/** JPEG quality, 0..1, of both encoded images. */
+const JPEG_QUALITY = 0.9
+
+/** An object URL of `source` encoded as JPEG. */
+async function jpegUrl(source: WebImage | ImageData, width: number, height: number) {
+  const canvas = new OffscreenCanvas(width, height)
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('rn-scanner: this browser gives no 2D canvas')
+  if (source instanceof ImageData) context.putImageData(source, 0, 0)
+  else context.drawImage(source, 0, 0)
+  const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: JPEG_QUALITY })
+  return URL.createObjectURL(blob)
+}
+
+/**
+ * Finds the page on `image` with `detector` (by `options.redetect`, falling back to
+ * `options.live`, then to the whole image), straightens it, applies the filter, and encodes the
+ * image and the page as JPEG object URLs (`blob:`; free them with `URL.revokeObjectURL`).
+ * Detection and warping run in the detector's worker.
+ *
+ * @param image A decoded, upright image.
+ * @throws (rejects) when the image cannot be read or encoded.
+ */
+export async function pageFromImage(
+  image: WebImage,
+  detector: WebDocumentDetector,
+  options: CaptureOptions,
+): Promise<Page> {
+  const size =
+    image instanceof ImageBitmap
+      ? { width: image.width, height: image.height }
+      : { width: image.naturalWidth, height: image.naturalHeight }
+  const live = options.live ? frameQuadToPhoto(options.live.quad, options.live.frame, size) : null
+  const { quad, source } = await findPageQuad(
+    options.redetect ?? 'around-live',
+    options.margin ?? DEFAULT_REDETECT_MARGIN,
+    live,
+    async (crop) => {
+      const r = await detector.detectImage(image, crop)
+      return r.found ? r.quad : null
+    },
+  )
+  const [originalUri, croppedUri] = await Promise.all([
+    jpegUrl(image, size.width, size.height),
+    detector
+      .warpImage(image, quad, options.filter)
+      .then(({ buffer, width, height }) =>
+        jpegUrl(new ImageData(new Uint8ClampedArray(buffer), width, height), width, height),
+      ),
+  ])
+  return {
+    originalUri,
+    croppedUri,
+    quad,
+    filter: options.filter,
+    detectorId: options.detectorId,
+    quadSource: source,
+  }
+}
+
+/**
+ * Takes the frame `video` shows now as the photo and turns it into a page (see
+ * `pageFromImage`).
+ *
+ * @throws (rejects) when the video has no frame yet, or the frame cannot be read or encoded.
+ */
+export async function capturePage(
+  video: HTMLVideoElement,
+  detector: WebDocumentDetector,
+  options: CaptureOptions,
+): Promise<Page> {
+  if (video.videoWidth === 0) throw new Error('rn-scanner: the camera shows no frame yet')
+  const photo = await createImageBitmap(video)
+  try {
+    return await pageFromImage(photo, detector, options)
+  } finally {
+    photo.close()
+  }
+}

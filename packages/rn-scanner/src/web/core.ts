@@ -23,12 +23,17 @@ import type {
  * TR, BR, BL.
  */
 export interface Core {
+  /** Version of the C++ core in this module, semantic versioning ("0.0.0"). */
+  readonly version: string
+
   /**
-   * Produces the model input tensor from a whole RGBA image: resize, color order and
-   * normalization as described by `spec`.
+   * Produces the model input tensor from an RGBA image, or the `crop` of it: resize, color order
+   * and normalization as described by `spec`.
    *
+   * @param crop The region fed to the model, normalized to the image; the whole image by default.
+   *   A crop reaching outside the image repeats its edge pixels.
    * @returns A new tensor of `spec.width * spec.height * 3` floats, and the transform from
-   *   model-input coordinates back to the image.
+   *   model-input coordinates back to the whole image (also with a crop).
    * @throws RangeError if a size is not a positive integer or `rgba` is not `width * height * 4`
    *   bytes.
    */
@@ -37,6 +42,7 @@ export interface Core {
     width: number,
     height: number,
     spec: InputSpec,
+    crop?: Rect,
   ): { tensor: Float32Array; transform: InputTransform }
 
   /**
@@ -108,19 +114,39 @@ export interface Core {
 }
 
 /**
- * Loads the WebAssembly core built by `bun run wasm:build` (`wasm/core.js` and `wasm/core.wasm`
- * in this package).
- *
- * @param wasmUrl Where to fetch `core.wasm` from, when it is not served next to `core.js`.
+ * The default export of `wasm/core.js` (Emscripten `MODULARIZE`): creates one instance of the
+ * module. Takes Emscripten's module options.
  */
-export async function loadCore(wasmUrl?: string | URL): Promise<Core> {
-  // Computed so that type checking does not depend on the build output.
-  const moduleUrl = new URL('../../wasm/core.js', import.meta.url)
-  const { default: factory } = (await import(moduleUrl.href)) as {
-    default: (options: object) => Promise<WasmModule>
-  }
-  const options = wasmUrl === undefined ? {} : { locateFile: () => String(wasmUrl) }
-  return createCore(await factory(options))
+export type CoreFactory = (options: object) => Promise<unknown>
+
+/**
+ * Creates a core from the module factory of `wasm/core.js` and the bytes of `wasm/core.wasm`.
+ * The caller fetches or reads the bytes, so the module never looks for its binary itself: it
+ * would resolve it against `import.meta.url`, which bundlers rewrite.
+ *
+ * @param factory The default export of `wasm/core.js`.
+ * @param wasm    The contents of `wasm/core.wasm`.
+ * @throws (rejects) when the bytes are not a valid module for this `core.js`.
+ */
+export async function instantiateCore(factory: CoreFactory, wasm: ArrayBuffer): Promise<Core> {
+  let fail: (reason: unknown) => void = () => {}
+  const failed = new Promise<never>((_, reject) => {
+    fail = reject
+  })
+  const module = factory({
+    // Emscripten calls this instead of fetching the binary; it waits for `receive`, so a
+    // compile error is reported through `failed`.
+    instantiateWasm(
+      imports: Parameters<typeof WebAssembly.instantiate>[1],
+      receive: (instance: WebAssembly.Instance) => void,
+    ): object {
+      WebAssembly.compile(wasm)
+        .then((compiled) => WebAssembly.instantiate(compiled, imports))
+        .then(receive, fail)
+      return {}
+    },
+  })
+  return createCore((await Promise.race([module, failed])) as WasmModule)
 }
 
 /** The functions exported by cpp/core/wasm/exports.cpp; pointers are byte offsets. */
@@ -129,10 +155,15 @@ interface WasmModule {
   HEAPF32: Float32Array
   _rns_malloc(size: number): number
   _rns_free(ptr: number): void
+  _rns_core_version(): number
   _rns_preprocess_rgba(
     rgba: number,
     width: number,
     height: number,
+    cx: number,
+    cy: number,
+    cw: number,
+    ch: number,
     specWidth: number,
     specHeight: number,
     layout: number,
@@ -247,8 +278,15 @@ function createCore(m: WasmModule): Core {
     })
   }
 
+  // A NUL-terminated ASCII string in the module's static memory.
+  const versionPtr = m._rns_core_version()
+  const versionEnd = m.HEAPU8.indexOf(0, versionPtr)
+  const version = String.fromCharCode(...m.HEAPU8.subarray(versionPtr, versionEnd))
+
   return {
-    preprocessRgba(rgba, width, height, spec) {
+    version,
+
+    preprocessRgba(rgba, width, height, spec, crop = WHOLE) {
       const src = copyImage(rgba, width, height)
       checkSize(spec.width, 'spec.width')
       checkSize(spec.height, 'spec.height')
@@ -258,6 +296,10 @@ function createCore(m: WasmModule): Core {
         src,
         width,
         height,
+        crop.x,
+        crop.y,
+        crop.w,
+        crop.h,
         spec.width,
         spec.height,
         spec.layout === 'NCHW' ? 0 : 1,

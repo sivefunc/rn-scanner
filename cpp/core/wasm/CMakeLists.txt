@@ -24,6 +24,9 @@ add_subdirectory(.. core)
 
 set(RNSCANNER_WASM_OUT ${CMAKE_CURRENT_SOURCE_DIR}/../../../packages/rn-scanner/wasm)
 
+# Browsers only (a page or a worker): with `node` in the list Emscripten adds a branch that imports
+# `node:module`, which bundlers for the web cannot resolve. Bun and Node load it too when the caller
+# passes the binary as `wasmBinary` (src/web/core.ts does).
 add_executable(rnscanner_core_wasm exports.cpp)
 target_link_libraries(rnscanner_core_wasm PRIVATE rnscanner_core)
 target_compile_options(rnscanner_core_wasm PRIVATE -Wall -Wextra -Werror)
@@ -33,7 +36,7 @@ target_link_options(
   -msimd128
   -sMODULARIZE
   -sEXPORT_ES6
-  -sENVIRONMENT=web,worker,node
+  -sENVIRONMENT=web,worker
   -sALLOW_MEMORY_GROWTH
   -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPF32)
 set_target_properties(rnscanner_core_wasm PROPERTIES OUTPUT_NAME core RUNTIME_OUTPUT_DIRECTORY

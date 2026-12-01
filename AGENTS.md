@@ -54,6 +54,7 @@ Bun 1.4.5 runs everything it can. Before pushing, run what CI runs:
 | `bun run cpp:test`                   | C++ core, native build + doctest                                                                      |
 | `bun run native:test`                | Platform-free C++ of the native module (frame adapter), host build + doctest                          |
 | `bun run wasm:build` / `wasm:test`   | Core with Emscripten 7.0.1 (same version as CI); C++ suite and wrapper tests on it                    |
+| `bun run web:build`                  | The web detector's worker as one script (`wasm/worker-source.js`); needs `wasm:build` first           |
 | `bun run fetch` (in a model package) | Download the model from the GitHub release, check its sha256                                          |
 
 Gotchas:
@@ -64,6 +65,9 @@ Gotchas:
 - The parity reference tensors in `packages/rn-scanner/src/web/fixtures/` come from the native
   build (`cpp/core/tools/parity_fixture.cpp`); regenerate them only when preprocessing changes on
   purpose (see that folder's README).
+- The web example and the browser load the worker from `wasm/worker-source.js`: after changing
+  anything under `packages/rn-scanner/src/web/` that the worker imports, run `bun run web:build`
+  again (Metro does not rebuild it).
 - Model files (`*.onnx`) are never committed. A model package's `manifest.json` pins the file's
   sha256, and the library refuses a manifest without license or sha256.
 

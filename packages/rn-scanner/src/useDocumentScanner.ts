@@ -18,6 +18,12 @@ const WHOLE_FRAME: Rect = { x: 0, y: 0, w: 1, h: 1 }
 const sameRect = (a: Rect, b: Rect) =>
   Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.w - b.w) + Math.abs(a.h - b.h) < 1e-6
 
+/**
+ * What the scanner needs of a detector: its camera results and the visible region. A
+ * `DocumentDetector`, native or web.
+ */
+export type ScannerDetector = Pick<DocumentDetector, 'setOnResult' | 'setVisibleRegion'>
+
 /** What `useDocumentScanner` returns. */
 export interface DocumentScanner {
   /** The latest state. */
@@ -35,7 +41,7 @@ export interface DocumentScanner {
  * options on every result, so changing them is cheap and takes effect at the next one.
  */
 export function useDocumentScanner(
-  detector: DocumentDetector,
+  detector: ScannerDetector,
   options: ScannerOptions = {},
 ): DocumentScanner {
   const scanner = useMemo(createScanner, [])

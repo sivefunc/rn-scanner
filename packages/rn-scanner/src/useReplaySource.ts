@@ -2,11 +2,10 @@
 // (the iOS simulator, tests, a demo).
 
 import { useEffect, useRef, useState } from 'react'
-import type { Image } from 'react-native-nitro-image'
 import { measureQuadIn } from './logic'
 import { publishResult } from './resultListeners'
 import { createReplayLoop } from './replayLoop'
-import type { DocumentDetector } from './specs/DocumentDetector.nitro'
+import type { FrameResult } from './specs/DocumentDetector.nitro'
 import type { Rect } from './types'
 
 /** Options of `useReplaySource`. */
@@ -38,14 +37,16 @@ export interface ReplayOptions {
  * detector must be configured (`useDocumentDetector` does it); until its model is loaded the
  * results carry an `error`.
  *
+ * @param detector A `DocumentDetector`, native or web; `I` is its still image (`Image` of
+ *   `react-native-nitro-image` on iOS and Android, `ImageBitmap` or `HTMLImageElement` on the web).
  * @returns The image whose result was delivered last (null until the first), for the app to show.
  */
-export function useReplaySource(
-  detector: DocumentDetector,
-  images: readonly Image[],
+export function useReplaySource<I>(
+  detector: { detectImage(image: I): Promise<FrameResult> },
+  images: readonly I[],
   { fps = 5, loop = true, onError, visibleRegion }: ReplayOptions = {},
-): Image | null {
-  const [current, setCurrent] = useState<Image | null>(null)
+): I | null {
+  const [current, setCurrent] = useState<I | null>(null)
   const onErrorRef = useRef(onError)
   onErrorRef.current = onError
   const regionRef = useRef(visibleRegion)

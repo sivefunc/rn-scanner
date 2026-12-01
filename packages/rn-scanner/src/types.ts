@@ -124,3 +124,114 @@ export interface Photometrics {
    */
   readonly sharpness: number
 }
+
+/** How long each step of one detection took, in milliseconds (steady clock). */
+export interface DetectionTimings {
+  /** Image to model input tensor (`preprocess` of the core). */
+  readonly preprocessMs: number
+  /** The ONNX Runtime run. */
+  readonly inferMs: number
+  /** Heatmaps to corners (`decodeHeatmaps` of the core). */
+  readonly decodeMs: number
+}
+
+/** The result of one detection. */
+export interface DetectionResult {
+  /**
+   * True when every corner peak reached the manifest's threshold and the corners form a valid quad
+   * (convex, clockwise on screen).
+   */
+  readonly found: boolean
+  /**
+   * Corners TL, TR, BR, BL, normalized 0..1 in the upright image; null unless `found` (the
+   * corners of peaks below the threshold or of an invalid quad are not reported).
+   */
+  readonly quad: Quad | null
+  /** The weakest corner peak (the minimum of `peaks`), 0..1; 0 on `error`. */
+  readonly confidence: number
+  /** Peak value of the TL, TR, BR and BL heatmap, 0..1; empty on `error`. */
+  readonly peaks: number[]
+  /** Why the detection could not run (unsupported pixel format, ONNX Runtime error, ...). */
+  readonly error?: string
+  /** Time spent in each step; 0 for the steps that did not run. */
+  readonly timings: DetectionTimings
+}
+
+/** The image a result was computed on. */
+export interface FrameInfo {
+  /** Width in pixels of the upright image (the stored frame turned by `rotation`). */
+  readonly width: number
+  /** Height in pixels of the upright image. */
+  readonly height: number
+  /**
+   * Capture time of a camera frame in milliseconds, from the camera's clock: only differences
+   * between frames are meaningful. 0 for `detectImage`.
+   */
+  readonly timestampMs: number
+  /**
+   * Clockwise rotation in degrees (0, 90, 180 or 270) that turned the stored frame upright.
+   * 0 for `detectImage`.
+   */
+  readonly rotation: number
+  /**
+   * True when the camera output shows this frame mirrored (front camera). The quad is not
+   * mirrored: flip x to draw it over such a preview (`frameToView` does with `mirrored`).
+   */
+  readonly mirrored: boolean
+}
+
+/** The result of one detection, with what the quality checks need. */
+export interface FrameResult extends DetectionResult {
+  /**
+   * Exposure and focus of the luma inside the quad's bounding box when `found`, else of the
+   * visible region (the whole image for `detectImage`). Zeros on `error`.
+   */
+  readonly photo: Photometrics
+  /** Quality of the quad against the visible region; null unless `found`. */
+  readonly metrics: QuadMetrics | null
+  /** The image the result belongs to. */
+  readonly frame: FrameInfo
+}
+
+/**
+ * Look of a straightened page: `color` stretches each channel's contrast (whitens the paper,
+ * removes a color cast), `gray` is BT.601 luma, `bw` black ink on white from an adaptive
+ * threshold that tolerates shadows.
+ */
+export type PageFilter = 'color' | 'gray' | 'bw'
+
+/** A straightened page: 8-bit RGBA pixels, rows of `width * 4` bytes, no padding. */
+export interface WarpedImage {
+  /** `width * height * 4` bytes, R, G, B, A in memory order; alpha is 255. */
+  readonly buffer: ArrayBuffer
+  /** Width in pixels. */
+  readonly width: number
+  /** Height in pixels. */
+  readonly height: number
+}
+
+/**
+ * The parts of a validated model manifest the native detector needs (`ModelManifest`, flattened).
+ * Built by `loadDetector`; not meant to be written by hand.
+ */
+export interface DetectorModel {
+  /** Preprocessing of the model input. */
+  readonly input: InputSpec
+  /** Name of the model's input tensor. */
+  readonly inputName: string
+  /** Name of the model's heatmap output tensor. */
+  readonly outputName: string
+  /** Heatmap height in pixels (`output.shape[1]`). */
+  readonly outputHeight: number
+  /** Heatmap width in pixels (`output.shape[2]`). */
+  readonly outputWidth: number
+  /** Minimum heatmap peak, 0..1, for a corner to count as found. */
+  readonly threshold: number
+  /** ONNX Runtime intra-op threads, at least 1. */
+  readonly threads: number
+  /**
+   * True when the manifest's `input.crop` is `visible-preview`: camera frames feed the model only
+   * the region set with `setVisibleRegion`. `detectImage` always feeds the whole image.
+   */
+  readonly cropToVisibleRegion: boolean
+}
