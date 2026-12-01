@@ -101,16 +101,33 @@ DocAligner's own post-processing, and the train/test overlap above.
 
 ## Synthetic set
 
-Procedural scenes (`src/synthetic.ts`, drawing in `src/render.ts`, shared with the example app's
-replay frames): no photographs and no readable text, so nothing in them is, or comes from, a real
-document, and no model has trained on them.
+Procedural scenes (`src/synthetic.ts`, the page's paper and layout in `src/paper.ts`, shared
+drawing in `src/render.ts`, which the example app's replay frames also use): no photographs and no
+readable text, so nothing in them is, or comes from, a real document, and no model has trained on
+them. They are drawn to look like a phone photo of a printed page.
 
 - 1080 x 1440, the 3:4 portrait camera frame. Deterministic: a seed always gives the same pixels.
 - Seeds 0 to 999: one page with A4, US Letter, receipt (3:1) or ID-1 card proportions, covering
   8 % to 92 % of the frame, turned 0 to 360 degrees, tilted 0 to 35 degrees, over one of four
-  backgrounds (`noise`, `wood`, `checker`, `gradient`), with an exposure gain of 0.3 to 1.2 and a
-  Gaussian blur of sigma 0 to 3 px. A page that would leave the frame is drawn again.
-- Seeds 1000 to 1199: the background alone, for the false-positive rate.
+  backgrounds (`noise`, `wood`, `checker`, `gradient`; `gradient` has a faint surface texture,
+  like a plain table). A page that would leave the frame is drawn again.
+- The page: off-white paper whose tint varies by seed (a pastel ground for a card), with fine
+  grain, fibres, a faint cloudiness and a slight falloff toward its edges. On it, random strokes
+  grouped like words in lines of 10 to 12 pt text at A4 scale, headings, sometimes a table or a
+  logo-like block; a receipt has items, amounts, dashed rules and sometimes a barcode; a card has
+  a colored band and a plain picture block. No glyphs: the strokes are random.
+- Light: a soft drop shadow on the surface just outside the page, a light gradient across the
+  frame (up to 40 % darker on its far side), a vignette (corners up to 35 % darker), and in about
+  one scene in three a soft shadow cast over part of the page, as from a phone or a hand (20 % to
+  55 % darker).
+- Camera: a Gaussian blur of sigma 0 to 3 px, an exposure gain of 0.3 to 1.2, sensor noise of
+  1 to 5 levels (standard deviation, 8-bit), then a JPEG round trip at quality 70 to 90
+  (`jpeg-js`), as camera frames are JPEG.
+- Every scene's parameters are in `SceneParams`. The light, the shadows, the noise and the JPEG
+  quality come from a second generator of the seed, so the page's geometry, the background kind,
+  the gain and the blur of a seed are the same as in the flat scenes this set replaced.
+- Seeds 1000 to 1199: the background alone, with the same light, cast shadow and camera, for the
+  false-positive rate.
 - The JI reference of a page is its own rectangle at a height of 1000 (width 1000 / aspect).
   `meanJIByBackground` groups by background kind.
 - Pages are turned all the way round, so the corner error of a model that labels corners by

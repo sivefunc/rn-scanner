@@ -2,17 +2,21 @@
 // (A4, Letter, receipt or ID-1 card proportions, the `ink` layout) at a random size, turn and tilt
 // over a procedural background; seeds 1000..1199 show the background alone, for false positives.
 // 1080x1440, the 3:4 portrait camera frame. Deterministic: a seed always gives the same pixels.
+//
+// The look of a phone photo of paper: printed-like paper (paper.ts), a soft drop shadow around the
+// page, a light gradient and a vignette, sometimes a cast shadow (a phone or a hand), then the
+// camera: blur, exposure, sensor noise and a JPEG round trip.
 
+import jpeg from 'jpeg-js'
 import type { Pixels } from 'rn-scanner/src/web/engine'
 import type { Quad4 } from './metrics'
+import { type PageKind, pageTexture, type Texture } from './paper'
 import {
   type BackgroundKind,
-  ink,
   inverse,
   makeBackground,
   PAGE_RATIO,
   type PxQuad,
-  type RGB,
   squareToQuad,
 } from './render'
 
@@ -28,9 +32,20 @@ export const EMPTY_SEEDS = { first: 1000, count: 200 } as const
 /** Page proportions, height over width: A4, US Letter, a till receipt, an ID-1 card. */
 export const ASPECTS = [PAGE_RATIO, 1.294, 3.0, 1.586] as const
 
+/** What each aspect prints. */
+const KIND_OF_ASPECT: ReadonlyMap<number, PageKind> = new Map([
+  [PAGE_RATIO, 'document'],
+  [1.294, 'document'],
+  [3.0, 'receipt'],
+  [1.586, 'card'],
+])
+
 const BACKGROUNDS: readonly BackgroundKind[] = ['noise', 'wood', 'checker', 'gradient']
 
-/** How a scene was drawn. For a scene with no document only `background`, `gain` and `blurSigma` apply; the rest is 0. */
+/**
+ * How a scene was drawn. For a scene with no document `aspect`, `coverage`, `rotationDeg`,
+ * `tiltDeg` and `pageShadow` are 0; the rest applies.
+ */
 export interface SceneParams {
   /** Page height over width, one of `ASPECTS`. */
   aspect: number
@@ -46,6 +61,18 @@ export interface SceneParams {
   gain: number
   /** Gaussian blur of the whole frame, in pixels, 0..3 (below 0.3 none). */
   blurSigma: number
+  /** Light lost across the frame along the light's direction, 0..0.4 (0.4: the far side gets 60 %). */
+  lightFalloff: number
+  /** Darkening at the frame's corners, 0..0.35 (the corners get 1 - vignette of the light). */
+  vignette: number
+  /** Darkness of a soft shadow cast over part of the scene (a phone or a hand), 0.2..0.55; 0 for none (about one scene in three has one). */
+  castShadow: number
+  /** Darkness of the page's soft drop shadow on the surface just outside its edges, 0.15..0.45. */
+  pageShadow: number
+  /** Standard deviation of the sensor noise, in 8-bit levels, 1..5. */
+  noiseSigma: number
+  /** Quality of the JPEG round trip the frame goes through, 70..90. */
+  jpegQuality: number
 }
 
 /** A rendered scene. */
@@ -120,12 +147,24 @@ function projectPage(params: SceneParams, axisDeg: number): P2[] {
  * The parameters and the quad of a scene, without drawing it. A page whose quad would leave the
  * frame is drawn again from the next sub-seed of the same seed.
  *
- * @returns `rng` is the generator left where the drawing continues (the background's colors).
+ * The light, the shadows and the camera come from a second generator of the seed (`look`), so the
+ * page's geometry, the background and the exposure of a seed do not depend on them.
+ *
+ * @returns `rng` is the generator left where the drawing continues (the background's colors);
+ *   `look` the second one, left where the paper, the layout and the shadows' shapes continue.
  */
 export function drawScene(
   seed: number,
   kind: 'page' | 'empty',
-): { quad: Quad4 | null; params: SceneParams; rng: () => number } {
+): { quad: Quad4 | null; params: SceneParams; rng: () => number; look: () => number } {
+  const look = mulberry32(Math.imul(seed, 0x85ebca77) ^ 0x2f6b1d3a)
+  const lightFalloff = 0.4 * look()
+  const vignette = 0.35 * look()
+  const castShadow = look() < 0.35 ? 0.2 + 0.35 * look() : 0
+  const pageShadow = kind === 'page' ? 0.15 + 0.3 * look() : 0
+  const noiseSigma = 1 + 4 * look()
+  const jpegQuality = 70 + Math.floor(21 * look())
+  const lookParams = { lightFalloff, vignette, castShadow, pageShadow, noiseSigma, jpegQuality }
   for (let sub = 0; ; sub++) {
     const rng = mulberry32(Math.imul(seed, 0x9e3779b1) + sub)
     const background = pick(rng, BACKGROUNDS)
@@ -140,8 +179,9 @@ export function drawScene(
         background,
         gain,
         blurSigma,
+        ...lookParams,
       }
-      return { quad: null, params, rng }
+      return { quad: null, params, rng, look }
     }
     const params: SceneParams = {
       aspect: pick(rng, ASPECTS),
@@ -151,6 +191,7 @@ export function drawScene(
       background,
       gain,
       blurSigma,
+      ...lookParams,
     }
     const page = projectPage(params, 360 * rng())
     const scale = Math.sqrt((params.coverage * WIDTH * HEIGHT) / area(page))
@@ -164,27 +205,8 @@ export function drawScene(
     const tx = roomX * rng() - x0
     const ty = roomY * rng() - y0
     const quad = page.map((p) => ({ x: p.x * scale + tx, y: p.y * scale + ty })) as unknown as Quad4
-    return { quad, params, rng }
+    return { quad, params, rng, look }
   }
-}
-
-/** Texture width of the page in pixels; its height follows the aspect. */
-const TEXTURE_WIDTH = 600
-
-/** The page's texture: off-white paper with the `ink` layout, RGB floats, rows packed. */
-function pageTexture(aspect: number, paper: RGB): { data: Float32Array; w: number; h: number } {
-  const w = TEXTURE_WIDTH
-  const h = Math.round(TEXTURE_WIDTH * aspect)
-  const data = new Float32Array(w * h * 3)
-  for (let y = 0; y < h; y++) {
-    // The layout is one A4 page tall; longer pages (receipts) repeat it.
-    const v = ((((y + 0.5) / w) % PAGE_RATIO) + PAGE_RATIO) % PAGE_RATIO
-    for (let x = 0; x < w; x++) {
-      const c: RGB = ink((x + 0.5) / w, v) ? [52, 56, 66] : paper
-      data.set(c, (y * w + x) * 3)
-    }
-  }
-  return { data, w, h }
 }
 
 /** Separable Gaussian blur of an RGB float image, in place; radius 3 sigma, edges clamped. */
@@ -223,84 +245,250 @@ function gaussianBlur(img: Float32Array, w: number, h: number, sigma: number): v
 }
 
 /**
- * Renders scene `seed`: a page (`kind: 'page'`) or the background alone (`'empty'`). The page is
- * sampled from its texture through the inverse homography with bilinear filtering; its edge is
- * anti-aliased with 2x2 samples per pixel. Then the whole frame is blurred and multiplied by the
- * gain.
+ * Box blur of a one-channel image of radius `r`, in place, horizontal then vertical, with running
+ * sums (cost independent of `r`); pixels outside count as 0. Three passes approach a Gaussian of
+ * sigma about `r`.
+ */
+function boxBlur(img: Float32Array, w: number, h: number, r: number): void {
+  const line = new Float32Array(Math.max(w, h))
+  const pass = (n: number, count: number, at: (k: number, i: number) => number) => {
+    for (let k = 0; k < count; k++) {
+      for (let i = 0; i < n; i++) line[i] = img[at(k, i)] as number
+      let sum = 0
+      for (let i = 0; i < Math.min(r, n); i++) sum += line[i] as number
+      for (let i = 0; i < n; i++) {
+        if (i + r < n) sum += line[i + r] as number
+        if (i - r - 1 >= 0) sum -= line[i - r - 1] as number
+        img[at(k, i)] = sum / (2 * r + 1)
+      }
+    }
+  }
+  pass(w, h, (y, x) => y * w + x)
+  pass(h, w, (x, y) => y * w + x)
+}
+
+/** Inverse homography of `quad` (pixels to the unit square), as its nine entries. */
+const toUnitSquare = (quad: readonly P2[]) =>
+  inverse(squareToQuad(quad.map((p) => [p.x, p.y]) as unknown as PxQuad)) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ]
+
+/** Width of the page's texture in texels: about one texel per pixel where the page is nearest. */
+function textureWidth(quad: Quad4, aspect: number): number {
+  const d = (a: P2, b: P2) => Math.hypot(a.x - b.x, a.y - b.y)
+  const [tl, tr, br, bl] = quad
+  const widest = Math.max(d(tl, tr), d(bl, br), d(tl, bl) / aspect, d(tr, br) / aspect)
+  return Math.min(1400, Math.max(120, Math.ceil(widest)))
+}
+
+/** Bilinear sample of channel `ch` of `tex` at u, v in 0..1 (clamped to the edges). */
+function sample(tex: Texture, u: number, v: number, ch: number): number {
+  const x = Math.min(1, Math.max(0, u)) * tex.w - 0.5
+  const y = Math.min(1, Math.max(0, v)) * tex.h - 0.5
+  const x0 = Math.min(tex.w - 1, Math.max(0, Math.floor(x)))
+  const y0 = Math.min(tex.h - 1, Math.max(0, Math.floor(y)))
+  const x1 = Math.min(tex.w - 1, x0 + 1)
+  const y1 = Math.min(tex.h - 1, y0 + 1)
+  const fx = Math.min(1, Math.max(0, x - x0))
+  const fy = Math.min(1, Math.max(0, y - y0))
+  const t = (tx: number, ty: number) => tex.data[(ty * tex.w + tx) * 3 + ch] as number
+  const top = t(x0, y0) + (t(x1, y0) - t(x0, y0)) * fx
+  const bottom = t(x0, y1) + (t(x1, y1) - t(x0, y1)) * fx
+  return top + (bottom - top) * fy
+}
+
+/**
+ * Darkens the surface around the page: the page's shape moved `ox`, `oy` pixels away from the
+ * light, grown by `grow` pixels, blurred, times `darkness`. Drawn before the page, so only the
+ * part outside the page stays visible.
+ */
+function dropShadow(
+  img: Float32Array,
+  quad: Quad4,
+  ox: number,
+  oy: number,
+  grow: number,
+  blur: number,
+  darkness: number,
+): void {
+  const cx = quad.reduce((s, p) => s + p.x, 0) / 4
+  const cy = quad.reduce((s, p) => s + p.y, 0) / 4
+  const shifted = quad.map((p) => {
+    const len = Math.hypot(p.x - cx, p.y - cy)
+    return { x: p.x + ox + ((p.x - cx) / len) * grow, y: p.y + oy + ((p.y - cy) / len) * grow }
+  })
+  const [a, b, c, d, e, f, g, h, i] = toUnitSquare(shifted)
+  const mask = new Float32Array(WIDTH * HEIGHT)
+  const xs = shifted.map((p) => p.x)
+  const ys = shifted.map((p) => p.y)
+  for (
+    let py = Math.max(0, Math.floor(Math.min(...ys)));
+    py < Math.min(HEIGHT, Math.ceil(Math.max(...ys)));
+    py++
+  ) {
+    for (
+      let px = Math.max(0, Math.floor(Math.min(...xs)));
+      px < Math.min(WIDTH, Math.ceil(Math.max(...xs)));
+      px++
+    ) {
+      const x = px + 0.5
+      const y = py + 0.5
+      const w = g * x + h * y + i
+      const u = (a * x + b * y + c) / w
+      const v = (d * x + e * y + f) / w
+      if (u >= 0 && u <= 1 && v >= 0 && v <= 1) mask[py * WIDTH + px] = 1
+    }
+  }
+  const r = Math.max(1, Math.round(blur))
+  for (let k = 0; k < 3; k++) boxBlur(mask, WIDTH, HEIGHT, r)
+  for (let p = 0; p < mask.length; p++) {
+    const s = 1 - darkness * (mask[p] as number)
+    img[p * 3] = (img[p * 3] as number) * s
+    img[p * 3 + 1] = (img[p * 3 + 1] as number) * s
+    img[p * 3 + 2] = (img[p * 3 + 2] as number) * s
+  }
+}
+
+/**
+ * A soft shadow cast over part of the scene, like a phone's or a hand's from a light behind the
+ * photographer: a turned ellipse coming from beyond one corner of the page (from a random point
+ * with no page), with a wide penumbra. Slightly bluish, as shadows are lit by the sky or the room.
+ */
+function castShadow(
+  img: Float32Array,
+  quad: Quad4 | null,
+  darkness: number,
+  look: () => number,
+): void {
+  const anchor = quad
+    ? (quad[Math.floor(look() * 4)] as P2)
+    : { x: WIDTH * look(), y: HEIGHT * look() }
+  const cx = quad ? quad.reduce((s, p) => s + p.x, 0) / 4 : WIDTH / 2
+  const cy = quad ? quad.reduce((s, p) => s + p.y, 0) / 4 : HEIGHT / 2
+  const len = Math.hypot(anchor.x - cx, anchor.y - cy) || 1
+  const [dx, dy] = [(anchor.x - cx) / len, (anchor.y - cy) / len]
+  const rx = (0.3 + 0.35 * look()) * WIDTH // across the direction
+  const ry = (0.25 + 0.25 * look()) * HEIGHT // along it
+  const reach = ry * (0.5 + 0.4 * look())
+  const [ex, ey] = [anchor.x + dx * reach, anchor.y + dy * reach]
+  const soft = 0.15 + 0.3 * look()
+  for (let y = 0; y < HEIGHT; y++) {
+    for (let x = 0; x < WIDTH; x++) {
+      const along = (x - ex) * dx + (y - ey) * dy
+      const across = -(x - ex) * dy + (y - ey) * dx
+      const dist = Math.hypot(across / rx, along / ry)
+      if (dist >= 1 + soft) continue
+      const t = Math.min(1, (1 + soft - dist) / (2 * soft))
+      const s = darkness * t * t * (3 - 2 * t)
+      const o = (y * WIDTH + x) * 3
+      img[o] = (img[o] as number) * (1 - s)
+      img[o + 1] = (img[o + 1] as number) * (1 - 0.96 * s)
+      img[o + 2] = (img[o + 2] as number) * (1 - 0.88 * s)
+    }
+  }
+}
+
+/**
+ * Renders scene `seed`: a page (`kind: 'page'`) or the background alone (`'empty'`), in this order:
+ * the background; the page's drop shadow; the page, sampled from its texture through the inverse
+ * homography (2x2 samples per pixel, bilinear, which also anti-aliases its edge); a cast shadow;
+ * the light gradient and the vignette; then the camera: blur, gain, sensor noise and a JPEG round
+ * trip.
  */
 export function renderScene(seed: number, kind: 'page' | 'empty'): Scene {
-  const { quad, params, rng } = drawScene(seed, kind)
+  const { quad, params, rng, look } = drawScene(seed, kind)
   const background = makeBackground(params.background, rng, WIDTH, HEIGHT)
   const img = new Float32Array(WIDTH * HEIGHT * 3)
   for (let y = 0; y < HEIGHT; y++) {
     for (let x = 0; x < WIDTH; x++) img.set(background(x + 0.5, y + 0.5), (y * WIDTH + x) * 3)
   }
+  // Direction the light falls toward (the frame gets darker that way, and shadows fall that way).
+  const lightAngle = 2 * Math.PI * look()
+  const [lx, ly] = [Math.cos(lightAngle), Math.sin(lightAngle)]
   if (quad) {
-    const paper: RGB = [235 + 20 * rng(), 232 + 20 * rng(), 222 + 25 * rng()]
-    const tex = pageTexture(params.aspect, paper)
-    const pq = quad.map((p) => [p.x, p.y]) as unknown as PxQuad
-    const [a, b, c, d, e, f, g, h, i] = inverse(squareToQuad(pq)) as [
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-    ]
-    const texel = (tx: number, ty: number, ch: number) =>
-      tex.data[(ty * tex.w + tx) * 3 + ch] as number
+    const diag = Math.hypot(quad[2].x - quad[0].x, quad[2].y - quad[0].y)
+    const offset = (0.002 + 0.006 * look()) * diag
+    const blur = 2 + (0.004 + 0.008 * look()) * diag
+    dropShadow(img, quad, lx * offset, ly * offset, 0.3 * blur, blur, params.pageShadow)
+    const pageKind = KIND_OF_ASPECT.get(params.aspect) ?? 'document'
+    const tex = pageTexture(pageKind, params.aspect, textureWidth(quad, params.aspect), look)
+    const [a, b, c, d, e, f, g, h, i] = toUnitSquare(quad)
     const xs = quad.map((p) => p.x)
     const ys = quad.map((p) => p.y)
     const [x0, x1] = [Math.floor(Math.min(...xs)), Math.ceil(Math.max(...xs))]
     const [y0, y1] = [Math.floor(Math.min(...ys)), Math.ceil(Math.max(...ys))]
+    const sum = [0, 0, 0]
     for (let py = Math.max(0, y0); py < Math.min(HEIGHT, y1); py++) {
       for (let px = Math.max(0, x0); px < Math.min(WIDTH, x1); px++) {
-        // Coverage of the pixel by the page, from 2x2 samples.
+        // The page's color averaged over the 2x2 samples inside it, and its coverage of the pixel.
         let inside = 0
+        sum[0] = sum[1] = sum[2] = 0
         for (const [ox, oy] of SUBSAMPLES) {
           const x = px + ox
           const y = py + oy
           const w = g * x + h * y + i
           const u = (a * x + b * y + c) / w
           const v = (d * x + e * y + f) / w
-          if (u >= 0 && u <= 1 && v >= 0 && v <= 1) inside++
+          if (u < 0 || u > 1 || v < 0 || v > 1) continue
+          inside++
+          for (let ch = 0; ch < 3; ch++) sum[ch] = (sum[ch] as number) + sample(tex, u, v, ch)
         }
         if (inside === 0) continue
-        // Bilinear sample of the texture at the pixel's center, clamped to the page.
-        const x = px + 0.5
-        const y = py + 0.5
-        const w = g * x + h * y + i
-        const u = Math.min(1, Math.max(0, (a * x + b * y + c) / w)) * tex.w - 0.5
-        const v = Math.min(1, Math.max(0, (d * x + e * y + f) / w)) * tex.h - 0.5
-        const tx0 = Math.min(tex.w - 1, Math.max(0, Math.floor(u)))
-        const ty0 = Math.min(tex.h - 1, Math.max(0, Math.floor(v)))
-        const tx1 = Math.min(tex.w - 1, tx0 + 1)
-        const ty1 = Math.min(tex.h - 1, ty0 + 1)
-        const fx = Math.min(1, Math.max(0, u - tx0))
-        const fy = Math.min(1, Math.max(0, v - ty0))
         const t = inside / 4
         const o = (py * WIDTH + px) * 3
         for (let ch = 0; ch < 3; ch++) {
-          const top = texel(tx0, ty0, ch) + (texel(tx1, ty0, ch) - texel(tx0, ty0, ch)) * fx
-          const bottom = texel(tx0, ty1, ch) + (texel(tx1, ty1, ch) - texel(tx0, ty1, ch)) * fx
-          const page = top + (bottom - top) * fy
-          img[o + ch] = (img[o + ch] as number) * (1 - t) + page * t
+          img[o + ch] = (img[o + ch] as number) * (1 - t) + ((sum[ch] as number) / inside) * t
         }
       }
     }
   }
-  if (params.blurSigma >= 0.3) gaussianBlur(img, WIDTH, HEIGHT, params.blurSigma)
-  const data = new Uint8ClampedArray(WIDTH * HEIGHT * 4)
-  for (let p = 0, q = 0; p < img.length; p += 3, q += 4) {
-    // Uint8ClampedArray rounds and clamps to 0..255.
-    data[q] = (img[p] as number) * params.gain
-    data[q + 1] = (img[p + 1] as number) * params.gain
-    data[q + 2] = (img[p + 2] as number) * params.gain
-    data[q + 3] = 255
+  if (params.castShadow > 0) castShadow(img, quad, params.castShadow, look)
+  // Light: falls off along (lx, ly) by up to `lightFalloff`, and toward the corners by `vignette`.
+  const half = 0.5 * (WIDTH * Math.abs(lx) + HEIGHT * Math.abs(ly))
+  for (let y = 0; y < HEIGHT; y++) {
+    const ny = (2 * (y + 0.5)) / HEIGHT - 1
+    for (let x = 0; x < WIDTH; x++) {
+      const nx = (2 * (x + 0.5)) / WIDTH - 1
+      const along = ((x + 0.5 - WIDTH / 2) * lx + (y + 0.5 - HEIGHT / 2) * ly) / half // -1..1
+      const light =
+        (1 - params.lightFalloff * 0.5 * (along + 1)) *
+        (1 - params.vignette * 0.5 * (nx * nx + ny * ny))
+      const o = (y * WIDTH + x) * 3
+      img[o] = (img[o] as number) * light
+      img[o + 1] = (img[o + 1] as number) * light
+      img[o + 2] = (img[o + 2] as number) * light
+    }
   }
+  if (params.blurSigma >= 0.3) gaussianBlur(img, WIDTH, HEIGHT, params.blurSigma)
+  // Exposure, then sensor noise: a shared (luma) part and a smaller per-channel (chroma) part,
+  // Gaussian by Box-Muller.
+  const gauss = () => Math.sqrt(-2 * Math.log(1 - look())) * Math.cos(2 * Math.PI * look())
+  const chroma = 0.4 * params.noiseSigma
+  const rgba = new Uint8ClampedArray(WIDTH * HEIGHT * 4)
+  for (let p = 0, q = 0; p < img.length; p += 3, q += 4) {
+    const n = params.noiseSigma * gauss()
+    // Uint8ClampedArray rounds and clamps to 0..255.
+    rgba[q] = (img[p] as number) * params.gain + n + chroma * gauss()
+    rgba[q + 1] = (img[p + 1] as number) * params.gain + n + chroma * gauss()
+    rgba[q + 2] = (img[p + 2] as number) * params.gain + n + chroma * gauss()
+    rgba[q + 3] = 255
+  }
+  // The JPEG round trip of a camera frame: block artifacts and chroma subsampling.
+  const encoded = jpeg.encode({ data: rgba, width: WIDTH, height: HEIGHT }, params.jpegQuality)
+  const decoded = jpeg.decode(encoded.data, { useTArray: true, formatAsRGBA: true })
+  const data = new Uint8ClampedArray(
+    decoded.data.buffer,
+    decoded.data.byteOffset,
+    decoded.data.length,
+  )
   return { pixels: { data, width: WIDTH, height: HEIGHT }, quad, params }
 }
 
@@ -308,6 +496,6 @@ export function renderScene(seed: number, kind: 'page' | 'empty'): Scene {
 const SUBSAMPLES: readonly (readonly [number, number])[] = [
   [0.25, 0.25],
   [0.75, 0.25],
-  [0.25, 0.75],
   [0.75, 0.75],
+  [0.25, 0.75],
 ]

@@ -191,8 +191,9 @@ const color = (rng: () => number, lo: number, hi: number): RGB => [
 /**
  * A procedural background, as a function of the pixel position: `noise` (fractal value noise
  * between two colors), `wood` (warped bands in browns), `checker` (a turned checkerboard of two
- * colors, like a tablecloth) or `gradient` (two colors along a random direction). Its colors,
- * scales and directions are drawn from `rng`; channels stay in 20..210, below white paper.
+ * colors, like a tablecloth) or `gradient` (two colors along a random direction, with a faint
+ * surface texture of a few levels). Its colors, scales and directions are drawn from `rng`;
+ * channels stay in about 15..215, below white paper.
  */
 export function makeBackground(
   kind: BackgroundKind,
@@ -248,7 +249,15 @@ export function makeBackground(
       const ends = [0, width * cos, height * sin, width * cos + height * sin]
       const lo = Math.min(...ends)
       const span = Math.max(...ends) - lo
-      return (x, y) => mix(a, b, (x * cos + y * sin - lo) / span)
+      // A faint surface texture, like a plain table's: fine grain and slow blotches, a few levels.
+      const n = valueNoise(Math.floor(rng() * 2 ** 31))
+      const fine = 3 + 4 * rng()
+      const coarse = 4 + 6 * rng()
+      return (x, y) => {
+        const c = mix(a, b, (x * cos + y * sin - lo) / span)
+        const t = fine * (n(x / 1.7, y / 1.7) - 0.5) + coarse * (n(x / 90 + 51, y / 90) - 0.5)
+        return [c[0] + t, c[1] + t, c[2] + t]
+      }
     }
   }
 }
