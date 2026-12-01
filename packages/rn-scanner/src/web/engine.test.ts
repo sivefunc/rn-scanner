@@ -50,7 +50,7 @@ describe.skipIf(missing.length > 0)('web detector pipeline', async () => {
   }
   const engine = ready ? createEngine(core, model, run) : (undefined as never)
 
-  // The pixels of fixtures/notebook-on-desk.png: that PNG stores what jpeg-js decodes here.
+  // The pixels of fixtures/notebook-on-desk-decoded.png: that PNG stores what jpeg-js decodes here.
   const decoded = jpeg.decode(await Bun.file(new URL('notebook-on-desk.jpg', fixtures)).bytes(), {
     useTArray: true,
     formatAsRGBA: true,
