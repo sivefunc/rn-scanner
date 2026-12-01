@@ -10,11 +10,19 @@ import * as ort from 'onnxruntime-web'
 import factory from '../../wasm/core.js'
 import type { DetectorModel, FrameResult } from '../types'
 import { instantiateCore } from './core'
-import { createEngine, type Engine, failure, type Pixels } from './engine'
+import { checkModelShapes, createEngine, type Engine, failure, type Pixels } from './engine'
 import type { Configured, WorkerMessage, WorkerRequest } from './protocol'
 
 let engine: Engine | null = null
+// The ONNX Runtime session behind `engine`. Its WebAssembly memory and WebGPU buffers are not
+// garbage-collected: a session that a newer model replaces is released explicitly.
+let current: { release(): Promise<void> } | null = null
 let queue: Promise<void> = Promise.resolve()
+// The id of the newest configure request that has arrived, set as it arrives (before the queue
+// reaches it): a configure that a newer one has superseded neither loads nor replaces `engine`,
+// as native's LoadGate (HybridDocumentDetector.cpp). Ids grow with each request of the detector.
+let newestConfigure = 0
+const SUPERSEDED = 'superseded by a later configure() or release()'
 
 // One canvas for every image, resized when the size changes. Drawing into a 2D canvas and reading
 // it back is the way to get RGBA pixels from a VideoFrame or an ImageBitmap that every browser
@@ -36,6 +44,9 @@ function readPixels(source: VideoFrame | ImageBitmap): Pixels {
       canvas.height = height
     }
     if (!context) throw new Error('this browser gives no 2D canvas in a worker')
+    // A resize clears the canvas, but an image of the same size would be drawn over the previous
+    // one, which shows through its transparent pixels.
+    context.clearRect(0, 0, width, height)
     context.drawImage(source, 0, 0)
     return { data: context.getImageData(0, 0, width, height).data, width, height }
   } finally {
@@ -71,10 +82,12 @@ async function createSession(modelBytes: Uint8Array) {
 }
 
 async function configure(
+  id: number,
   model: DetectorModel,
   modelUrl: string,
   files: { coreWasm: string; ortWasm: string },
 ): Promise<Configured> {
+  if (id !== newestConfigure) throw new Error(SUPERSEDED)
   // One thread: more need SharedArrayBuffer (a cross-origin isolated page) and start workers
   // from ONNX Runtime's own script URL, which this worker (a `blob:` URL) does not have.
   ort.env.wasm.numThreads = 1
@@ -95,13 +108,24 @@ async function configure(
     createSession(new Uint8Array(modelBytes)),
   ])
   const { session, backend } = model$
+  try {
+    checkModelShapes(model, session.inputMetadata, session.outputMetadata)
+    if (id !== newestConfigure) throw new Error(SUPERSEDED)
+  } catch (e) {
+    await session.release()
+    throw e
+  }
   const { inputName, outputName } = model
+  const previous = current
+  current = session
   engine = createEngine(core, model, async (input, dims) => {
     const outputs = await session.run({ [inputName]: new ort.Tensor('float32', input, dims) })
     const data = outputs[outputName]?.data
     if (!(data instanceof Float32Array)) throw new Error(`no float output '${outputName}'`)
     return data
   })
+  // Requests run one at a time, so no detection is using the previous session now.
+  await previous?.release().catch(() => {})
   return { coreVersion: core.version, backend }
 }
 
@@ -129,7 +153,7 @@ async function handle(request: WorkerRequest): Promise<void> {
     case 'configure': {
       const { id, model, modelUrl, files } = request
       try {
-        post({ type: 'reply', id, value: await configure(model, modelUrl, files) })
+        post({ type: 'reply', id, value: await configure(id, model, modelUrl, files) })
       } catch (e) {
         post({ type: 'reply', id, error: messageOf(e) })
       }
@@ -175,5 +199,6 @@ function info(pixels: Pixels | null, timestampMs: number) {
 
 self.onmessage = (event: MessageEvent<WorkerRequest>) => {
   const request = event.data
+  if (request.type === 'configure') newestConfigure = request.id
   queue = queue.then(() => handle(request))
 }

@@ -147,7 +147,9 @@ Gotchas:
   (podspec). Recheck all of this on a version bump.
 - Pin exact versions **and hashes**: `bun.lock` integrity (npm), a sha256 check of the AAR in
   `packages/rn-scanner/android/build.gradle` (Maven; it runs in every app's build, while Gradle's
-  `verification-metadata.xml` would belong to the app's root project), the sha256 of the .nupkg in
+  `verification-metadata.xml` would belong to the app's root project; the runtime dependency is
+  declared `strictly`, so another version in the app fails resolution instead of replacing the
+  checked library), the sha256 of the .nupkg in
   `packages/rn-scanner/ios/onnxruntime.rb` (NuGet). A changed file fails the build instead of being used. Unpinned pods float silently.
   Binaries are never committed.
 

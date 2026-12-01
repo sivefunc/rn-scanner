@@ -68,7 +68,9 @@ export class WebDocumentDetector {
 
   /**
    * Starts the worker if needed, then loads the WebAssembly core and the model in it. Replaces
-   * any model loaded before.
+   * any model loaded before, which keeps working while this one loads and stays when this one
+   * fails, as on iOS and Android. Calls are ordered: one superseded by a later `configure` before
+   * it finished rejects without replacing anything (a `release` rejects it too).
    *
    * @param model     What the model expects, from its manifest (`loadDetector` builds it).
    * @param modelPath URL of the `.onnx` file; a relative URL is resolved against the page.
@@ -81,13 +83,14 @@ export class WebDocumentDetector {
         'rn-scanner: on the web, pass the URLs of core.wasm and of ONNX Runtime Web (options.web)',
       )
     }
-    this.configured = false
     // The worker's `blob:` URL is no base for relative URLs: resolve them against the page here.
     const urls = absoluteUrls(modelPath, files, globalThis.location.href)
     const value = (await this.request(
       { type: 'configure', id: 0, model, ...urls },
       [],
     )) as Configured
+    // The worker answers configures in the order they were made and replaces its model only for
+    // the newest, so a reply that resolves is the model the worker now runs.
     this.coreVersion = value.coreVersion
     this.backend = value.backend
     this.configured = true
@@ -95,7 +98,8 @@ export class WebDocumentDetector {
 
   /**
    * Finds the document in a still image, in the worker. The image's pixels are taken as upright.
-   * Never rejects: problems come back as `error`.
+   * Never rejects: problems come back as `error`, also until `configure` has resolved and after
+   * a `configure` that failed.
    *
    * @param image A decoded image (an `<img>` is awaited until it has loaded).
    * @param crop  The part of the image fed to the model, normalized 0..1 (clamped to the image);
@@ -104,8 +108,17 @@ export class WebDocumentDetector {
    */
   async detectImage(image: WebImage, crop?: Rect): Promise<FrameResult> {
     try {
-      if (!this.worker) return failure('no model is loaded: call configure() first', NO_FRAME)
+      // `configured` too: a worker that never loaded a model has no engine.
+      const worker = this.worker
+      if (!worker || !this.configured) {
+        return failure('no model is loaded: call configure() first', NO_FRAME)
+      }
       const bitmap = await toBitmap(image)
+      // Released (or replaced) while the image was read: a request now would start a new worker.
+      if (this.worker !== worker) {
+        bitmap.close()
+        return failure('rn-scanner: the detector was released', NO_FRAME)
+      }
       return (await this.request({ type: 'detect', id: 0, image: bitmap, crop }, [
         bitmap,
       ])) as FrameResult
@@ -125,8 +138,13 @@ export class WebDocumentDetector {
    * @throws (rejects) when the image cannot be read or the quad is not valid.
    */
   async warpImage(image: WebImage, quad: Quad, filter: PageFilter): Promise<WarpedImage> {
-    if (!this.worker) throw new Error('rn-scanner: no model is loaded: call configure() first')
+    const worker = this.worker
+    if (!worker) throw new Error('rn-scanner: no model is loaded: call configure() first')
     const bitmap = await toBitmap(image)
+    if (this.worker !== worker) {
+      bitmap.close()
+      throw new Error('rn-scanner: the detector was released')
+    }
     return (await this.request({ type: 'warp', id: 0, image: bitmap, quad, filter }, [
       bitmap,
     ])) as WarpedImage
@@ -195,8 +213,15 @@ export class WebDocumentDetector {
     workerUrl ??= URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }))
     const worker = new Worker(workerUrl, { type: 'module' })
     worker.onmessage = (event: MessageEvent<WorkerMessage>) => this.receive(event.data)
+    // The worker catches the errors of its requests, so this is a failure of the worker itself
+    // (its script did not load or start), after which it cannot run anything: it is dropped, and
+    // the next `configure` starts a new one.
     worker.onerror = (event) => {
       event.preventDefault()
+      if (this.worker !== worker) return
+      worker.terminate()
+      this.worker = null
+      this.configured = false
       this.frameInFlight = false
       this.failAll(new Error(`rn-scanner: the detector's worker failed: ${event.message}`))
     }

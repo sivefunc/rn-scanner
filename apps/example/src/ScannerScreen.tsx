@@ -101,7 +101,15 @@ function Scanner({ modelPath }: { modelPath: string }) {
       />
       {page ? (
         <View style={StyleSheet.absoluteFill}>
-          <Result page={page} ms={ms} onDone={() => setPage(null)} />
+          <Result
+            page={page}
+            ms={ms}
+            onDone={() => {
+              setPage(null)
+              // Auto-capture pauses after each automatic capture until it is re-armed.
+              scanner.current?.rearm()
+            }}
+          />
         </View>
       ) : (
         <View style={styles.controls}>

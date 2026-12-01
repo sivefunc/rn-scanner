@@ -215,4 +215,145 @@ describe('createScanner', () => {
     )
     expect(landscape.state.stability).toBe(0.5)
   })
+
+  // A first result of a 0x0 frame (an error before any pixel was read) made the aspect NaN, which
+  // never compares as a change: stability stayed 0 and auto-capture never fired.
+  test('a result with a 0x0 frame counts as nothing found and does not stick', () => {
+    const scanner = createScanner()
+    const empty = scanner.push(
+      result(0, false, { frame: { width: 0, height: 0, timestampMs: 0, mirrored: false } }),
+    )
+    expect(empty.state).toEqual({ ...INITIAL_SCANNER_STATE, confidence: 0.01 })
+    const fires: number[] = []
+    let last = INITIAL_SCANNER_STATE
+    for (let t = 33; t <= 5000; t += 33) {
+      const u = scanner.push(result(t))
+      last = u.state
+      if (u.fire) fires.push(t)
+    }
+    expect(last.stability).toBe(1)
+    expect(fires).toHaveLength(1)
+  })
+
+  /** A scanner that has just fired on a still page, the time, and the capture's ticket. */
+  function firedScanner(options?: ScannerOptions, scanner = createScanner(), from = 0) {
+    let t = from
+    let u = scanner.push(result(t), options)
+    while (!u.fire) {
+      t += 33
+      u = scanner.push(result(t), options)
+    }
+    return { scanner, t, ticket: u.ticket }
+  }
+
+  test('a manual page pauses auto-capture; not while an automatic capture runs', () => {
+    const scanner = createScanner()
+    for (let t = 0; t <= 300; t += 33) scanner.push(result(t))
+    expect(scanner.pause().autoCapture).toEqual({ state: 'paused', progress: 0 })
+    for (let t = 333; t <= 10_000; t += 33) expect(scanner.push(result(t)).fire).toBe(false)
+    scanner.reset()
+    const { scanner: s2, ticket } = firedScanner()
+    expect(s2.pause().autoCapture.state).toBe('capturing')
+    expect(s2.done(ticket, false).autoCapture.state).toBe('searching')
+  })
+
+  test('after a capture finishes, auto-capture is paused until reset', () => {
+    const { scanner, t, ticket } = firedScanner()
+    expect(scanner.done(ticket, true).autoCapture).toEqual({ state: 'paused', progress: 0 })
+    for (let u = t + 33; u <= t + 30_000; u += 33) {
+      const r = scanner.push(result(u))
+      expect(r.fire).toBe(false)
+      expect(r.state.autoCapture.state).toBe('paused')
+      // The page is still tracked and guided while paused.
+      expect(r.state.guidance).toBe('ready')
+    }
+    scanner.reset()
+    const fires: number[] = []
+    for (let u = t + 30_033; u <= t + 35_000; u += 33)
+      if (scanner.push(result(u)).fire) fires.push(u)
+    expect(fires).toHaveLength(1)
+  })
+
+  test('rearmAfterMs re-arms by itself, and the page is taken again after a new countdown', () => {
+    const options: ScannerOptions = { autoCapture: { rearmAfterMs: 2000 } }
+    const { scanner, t, ticket } = firedScanner(options)
+    expect(scanner.done(ticket, true).autoCapture.state).toBe('cooldown')
+    let next = -1
+    for (let u = t + 33; next < 0 && u <= t + 10_000; u += 33) {
+      if (scanner.push(result(u), options).fire) next = u
+    }
+    // 2000 ms of cooldown from the first result after done, then a hold of 1020 ms.
+    expect(next).toBeGreaterThanOrEqual(t + 33 + 2000 + 1020)
+    expect(next).toBeLessThan(t + 33 + 2000 + 1020 + 100)
+  })
+
+  test('done before any fire, or after a reset, changes nothing', () => {
+    const scanner = createScanner()
+    const u = scanner.push(result(0))
+    expect(u.ticket).toBe(0)
+    expect(scanner.done(0, true)).toBe(u.state)
+    const f = firedScanner()
+    f.scanner.reset()
+    expect(f.scanner.done(f.ticket, true)).toBe(INITIAL_SCANNER_STATE)
+  })
+
+  test('a failed capture arms auto-capture again; with rearmAfterMs it cools down', () => {
+    const { scanner, t, ticket } = firedScanner()
+    expect(scanner.done(ticket, false).autoCapture).toEqual({ state: 'searching', progress: 0 })
+    // The page still in view is taken again after a full new hold.
+    let next = -1
+    for (let u = t + 33; next < 0 && u <= t + 5000; u += 33) {
+      if (scanner.push(result(u)).fire) next = u
+    }
+    expect(next).toBeGreaterThanOrEqual(t + 33 + 1020)
+    expect(next).toBeLessThan(t + 33 + 1020 + 100)
+    const options: ScannerOptions = { autoCapture: { rearmAfterMs: 2000 } }
+    const c = firedScanner(options)
+    expect(c.scanner.done(c.ticket, false).autoCapture.state).toBe('cooldown')
+  })
+
+  test('a capture from before a reset never ends the next one', () => {
+    const first = firedScanner()
+    first.scanner.reset()
+    const second = firedScanner(undefined, first.scanner, first.t + 33)
+    expect(second.ticket).not.toBe(first.ticket)
+    // The first capture ends late: the second is still capturing.
+    expect(first.scanner.done(first.ticket, true).autoCapture.state).toBe('capturing')
+    expect(first.scanner.push(result(second.t + 33)).state.autoCapture.state).toBe('capturing')
+    expect(first.scanner.done(second.ticket, true).autoCapture.state).toBe('paused')
+    // A second done of the same capture changes nothing.
+    first.scanner.reset()
+    expect(first.scanner.done(second.ticket, false)).toBe(INITIAL_SCANNER_STATE)
+  })
+
+  test('a sensitivity change keeps a capture that fired latched', () => {
+    const { scanner, t } = firedScanner()
+    for (let u = t + 33; u <= t + 5000; u += 33) {
+      const r = scanner.push(result(u), { autoCapture: { sensitivity: 1 } })
+      expect(r.fire).toBe(false)
+      expect(r.state.autoCapture.state).toBe('capturing')
+    }
+  })
+
+  test('time with auto-capture off does not count toward the hold', () => {
+    const scanner = createScanner()
+    let t = 0
+    // 870 ms of countdown.
+    for (; t <= 900; t += 30) expect(scanner.push(result(t)).fire).toBe(false)
+    // Off for 300 ms, then on again: the countdown starts over.
+    for (; t <= 1170; t += 30) scanner.push(result(t), { autoCapture: { enabled: false } })
+    const back = scanner.push(result(1200))
+    expect(back.fire).toBe(false)
+    expect(back.state.autoCapture).toEqual({ state: 'countdown', progress: 0 })
+  })
+
+  test('a miss maps the retained quad to the current view', () => {
+    const scanner = createScanner()
+    expect(scanner.push(result(0)).state.viewQuad).toBeNull()
+    const view = { width: 360, height: 640, mode: 'cover' } as const
+    const miss = scanner.push(result(33, false), { view }).state
+    expect(miss.quad).toEqual(PAGE)
+    expect(miss.viewQuad?.[0].x).toBeCloseTo(0.2 * 360, 6)
+    expect(miss.viewQuad?.[2].y).toBeCloseTo(0.8 * 640, 6)
+  })
 })

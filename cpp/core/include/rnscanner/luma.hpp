@@ -16,6 +16,11 @@ struct Photometrics {
   float sharpness;
 };
 
+/// The code range of a luma plane. `Full`: black 0, white 255 (JPEG, Android's full range, the
+/// web's canvas). `Video`, also called limited or studio range: black 16, white 235 (BT.601 and
+/// BT.709 video, `YUV_420_8_BIT_VIDEO` frames of VisionCamera).
+enum class LumaRange { Full, Video };
+
 /// Measures the luma of a camera frame inside `region`.
 ///
 /// The luma is sampled on a grid of at most 320 cells across the region's upright width, with
@@ -32,6 +37,10 @@ struct Photometrics {
 /// the stored plane with `rot`. It is clamped to the image; an empty or non-finite region, a null
 /// plane or a non-positive size gives all zeros.
 ///
+/// With `range` `Video`, each sample is first expanded to full range ((v - 16) * 255 / 219,
+/// rounded and clamped to 0..255), so a video-range frame gives the brightness, glare and
+/// sharpness of the same picture in full range.
+///
 /// Per-frame hot path: it does not allocate and does not throw. `y` is only read.
 ///
 /// @param y      Luma plane in stored (sensor) orientation; its `pixelStride` and `rowStride` are
@@ -41,6 +50,8 @@ struct Photometrics {
 /// @param rot    Clockwise rotation that makes the plane upright.
 /// @param region Region to measure, normalized 0..1 in the upright image; {0, 0, 1, 1} for all of
 ///               it.
-Photometrics measureLuma(const Plane& y, int width, int height, Rotation rot, Rect region);
+/// @param range  The plane's code range.
+Photometrics measureLuma(const Plane& y, int width, int height, Rotation rot, Rect region,
+                         LumaRange range = LumaRange::Full);
 
 }  // namespace rnscanner

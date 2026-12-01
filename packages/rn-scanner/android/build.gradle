@@ -122,9 +122,13 @@ dependencies {
   implementation project(":react-native-nitro-modules")
   implementation project(":react-native-nitro-image")
   implementation project(":react-native-vision-camera")
-  // Packages libonnxruntime.so into the app. An app that also uses onnxruntime-react-native
-  // resolves the same coordinate to one version, so there is one copy of the library.
-  implementation "com.microsoft.onnxruntime:onnxruntime-android:${ortVersion}"
+  // Packages libonnxruntime.so into the app. Strictly this version: the library that ships is the
+  // one whose AAR was hash-checked and compiled against (extractOrt). Another dependency of the app
+  // that asks for a different version (onnxruntime-react-native, for instance) makes Gradle fail
+  // the resolution instead of silently replacing it; with the same version there is one copy.
+  implementation("com.microsoft.onnxruntime:onnxruntime-android") {
+    version { strictly ortVersion }
+  }
   onnxruntimeAar "com.microsoft.onnxruntime:onnxruntime-android:${ortVersion}@aar"
 }
 

@@ -1,10 +1,11 @@
 // The scanner without a camera: still frames (synthetic renders of a page, and a CC0 photo) play
 // through the same detector, overlay and auto-capture as a live camera. Runs on the iOS simulator.
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Platform, Image as RNImage, Pressable, StyleSheet, Text, View } from 'react-native'
 import {
   DocumentScannerView,
+  type DocumentScannerViewRef,
   type OverlayStyle,
   type Page,
   type Quad,
@@ -48,25 +49,37 @@ function Replay({ modelPath, frames }: { modelPath: string; frames: StillImage[]
   const [cycle, setCycle] = useState(true)
   const [page, setPage] = useState<Page | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const scanner = useRef<DocumentScannerViewRef>(null)
+  // While an auto-capture runs the frame stays, so the page shown is labeled with its own frame.
+  const [capturing, setCapturing] = useState(false)
   // One image at a time, so each frame is held steady, as a person holding a page would.
   const replay = useMemo(() => [frames[index] as StillImage], [frames, index])
   const onCapture = useCallback((p: Page) => setPage(p), [])
+  const rescan = () => {
+    setPage(null)
+    // Auto-capture pauses after each automatic capture until it is re-armed.
+    scanner.current?.rearm()
+  }
   const onError = useCallback((e: Error) => setError(e.message), [])
   // The latest quad, shown as numbers to compare the two detectors on the same frame.
   const [quad, setQuad] = useState<Quad | null>(null)
-  const onDetection = useCallback((s: ScannerState) => setQuad(s.quad), [])
+  const onDetection = useCallback((s: ScannerState) => {
+    setQuad(s.quad)
+    setCapturing(s.autoCapture.state === 'capturing')
+  }, [])
 
   // `index` is a dependency on purpose: each frame gets its full time, also after "Next frame".
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
-    if (!cycle || page) return
+    if (!cycle || page || capturing) return
     const timer = setTimeout(() => setIndex((i) => (i + 1) % frames.length), DWELL_MS)
     return () => clearTimeout(timer)
-  }, [cycle, page, index, frames.length])
+  }, [cycle, page, capturing, index, frames.length])
 
   return (
     <View style={styles.fill}>
       <DocumentScannerView
+        ref={scanner}
         style={styles.fill}
         provider={vision ? 'apple-vision' : 'model'}
         manifest={MANIFEST}
@@ -90,7 +103,7 @@ function Replay({ modelPath, frames }: { modelPath: string; frames: StillImage[]
                 : 'not found on the image'}{' '}
               · {page.filter} · {page.detectorId}
             </Text>
-            <Pressable style={styles.button} onPress={() => setPage(null)}>
+            <Pressable style={styles.button} onPress={rescan}>
               <Text style={styles.buttonText}>Scan again</Text>
             </Pressable>
           </View>
@@ -115,6 +128,7 @@ function Replay({ modelPath, frames }: { modelPath: string; frames: StillImage[]
             </Pressable>
             <Pressable
               style={styles.button}
+              disabled={capturing}
               onPress={() => setIndex((i) => (i + 1) % frames.length)}
             >
               <Text style={styles.buttonText}>Next frame</Text>

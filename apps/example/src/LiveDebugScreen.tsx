@@ -15,7 +15,10 @@ const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
 const WINDOW_MS = 60_000
 
 interface Sample {
+  /** Camera clock, milliseconds: for the rate. */
   t: number
+  /** `performance.now()` when it arrived: for the window, which the interval also checks. */
+  at: number
   preprocessMs: number
   inferMs: number
   decodeMs: number
@@ -54,14 +57,16 @@ function useStats(result: FrameResult | null): Stats | null {
   const [stats, setStats] = useState<Stats | null>(null)
   useEffect(() => {
     if (!result || result.error) return
-    const list = samples.current
-    list.push({ t: result.frame.timestampMs, ...result.timings })
-    while (list.length > 0 && (list[0] as Sample).t < result.frame.timestampMs - WINDOW_MS) {
-      list.shift()
-    }
+    samples.current.push({ t: result.frame.timestampMs, at: performance.now(), ...result.timings })
   }, [result])
   useEffect(() => {
-    const id = setInterval(() => setStats(statsOf(samples.current)), 1000)
+    // Expired here, so the numbers go back to waiting when results stop or only errors come.
+    const id = setInterval(() => {
+      const list = samples.current
+      const oldest = performance.now() - WINDOW_MS
+      while (list.length > 0 && (list[0] as Sample).at < oldest) list.shift()
+      setStats(statsOf(list))
+    }, 1000)
     return () => clearInterval(id)
   }, [])
   return stats

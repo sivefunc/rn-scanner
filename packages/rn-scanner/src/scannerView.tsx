@@ -19,6 +19,7 @@ import {
   View,
   type ViewStyle,
 } from 'react-native'
+import { createCaptureRunner } from './captureRunner'
 import type { WebFiles } from './detectorModel'
 import type { Size } from './logic'
 import type { ModelManifest } from './manifest'
@@ -32,9 +33,18 @@ import { type ScannerDetector, useDocumentScanner } from './useDocumentScanner'
 export interface DocumentScannerViewRef {
   /**
    * Takes a picture now and turns it into a page (see `Page`). A call while a capture is running
-   * returns that capture's promise. Rejects when the photo cannot be taken, read or saved.
+   * returns that capture's promise. Rejects when the photo cannot be taken, read or saved. A page
+   * taken this way pauses auto-capture as an automatic one does (see `rearm`), so the page left
+   * in view is not taken again by itself.
    */
   capture(): Promise<Page>
+  /**
+   * Re-arms auto-capture: after an automatic capture it stays paused (`autoCapture.state` is
+   * `paused`) until this is called, unless the `autoCapture` prop sets `rearmAfterMs`. Also
+   * forgets the document and any countdown. `capture()` works while paused. An automatic capture
+   * that failed re-arms by itself (its error goes to `onError`).
+   */
+  rearm(): void
   /** Turns the torch on or off; devices without one report it through `onError`. */
   setTorch(on: boolean): void
 }
@@ -87,7 +97,10 @@ export interface ScannerViewBaseProps<I> {
   readonly web?: WebFiles
   /** Runs the camera. Default true; false stops it, for example while the app shows a page. */
   readonly isActive?: boolean
-  /** Auto-capture (see `ScannerOptions.autoCapture`). Default on, sensitivity 0.7. */
+  /**
+   * Auto-capture (see `ScannerOptions.autoCapture`). Default on, sensitivity 0.7, paused after
+   * each automatic capture until `ref.rearm()`.
+   */
   readonly autoCapture?: ScannerOptions['autoCapture']
   /** Quality limits for `ready` (see `ScannerOptions.quality`). Default `'balanced'`. */
   readonly quality?: ScannerOptions['quality']
@@ -113,7 +126,7 @@ export interface ScannerViewBaseProps<I> {
   readonly onError?: (error: Error) => void
   /** Style of the view; give it a size (for example `flex: 1`). */
   readonly style?: StyleProp<ViewStyle>
-  /** `capture()` and `setTorch()`. */
+  /** `capture()`, `rearm()` and `setTorch()`. */
   readonly ref?: Ref<DocumentScannerViewRef>
 }
 
@@ -189,50 +202,63 @@ export function useScannerCore<I>(
     takePage,
   }
   const stateRef = useRef<ScannerState | null>(null)
-  const running = useRef<Promise<Page> | null>(null)
+  // One capture at a time, manual or automatic; made once, it reads the latest values.
+  const runner = useMemo(
+    () =>
+      createCaptureRunner(() => {
+        const { filter, captureSettings, result, detectorId, takePage } = latest.current
+        const quad = stateRef.current?.quad ?? null
+        const live =
+          quad && result
+            ? { quad, frame: { width: result.frame.width, height: result.frame.height } }
+            : null
+        return takePage({
+          redetect: captureSettings?.redetect,
+          margin: captureSettings?.margin,
+          filter,
+          detectorId,
+          live,
+        })
+      }),
+    [],
+  )
 
-  const capture = useCallback((): Promise<Page> => {
-    if (running.current) return running.current
-    const { filter, captureSettings, result, detectorId, takePage } = latest.current
-    const quad = stateRef.current?.quad ?? null
-    const live =
-      quad && result
-        ? { quad, frame: { width: result.frame.width, height: result.frame.height } }
-        : null
-    const promise = takePage({
-      redetect: captureSettings?.redetect,
-      margin: captureSettings?.margin,
-      filter,
-      detectorId,
-      live,
-    }).finally(() => {
-      running.current = null
-    })
-    running.current = promise
-    return promise
-  }, [])
-
-  const { state, reset } = useDocumentScanner(detector, {
+  const { state, reset, pause } = useDocumentScanner(detector, {
     quality,
     autoCapture,
     view,
-    onCapture: () => {
-      capture()
-        .then(
-          (page) => latest.current.onCapture?.(page),
-          (e: unknown) => latest.current.onError?.(toError(e)),
-        )
-        // The scanner stays `capturing` until reset: a new countdown starts after this capture.
-        .finally(() => reset())
-    },
+    // Called while the result that completed the countdown is still being handed out: the state,
+    // the result and the replay image it belongs to are set but not yet rendered, so the refs
+    // the capture reads still hold the previous ones. The capture waits for the render (below).
+    // Auto-capture stays `capturing` until the returned promise settles; a failed or abandoned
+    // capture rejects it, which arms auto-capture again.
+    onCapture: runner.request,
   })
   stateRef.current = state
 
-  useImperativeHandle(ref, () => ({ capture, setTorch }), [capture, setTorch])
+  const rearm = useCallback(() => {
+    runner.abandon()
+    reset()
+  }, [runner, reset])
+  // A manual page pauses auto-capture like an automatic one; `pause` does nothing while an
+  // automatic capture runs (this call then returned that capture's promise, whose end decides).
+  const capture = useCallback(
+    () =>
+      runner.capture().then((page) => {
+        pause()
+        return page
+      }),
+    [runner, pause],
+  )
+  useImperativeHandle(ref, () => ({ capture, rearm, setTorch }), [capture, rearm, setTorch])
 
   useEffect(() => {
     latest.current.onDetection?.(state)
-  }, [state])
+    runner.flush(
+      (page) => latest.current.onCapture?.(page),
+      (e) => latest.current.onError?.(toError(e)),
+    )
+  }, [state, runner])
   useEffect(() => {
     if (error) latest.current.onError?.(new Error(error))
   }, [error])

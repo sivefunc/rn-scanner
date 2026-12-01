@@ -92,14 +92,63 @@ export function failure(error: string, frame: FrameInfo, timings = NO_TIMINGS): 
   }
 }
 
+/** What `checkModelShapes` reads of ONNX Runtime's `inputMetadata` and `outputMetadata`. */
+export interface TensorMetadata {
+  readonly name: string
+  /** Fixed sizes as numbers; a dynamic dimension is a string (symbolic) or -1. */
+  readonly shape?: ReadonlyArray<number | string> | undefined
+}
+
+/** The tensor shapes `model` is fed and read with: the input, then the four heatmaps. */
+export function modelShapes(model: DetectorModel): { input: number[]; output: number[] } {
+  const { input } = model
+  return {
+    input:
+      input.layout === 'NCHW'
+        ? [1, 3, input.height, input.width]
+        : [1, input.height, input.width, 3],
+    output: [1, 4, model.outputHeight, model.outputWidth],
+  }
+}
+
+/**
+ * Checks that the loaded model has the input and output `model` names, with the shapes it gives
+ * them (`modelShapes`); a dimension the model leaves dynamic, or a shape it does not state,
+ * matches any size. The native detector checks the same when it loads the model (OrtSession.cpp).
+ *
+ * @throws when a tensor is missing or a fixed dimension differs.
+ */
+export function checkModelShapes(
+  model: DetectorModel,
+  inputs: readonly TensorMetadata[],
+  outputs: readonly TensorMetadata[],
+): void {
+  const expected = modelShapes(model)
+  const check = (kind: string, all: readonly TensorMetadata[], name: string, want: number[]) => {
+    const found = all.find((t) => t.name === name)
+    if (!found) throw new Error(`the model has no ${kind} named '${name}'`)
+    const shape = found.shape ?? []
+    if (shape.length === 0) return
+    const same =
+      shape.length === want.length &&
+      shape.every((d, i) => typeof d !== 'number' || d < 0 || d === want[i])
+    if (!same) {
+      throw new Error(
+        `the model's ${kind} '${name}' has shape [${shape.join(', ')}], the manifest gives [${want.join(', ')}]`,
+      )
+    }
+  }
+  check('input', inputs, model.inputName, expected.input)
+  check('output', outputs, model.outputName, expected.output)
+}
+
 /**
  * The pipeline of `model` on `core`, with `run` as the model. Use one engine from one thread;
  * the caller runs one detection at a time (the core's buffers are shared between calls).
  */
 export function createEngine(core: Core, model: DetectorModel, run: RunModel): Engine {
   const { input } = model
-  const dims =
-    input.layout === 'NCHW' ? [1, 3, input.height, input.width] : [1, input.height, input.width, 3]
+  const dims = modelShapes(model).input
 
   /** `analyze` of the native detector: `bounds` is what the user sees, `crop` what the model sees. */
   const analyze = async (

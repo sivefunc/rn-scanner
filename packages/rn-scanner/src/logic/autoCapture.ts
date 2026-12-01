@@ -5,17 +5,19 @@ import { createPace } from './pace'
 
 /**
  * Where the machine is. `searching`: no document. `locking`: a document is found but something
- * still needs fixing. `countdown`: `ready` and holding. `capturing`: fired, waiting for `done`.
- * `cooldown`: a capture just ended, ignoring input.
+ * still needs fixing. `countdown`: `ready` and holding. `capturing`: fired, the capture is being
+ * taken (until `done`). `paused`: a capture produced a page; nothing fires until `reset` (the
+ * app re-arms). `cooldown`: a capture finished; nothing fires until `rearmAfterMs` (see `done`)
+ * have passed, then the machine re-arms by itself. A capture that failed re-arms at once without
+ * `rearmAfterMs`.
  */
-export type CaptureState = 'searching' | 'locking' | 'countdown' | 'capturing' | 'cooldown'
+export type CaptureState =
+  'searching' | 'locking' | 'countdown' | 'capturing' | 'paused' | 'cooldown'
 
 /** Options of {@link createAutoCapture}. Every field is optional. */
 export interface AutoCaptureOptions {
   /** 0..1; higher fires sooner. `holdMs = 2000 - 1400 * sensitivity`. Default 0.7 (1020 ms). */
   readonly sensitivity?: number
-  /** Milliseconds after a capture during which nothing can fire. Default 1500. */
-  readonly cooldownMs?: number
   /**
    * Milliseconds, at least, that a countdown survives guidance other than `ready` (one jittery
    * detection), paused. Default 500. Guidance other than `ready` for the grace period, or a
@@ -59,13 +61,32 @@ export interface AutoCapture {
    * then).
    */
   update(primary: Guidance, tMs: number, fresh?: boolean): AutoCaptureResult
+  /** The current state, as the last update or call left it. */
+  readonly state: CaptureState
   /**
-   * The capture finished, or was taken by hand: the cooldown starts at the next update. After
-   * it, a page still in view and still `ready` is captured again after a new countdown, so close
-   * the scanner (or stop calling {@link update}) once the page is taken.
+   * The capture that fired has finished. `taken` (default true): it produced a page. Without
+   * `rearmAfterMs` the machine is then `paused` until {@link reset} if the capture was taken, so a
+   * page left in view is not taken twice, and `searching` (armed again) if it failed. With
+   * `rearmAfterMs` it is in `cooldown` for that many milliseconds either way (counted from the
+   * first update after this call, on the update clock), then searches again. Does nothing unless
+   * `capturing`, so a `reset` while the capture runs wins.
    */
-  done(): void
-  /** Back to `searching`, forgetting any countdown or cooldown. */
+  done(rearmAfterMs?: number, taken?: boolean): void
+  /**
+   * A page was taken outside the countdown (a manual capture): the machine pauses as after a
+   * taken automatic capture (`paused`, or `cooldown` for `rearmAfterMs`; see {@link done}), so the
+   * page left in view is not taken again by itself. Does nothing while `capturing`: that capture's
+   * own `done` decides.
+   */
+  pause(rearmAfterMs?: number): void
+  /**
+   * Drops a countdown in progress (back to `searching`); `capturing`, `paused` and `cooldown` are
+   * kept. For updates that are not fed, while auto-capture is off: their time must not count.
+   */
+  cancel(): void
+  /** Changes the hold (see `holdMsFor`); a countdown in progress keeps the time it counted. */
+  setSensitivity(sensitivity: number): void
+  /** Back to `searching`, forgetting any countdown, pause or cooldown: armed again. */
   reset(): void
 }
 
@@ -80,12 +101,11 @@ export function holdMsFor(sensitivity: number): number {
 }
 
 /**
- * Creates the state machine. Defaults: `sensitivity` 0.7 (hold 1020 ms), `cooldownMs` 1500,
- * `graceMs` 500 (a floor).
+ * Creates the state machine, in `searching`. Defaults: `sensitivity` 0.7 (hold 1020 ms), `graceMs`
+ * 500 (a floor).
  */
 export function createAutoCapture(o: AutoCaptureOptions = {}): AutoCapture {
-  const holdMs = holdMsFor(o.sensitivity ?? 0.7)
-  const cooldownMs = o.cooldownMs ?? 1500
+  let holdMs = holdMsFor(o.sensitivity ?? 0.7)
   const pace = createPace(o.graceMs ?? 500)
 
   let state: CaptureState = 'searching'
@@ -93,7 +113,8 @@ export function createAutoCapture(o: AutoCaptureOptions = {}): AutoCapture {
   let readyMs = 0
   let lastReady = 0
   let lastWasReady = false
-  /** Start of the cooldown; null until the first update after `done`. */
+  /** Length of the cooldown, and its start: null until the first update after `done`. */
+  let cooldownMs = 0
   let cooldownSince: number | null = null
 
   const result = (progress: number, fire = false): AutoCaptureResult => ({
@@ -103,9 +124,13 @@ export function createAutoCapture(o: AutoCaptureOptions = {}): AutoCapture {
   })
 
   return {
+    get state() {
+      return state
+    },
     update(primary, tMs, fresh = true) {
       const graceMs = pace.observe(tMs)
       if (state === 'capturing') return result(1)
+      if (state === 'paused') return result(0)
       if (state === 'cooldown') {
         cooldownSince ??= tMs
         if (tMs - cooldownSince < cooldownMs) return result(0)
@@ -132,12 +157,42 @@ export function createAutoCapture(o: AutoCaptureOptions = {}): AutoCapture {
       }
       return result(Math.min(1, readyMs / holdMs))
     },
-    done() {
-      state = 'cooldown'
-      cooldownSince = null
+    done(rearmAfterMs, taken = true) {
+      if (state !== 'capturing') return
+      if (rearmAfterMs === undefined) {
+        state = taken ? 'paused' : 'searching'
+        readyMs = 0
+        lastWasReady = false
+      } else {
+        state = 'cooldown'
+        cooldownMs = Math.max(0, rearmAfterMs)
+        cooldownSince = null
+      }
+    },
+    pause(rearmAfterMs) {
+      if (state === 'capturing') return
+      readyMs = 0
+      lastWasReady = false
+      if (rearmAfterMs === undefined) {
+        state = 'paused'
+      } else {
+        state = 'cooldown'
+        cooldownMs = Math.max(0, rearmAfterMs)
+        cooldownSince = null
+      }
+    },
+    cancel() {
+      if (state === 'countdown' || state === 'locking') state = 'searching'
+      lastWasReady = false
+    },
+    setSensitivity(sensitivity) {
+      holdMs = holdMsFor(sensitivity)
     },
     reset() {
       state = 'searching'
+      readyMs = 0
+      lastWasReady = false
+      cooldownSince = null
     },
   }
 }

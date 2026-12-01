@@ -1,14 +1,28 @@
 #include "rnscanner/luma.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 
 namespace rnscanner {
 namespace {
 
 constexpr int kGridCells = 320;
 constexpr int kGlareLevel = 250;
+
+// Video-range luma (black 16, white 235) expanded to full range: (v - 16) * 255 / 219, rounded,
+// clamped to 0..255. A table, so expanding costs one load per sample.
+constexpr std::array<uint8_t, 256> kVideoToFull = [] {
+  std::array<uint8_t, 256> table{};
+  for (int v = 0; v < 256; ++v) {
+    const int scaled = (v - 16) * 255;
+    const int full = scaled <= 0 ? 0 : (scaled + 109) / 219;
+    table[static_cast<size_t>(v)] = static_cast<uint8_t>(std::min(full, 255));
+  }
+  return table;
+}();
 
 inline int sampleAt(const Plane& p, int col, int row) {
   return p.data[static_cast<std::ptrdiff_t>(row) * p.rowStride +
@@ -17,7 +31,8 @@ inline int sampleAt(const Plane& p, int col, int row) {
 
 }  // namespace
 
-Photometrics measureLuma(const Plane& y, int width, int height, Rotation rot, Rect region) {
+Photometrics measureLuma(const Plane& y, int width, int height, Rotation rot, Rect region,
+                         LumaRange range) {
   const Photometrics none{0.f, 0.f, 0.f};
   if (y.data == nullptr || width <= 0 || height <= 0) return none;
   if (!std::isfinite(region.x) || !std::isfinite(region.y) || !std::isfinite(region.w) ||
@@ -69,12 +84,17 @@ Photometrics measureLuma(const Plane& y, int width, int height, Rotation rot, Re
   const int ny = static_cast<int>((rh * cells + across - 1) / across);
   const auto col = [&](int i) { return x0 + static_cast<int>(i * across / cells); };
   const auto row = [&](int j) { return y0 + static_cast<int>(j * across / cells); };
+  const bool video = range == LumaRange::Video;
+  const auto at = [&](int c, int r) {
+    const int v = sampleAt(y, c, r);
+    return video ? static_cast<int>(kVideoToFull[static_cast<size_t>(v)]) : v;
+  };
 
   long long sum = 0;
   long long glared = 0;
   for (int j = 0; j < ny; ++j) {
     for (int i = 0; i < nx; ++i) {
-      const int v = sampleAt(y, col(i), row(j));
+      const int v = at(col(i), row(j));
       sum += v;
       if (v >= kGlareLevel) ++glared;
     }
@@ -100,10 +120,9 @@ Photometrics measureLuma(const Plane& y, int width, int height, Rotation rot, Re
       const int r = row(j), up = row(j - 1), down = row(j + 1);
       for (int i = 1; i < nx - 1; ++i) {
         const int c = col(i), left = col(i - 1), right = col(i + 1);
-        const int v = sampleAt(y, c, r);
-        const double lap =
-            -second(sampleAt(y, left, r), v, sampleAt(y, right, r), c - left, right - c) -
-            second(sampleAt(y, c, up), v, sampleAt(y, c, down), r - up, down - r);
+        const int v = at(c, r);
+        const double lap = -second(at(left, r), v, at(right, r), c - left, right - c) -
+                           second(at(c, up), v, at(c, down), r - up, down - r);
         lapSum += lap;
         lapSumSq += lap * lap;
       }

@@ -231,7 +231,8 @@ export interface DetectorModel {
   readonly threads: number
   /**
    * True when the manifest's `input.crop` is `visible-preview`: camera frames feed the model only
-   * the region set with `setVisibleRegion`. `detectImage` always feeds the whole image.
+   * the region set with `setVisibleRegion`. `detectImage` ignores it: it feeds its `crop`, or the
+   * whole image.
    */
   readonly cropToVisibleRegion: boolean
 }

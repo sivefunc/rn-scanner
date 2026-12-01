@@ -1,6 +1,6 @@
 // Apple Vision's document corners to the library's quads. Standard library and the core only, so
 // it builds and is tested on the host (tests/visionQuad_test.cpp); the code that calls Vision
-// lives in ios/HybridAppleVisionDetector.mm.
+// lives in ios/visionRunner.mm.
 #pragma once
 
 #include <array>

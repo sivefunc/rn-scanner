@@ -21,6 +21,7 @@
     // Browser code, checked with the DOM types through apps/example/tsconfig.web.json.
     "packages/rn-scanner/src/**/*.web.ts",
     "packages/rn-scanner/src/**/*.web.tsx",
+    "packages/rn-scanner/src/**/*.web.test.ts",
     "packages/rn-scanner/src/web/worker.ts",
     "packages/rn-scanner/src/web/protocol.ts"
   ]

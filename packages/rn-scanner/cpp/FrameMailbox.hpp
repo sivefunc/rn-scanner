@@ -14,7 +14,8 @@ namespace rnscanner {
 /// thread never waits for the model.
 ///
 /// Threading: `offer` from the camera thread; `take` and `done` from the one worker thread;
-/// `open` and `close` from any thread. No member allocates.
+/// `open` and `close` from any thread. A slot the worker took stays its own until `done`, even
+/// across `close` and `open`, so no offer writes over pixels being read. No member allocates.
 class FrameMailbox {
  public:
   /// One frame: its pixels (copied) and what the result reports about it.
@@ -25,6 +26,8 @@ class FrameMailbox {
     double timestampMs = 0;
     /// The frame's `getIsMirrored()`.
     bool mirrored = false;
+    /// Video-range YUV (luma 16..235) rather than full range.
+    bool videoRange = false;
   };
 
   /// Producer: when the mailbox is open and the slot free, calls `fill(slot)` under the lock and
@@ -48,11 +51,11 @@ class FrameMailbox {
   /// Worker: frees the slot taken last.
   void done();
 
-  /// Accepts frames from now on.
+  /// Accepts frames from now on (once the worker has freed a slot it holds).
   void open();
 
   /// Refuses further frames and wakes the worker, whose `take` then returns nullptr. A frame
-  /// posted but not taken is discarded.
+  /// posted but not taken is discarded; a slot the worker holds stays busy until `done`.
   void close();
 
  private:

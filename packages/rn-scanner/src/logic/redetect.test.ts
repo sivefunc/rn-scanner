@@ -116,6 +116,26 @@ describe('findPageQuad', () => {
     expect(d.calls).toHaveLength(0)
   })
 
+  test('a live quad that sticks out of the photo is clamped to it, in every mode', async () => {
+    // Mapped from a 960x1280 frame onto a 720x1280 photo: x 0.05 -> -0.1 and 0.95 -> 1.1.
+    const outside: Quad = [
+      { x: -0.1, y: 0.1 },
+      { x: 1.1, y: 0.1 },
+      { x: 1.1, y: 0.9 },
+      { x: -0.1, y: 0.9 },
+    ]
+    const inside: Quad = [
+      { x: 0, y: 0.1 },
+      { x: 1, y: 0.1 },
+      { x: 1, y: 0.9 },
+      { x: 0, y: 0.9 },
+    ]
+    for (const mode of ['around-live', 'whole-photo', 'off'] as const) {
+      const r = await findPageQuad(mode, 0.15, outside, detector([]).detect)
+      expect(r).toEqual({ quad: inside, source: 'live' })
+    }
+  })
+
   test('nothing found and no live quad: the whole photo', async () => {
     const d = detector([])
     const r = await findPageQuad('off', 0.15, null, d.detect)

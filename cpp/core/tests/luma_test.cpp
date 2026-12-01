@@ -174,3 +174,32 @@ TEST_CASE("measureLuma of an empty region is all zeros") {
     }
   }
 }
+
+TEST_CASE("measureLuma expands video-range luma to full range") {
+  // Video white (235) is full white: brightness 1 and glare, which full-range 235 is not.
+  const auto white = scene(64, 48, [](int, int) { return 235; });
+  const Photometrics video =
+      measureLuma(plane(white, 64), 64, 48, Rotation::R0, kAll, LumaRange::Video);
+  CHECK(video.brightness == 1.f);
+  CHECK(video.glare == 1.f);
+  const Photometrics full = measureLuma(plane(white, 64), 64, 48, Rotation::R0, kAll);
+  CHECK(full.brightness == doctest::Approx(235.f / 255.f));
+  CHECK(full.glare == 0.f);
+
+  // Video black (16) and below is full black; mid-gray maps to (126 - 16) * 255 / 219 = 128.
+  const auto black = scene(64, 48, [](int x, int) { return x % 2 ? 16 : 4; });
+  CHECK(measureLuma(plane(black, 64), 64, 48, Rotation::R0, kAll, LumaRange::Video).brightness ==
+        0.f);
+  const auto gray = scene(64, 48, [](int, int) { return 126; });
+  CHECK(measureLuma(plane(gray, 64), 64, 48, Rotation::R0, kAll, LumaRange::Video).brightness ==
+        doctest::Approx(128.f / 255.f));
+
+  // The same checkerboard in video range (16 and 235) has the sharpness of the full-range one.
+  const auto board = checkerboard(640, 480);
+  const auto videoBoard = scene(
+      640, 480, [&](int x, int yy) { return board[static_cast<size_t>(yy) * 640 + x] ? 235 : 16; });
+  const float sharpFull = measureLuma(plane(board, 640), 640, 480, Rotation::R0, kAll).sharpness;
+  const float sharpVideo =
+      measureLuma(plane(videoBoard, 640), 640, 480, Rotation::R0, kAll, LumaRange::Video).sharpness;
+  CHECK(sharpVideo == doctest::Approx(sharpFull));
+}

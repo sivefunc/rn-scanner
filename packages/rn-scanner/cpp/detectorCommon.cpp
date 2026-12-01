@@ -130,6 +130,17 @@ FrameResult failure(std::string message, const FrameInfo& frame) {
   return r;
 }
 
+::rnscanner::Rect toVisibleRegion(const Rect& region) {
+  const ::rnscanner::Rect r{static_cast<float>(region.x), static_cast<float>(region.y),
+                            static_cast<float>(region.w), static_cast<float>(region.h)};
+  // Checked after the conversion: a double beyond the float range becomes infinite, a tiny size 0.
+  if (!std::isfinite(r.x) || !std::isfinite(r.y) || !std::isfinite(r.w) || !std::isfinite(r.h) ||
+      !(r.w > 0.f) || !(r.h > 0.f)) {
+    throw std::invalid_argument("the visible region needs finite values and a positive size");
+  }
+  return r;
+}
+
 ::rnscanner::Rect intersect(const ::rnscanner::Rect& a, const ::rnscanner::Rect& b) {
   const float x0 = std::max(a.x, b.x), y0 = std::max(a.y, b.y);
   const float x1 = std::min(a.x + a.w, b.x + b.w), y1 = std::min(a.y + a.h, b.y + b.h);
@@ -215,8 +226,9 @@ bool copyFrame(margelo::nitro::camera::HybridFrameSpec& frame,
   try {
     using margelo::nitro::camera::PixelFormat;
     if (!frame.getIsValid()) return false;
-    // 'yuv' frames: YUV_420_888 on Android, NV12 on iOS. Video range is read as full range
-    // (the core's BT.601 full-range conversion), which only lowers the contrast slightly.
+    // 'yuv' frames: YUV_420_888 on Android, NV12 on iOS. The model's input reads video range as
+    // full range (the core's BT.601 full-range conversion), which only lowers the contrast
+    // slightly; the photometrics expand it (`videoRange`), so glare and darkness are judged alike.
     const PixelFormat format = frame.getPixelFormat();
     if (format != PixelFormat::YUV_420_8_BIT_FULL && format != PixelFormat::YUV_420_8_BIT_VIDEO) {
       return false;
@@ -240,6 +252,7 @@ bool copyFrame(margelo::nitro::camera::HybridFrameSpec& frame,
     }
     slot.timestampMs = frame.getTimestamp() * kTimestampToMs;
     slot.mirrored = frame.getIsMirrored();
+    slot.videoRange = format == PixelFormat::YUV_420_8_BIT_VIDEO;
     return true;
   } catch (...) {
     // A frame closed under us makes VisionCamera's getters throw: drop it, do not throw into
@@ -258,7 +271,8 @@ FrameInfo frameInfoOf(const ::rnscanner::FrameMailbox::Slot& slot) {
 
 void measureDetection(bool found, const ::rnscanner::Quad& quad, int width, int height,
                       ::rnscanner::Rotation rotation, const ::rnscanner::Rect& bounds,
-                      const ::rnscanner::Plane& luma, FrameResult& out) {
+                      const ::rnscanner::Plane& luma, ::rnscanner::LumaRange range,
+                      FrameResult& out) {
   const auto& p = quad.p;
   out.found = found;
   // Only a found quad is reported: the corners of weak or invalid detections (often a crossed
@@ -280,7 +294,7 @@ void measureDetection(bool found, const ::rnscanner::Quad& quad, int width, int 
   // The pixels the quality checks are about: the page when one was found, else what the user sees.
   const ::rnscanner::Rect region = found ? intersect(boundingBox(quad), bounds) : bounds;
   const ::rnscanner::Photometrics ph =
-      ::rnscanner::measureLuma(luma, width, height, rotation, region);
+      ::rnscanner::measureLuma(luma, width, height, rotation, region, range);
   out.photo = Photometrics(ph.brightness, ph.glare, ph.sharpness);
 }
 

@@ -18,14 +18,13 @@ void FrameMailbox::done() {
 void FrameMailbox::open() {
   std::lock_guard<std::mutex> lock(mutex_);
   open_ = true;
-  state_ = State::Free;
 }
 
 void FrameMailbox::close() {
   {
     std::lock_guard<std::mutex> lock(mutex_);
     open_ = false;
-    state_ = State::Free;
+    if (state_ == State::Posted) state_ = State::Free;
   }
   posted_.notify_all();
 }
