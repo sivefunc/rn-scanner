@@ -10,10 +10,10 @@ export interface Point {
 }
 
 /**
- * A quadrilateral in the upright image, normalized 0..1. Corners are ordered top-left,
- * top-right, bottom-right, bottom-left of the document itself, as the detector reports them, so
- * that the straightened page comes out upright; for a page turned upside down in the image, TL is
- * near the image's bottom right. Whatever the turn, the four corners go clockwise on screen: a
+ * A quadrilateral in the upright image, normalized 0..1. Corners are ordered TL, TR, BR, BL as
+ * the detector labels them. The built-in model, like Apple Vision, labels them by their place in
+ * the image (TL is the corner at the image's top left), so the straightened page comes out as it
+ * lies in the image: a page turned a quarter turn or upside down stays turned. Whatever the turn, the four corners go clockwise on screen: a
  * counter-clockwise quad would be a mirrored page, which paper cannot show, and is not valid.
  */
 export type Quad = readonly [tl: Point, tr: Point, br: Point, bl: Point]

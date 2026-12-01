@@ -33,7 +33,7 @@ using VisionCorners = std::array<Point, 4>;
 /// whole image is `{0, 0, 1, 1}`. Vision's corners are relative to that part.
 ///
 /// Vision's labels are positions, so the quad's TL is the corner at the top left of the image,
-/// even for a page turned upside down (the model's quad would start at the page's own top left).
+/// even for a page turned upside down, as with the built-in model.
 /// Flipping y keeps the order clockwise on screen. Does not validate the quad (`isValidQuad`).
 Quad visionToUpright(const VisionCorners& corners, Rect crop);
 

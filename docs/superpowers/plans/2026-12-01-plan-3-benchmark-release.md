@@ -48,7 +48,7 @@ for the one-off NCNN-to-ONNX conversion of DocQuad (Task 5), with pinned require
   checked by sha256.
 - Model-specific constants live only in the manifest (spec §2 anti-goals): a new model of an existing
   output kind is a manifest and a file, no code.
-- Corners: normalized to the upright image, ordered TL, TR, BR, BL, as the document's own corners.
+- Corners: normalized to the upright image, ordered TL, TR, BR, BL as the detector labels them: by their place in the image (TL at the image's top left), for the built-in model and Apple Vision (maintainer decision, 2026-12-01).
 - Hot path: `decodeCoords` follows the rules of `decodeHeatmaps` (no allocation, no exceptions).
 - A PR that touches native code is built for Android and iOS locally before it merges (Task 4).
 
@@ -59,7 +59,7 @@ for the one-off NCNN-to-ONNX conversion of DocQuad (Task 5), with pinned require
 2. A predicted quad partly outside the document, or covering more than it: clipping and area are
    right. Tests in Task 1.
 3. A page rotated in the frame, so its own TL is not the image's top-left: JI does not depend on
-   corner order, and corner error uses the page's own corners. Test in Task 1.
+   corner order, and corner error pairs corners by place (the closest of the four ways to start the annotated quad). Test in Task 1.
 4. A `coords` model whose presence output is low but whose points still form a quad: `found` is
    false. And corners outside 0..1 or a mirrored quad: `found` is false. Tests in Task 4.
 5. A model with the right shapes but the wrong channel order or normalization (BGR read as RGB):
@@ -88,7 +88,7 @@ for the one-off NCNN-to-ONNX conversion of DocQuad (Task 5), with pinned require
   - `polygonArea(poly: readonly Pt[]): number`: shoelace formula, absolute value.
   - `clipConvex(subject: readonly Pt[], clip: readonly Pt[]): Pt[]` (Sutherland–Hodgman).
   - `jaccardSmartDoc(pred: Quad4 | null, gt: Quad4, docW: number, docH: number): number`. This is the official protocol: map `pred` through the homography that takes `gt` to the rectangle `(0,0) (docW,0) (docW,docH) (0,docH)`, then take the IoU against that rectangle. `null` gives 0.
-  - `cornerErrorPct(pred: Quad4, gt: Quad4, imgW: number, imgH: number): number`: the mean corner distance as a percentage of the image diagonal. Corners are paired as the page's own corners.
+  - `cornerErrorPct(pred: Quad4, gt: Quad4, imgW: number, imgH: number): number`: the mean corner distance as a percentage of the image diagonal. Corners are paired by place: the closest of the four ways to start the annotated quad.
   - `loadSmartDoc(dir: string, every: number): AsyncIterable<SmartDocFrame>`, where `SmartDocFrame = { id: string; background: string; path: string; gt: Quad4; docW: number; docH: number }`. `id` is `backgroundNN/<model>/frame_NNNN`. SmartDoc's CSV order tl, bl, br, tr becomes TL, TR, BR, BL. `every` keeps frames whose index satisfies `(frame_index - 1) % every === 0`.
   - `createBenchPipeline(manifestPath: string, modelPath: string): Promise<{ detect(img: Pixels, crop?: Rect): Promise<FrameResult>; manifest: ModelManifest }>`. It is `createEngine` with `onnxruntime-web`, wasm backend, `numThreads = 1`, the same setup as `packages/rn-scanner/src/e2e.test.ts`.
   - The per-frame CSV goes to `--out <dir>/<provider>-<dataset>.csv.gz`. Columns: `id,background,found,confidence,ji,cornerErrPct,coverage,brightness,sharpness,glare,inferMs`.

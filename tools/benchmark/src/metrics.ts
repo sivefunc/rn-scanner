@@ -140,8 +140,11 @@ export function jaccardSmartDoc(pred: Quad4 | null, gt: Quad4, docW: number, doc
 }
 
 /**
- * Mean distance between each predicted corner and the same corner of the document (TL with TL,
- * and so on), as a percentage of the image diagonal.
+ * Mean distance between each predicted corner and its annotated corner, as a percentage of the
+ * image diagonal. Corners are paired by place, not by name: of the four ways to start the
+ * annotated quad (keeping its order), the closest is used. A detector names corners by their
+ * place in the image (see `Quad` in the library), while datasets name the page's own corners, so
+ * a page turned a quarter turn would otherwise count every corner as wrong.
  *
  * @param pred The predicted quad in pixels.
  * @param gt The annotated quad in pixels.
@@ -149,13 +152,17 @@ export function jaccardSmartDoc(pred: Quad4 | null, gt: Quad4, docW: number, doc
  * @param imgH Image height in pixels.
  */
 export function cornerErrorPct(pred: Quad4, gt: Quad4, imgW: number, imgH: number): number {
-  let sum = 0
-  for (let i = 0; i < 4; i++) {
-    const p = pred[i] as Pt
-    const g = gt[i] as Pt
-    sum += Math.hypot(p.x - g.x, p.y - g.y)
+  let best = Number.POSITIVE_INFINITY
+  for (let shift = 0; shift < 4; shift++) {
+    let sum = 0
+    for (let i = 0; i < 4; i++) {
+      const p = pred[i] as Pt
+      const g = gt[(i + shift) % 4] as Pt
+      sum += Math.hypot(p.x - g.x, p.y - g.y)
+    }
+    best = Math.min(best, sum)
   }
-  return (sum / 4 / Math.hypot(imgW, imgH)) * 100
+  return (best / 4 / Math.hypot(imgW, imgH)) * 100
 }
 
 /** The scores of one frame, as the aggregation reads them. */

@@ -66,6 +66,13 @@ test('cornerErrorPct: off by (3, 4) px at every corner of a 300x400 image is 1%'
   expect(cornerErrorPct(pred, gt, 300, 400)).toBeCloseTo(1, 9)
 })
 
+test('cornerErrorPct pairs corners by place: the same quad named from another corner is 0', () => {
+  const gt = rect(50, 50, 100, 200)
+  // A page turned a quarter turn: the detector's TL is the page's BL.
+  const pred: Quad4 = [gt[3], gt[0], gt[1], gt[2]]
+  expect(cornerErrorPct(pred, gt, 300, 400)).toBeCloseTo(0, 9)
+})
+
 test('clipConvex: two unit squares offset by 0.5 overlap by 0.25', () => {
   const a = rect(0, 0, 1, 1)
   const b = rect(0.5, 0.5, 1, 1)

@@ -57,13 +57,12 @@ scenes; they need neither the dataset nor the model.
   SmartDoc's A4 pages), and its intersection over union with that rectangle is taken there. A
   frame where the detector reports no quad counts, with JI 0. `meanJI` is the mean over the
   frames with a document; `meanJIByBackground` the same per background.
-- **Corner error**: the mean distance between each predicted corner and the same corner of the
-  page (TL with TL, and so on), as a percentage of the image diagonal. Over the frames with a
-  quad. Corners are paired as the page's own corners, because the library promises them in that
-  order (the straightened page comes out upright). A model that labels corners by their position
-  in the image instead gets a high JI but a large corner error on pages turned by about a quarter
-  turn or more; SmartDoc's `background04` clips show the pages turned that way. The per-frame CSV
-  shows it frame by frame.
+- **Corner error**: the mean distance between each predicted corner and its annotated corner, as a
+  percentage of the image diagonal, over the frames with a quad. Corners are paired by place, not
+  by name: of the four ways to start the annotated quad, the closest is used. Detectors name
+  corners by their place in the image (TL is the corner at the image's top left), while the
+  annotations name the page's own corners; SmartDoc's `background04` clips show pages turned a
+  quarter turn, where pairing by name would count every corner as wrong.
 - **False-positive rate** (synthetic set): scenes with no document where a quad was reported,
   over those scenes. `null` for SmartDoc, which has a page in every frame.
 
