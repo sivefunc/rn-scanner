@@ -132,5 +132,6 @@ them. They are drawn to look like a phone photo of a printed page.
 - Pages are turned all the way round, so the corner error of a model that labels corners by
   their position in the image (see Metrics) mostly measures that labeling, not localization.
 
-**Run time.** The full synthetic set (1200 scenes) of `docaligner-fastvit-t8` took 7.5 minutes
-(450 s of wall time, 2.7 scenes/s) on the same machine; drawing a scene takes longer than the model.
+**Run time.** The full synthetic set (1200 scenes) of `docaligner-fastvit-t8` took 22 minutes
+(1,342 s of wall time, 0.89 scenes/s) on the same machine (on AC power); drawing a scene (1 to
+2 s) takes longer than the model.
