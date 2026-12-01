@@ -1,7 +1,7 @@
 export { createDocumentDetector, type DetectorOptions, loadDetector } from './detector'
 export { ManifestError, type ModelManifest, parseManifest } from './manifest'
 export type { CaptureOptions, CaptureSettings, Page } from './capture'
-export { capturePage, photoResolution } from './capture'
+export { capturePage, pageFromImage, photoResolution } from './capture'
 export type { QuadSource, RedetectMode } from './logic'
 export {
   DocumentScannerView,
@@ -26,3 +26,4 @@ export {
 } from './useDocumentDetector'
 export type { ScannerOptions, ScannerState } from './scanner'
 export { type DocumentScanner, useDocumentScanner } from './useDocumentScanner'
+export { type ReplayOptions, useReplaySource } from './useReplaySource'

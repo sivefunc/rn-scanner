@@ -25,6 +25,7 @@ Android emulator (example app in `apps/example`); it has not been checked on a p
 | Native module (Nitro, iOS/Android)     | `packages/rn-scanner/cpp`, `packages/rn-scanner/src`                           | Android: `detectImage(image)` and live frames (`useDocumentDetector`), on the emulator; iOS next     |
 | Scanner hook (headless)                | `packages/rn-scanner/src/useDocumentScanner.ts`                                | `useDocumentScanner`: quad in view pixels, guidance, auto-capture. Tested; not yet on a device       |
 | Scanner view and capture               | `packages/rn-scanner/src/DocumentScannerView.tsx`, `capture.ts`                | `<DocumentScannerView>`: camera, overlay, auto-capture, photo to straightened page. Android emulator |
+| Replay source (no camera)              | `packages/rn-scanner/src/useReplaySource.ts`                                   | `useReplaySource`, `source={{ replay }}`: still images, same pipeline. Android emulator              |
 | Web camera                             |                                                                                | Plan 2                                                                                               |
 | Benchmark, providers list, release     |                                                                                | Plan 3                                                                                               |
 

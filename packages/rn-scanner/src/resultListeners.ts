@@ -31,3 +31,12 @@ export function subscribeToResults<R>(
     set.delete(listener)
   }
 }
+
+/**
+ * Hands `result` to the listeners of `detector`, as if its camera had produced it. This is how a
+ * replay source feeds the hooks (`useReplaySource`). Does nothing when nobody subscribed.
+ */
+export function publishResult<R>(detector: object, result: R): void {
+  const set = listeners.get(detector) as Set<(result: R) => void> | undefined
+  if (set) for (const l of set) l(result)
+}

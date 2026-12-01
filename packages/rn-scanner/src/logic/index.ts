@@ -16,6 +16,7 @@ export {
   viewToFrame,
   visibleRegion,
 } from './coordinates'
+export { EDGE_MARGIN, measureQuadIn } from './measure'
 export { type Guidance, type GuideInput, guide } from './guidance'
 export {
   checkQuality,

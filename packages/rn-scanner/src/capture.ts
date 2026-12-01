@@ -100,10 +100,56 @@ async function uprightImage(photo: Photo): Promise<Image> {
 }
 
 /**
- * Takes a photo with `photoOutput`, finds the page on it with `detector` (by `options.redetect`,
- * falling back to `options.live`, then to the whole photo), straightens it and applies the filter, and saves the
- * upright photo and the page as temporary JPEG files. Decoding, detection, warping and encoding
- * run off the JS thread. The photo is disposed before returning.
+ * Finds the page on `image` with `detector` (by `options.redetect`, falling back to
+ * `options.live`, then to the whole image), straightens it, applies the filter, and saves the upright image and the page as
+ * temporary JPEG files. Detection, warping and encoding run off the JS thread. Does not dispose
+ * `image`. This is `capturePage` for an image that did not come from the camera, such as a
+ * replay source's.
+ *
+ * @param image An upright image (RGBA or BGRA pixels).
+ * @throws (rejects) when the image cannot be read or saved.
+ */
+export async function pageFromImage(
+  image: Image,
+  detector: DocumentDetector,
+  options: CaptureOptions,
+): Promise<Page> {
+  const size = { width: image.width, height: image.height }
+  const live = options.live ? frameQuadToPhoto(options.live.quad, options.live.frame, size) : null
+  const { quad, source } = await findPageQuad(
+    options.redetect ?? 'around-live',
+    options.margin ?? DEFAULT_REDETECT_MARGIN,
+    live,
+    async (crop) => {
+      const r = await detector.detectImage(image, crop)
+      return r.found ? r.quad : null
+    },
+  )
+  const [originalPath, croppedPath] = await Promise.all([
+    image.saveToTemporaryFileAsync('jpg', JPEG_QUALITY),
+    detector.warpImage(image, quad, options.filter).then(async ({ buffer, width, height }) => {
+      const page = await Images.loadFromRawPixelDataAsync({
+        buffer,
+        width,
+        height,
+        pixelFormat: 'RGBA',
+      })
+      return page.saveToTemporaryFileAsync('jpg', JPEG_QUALITY)
+    }),
+  ])
+  return {
+    originalUri: `file://${originalPath}`,
+    croppedUri: `file://${croppedPath}`,
+    quad,
+    filter: options.filter,
+    detectorId: options.detectorId,
+    quadSource: source,
+  }
+}
+
+/**
+ * Takes a photo with `photoOutput` and turns it into a page (see `pageFromImage`). The photo is
+ * disposed before returning.
  *
  * @throws (rejects) when the photo cannot be taken, read or saved.
  */
@@ -114,38 +160,7 @@ export async function capturePage(
 ): Promise<Page> {
   const photo = await photoOutput.capturePhoto({}, {})
   try {
-    const image = await uprightImage(photo)
-    const size = { width: image.width, height: image.height }
-    const live = options.live ? frameQuadToPhoto(options.live.quad, options.live.frame, size) : null
-    const { quad, source } = await findPageQuad(
-      options.redetect ?? 'around-live',
-      options.margin ?? DEFAULT_REDETECT_MARGIN,
-      live,
-      async (crop) => {
-        const r = await detector.detectImage(image, crop)
-        return r.found ? r.quad : null
-      },
-    )
-    const [originalPath, croppedPath] = await Promise.all([
-      image.saveToTemporaryFileAsync('jpg', JPEG_QUALITY),
-      detector.warpImage(image, quad, options.filter).then(async ({ buffer, width, height }) => {
-        const page = await Images.loadFromRawPixelDataAsync({
-          buffer,
-          width,
-          height,
-          pixelFormat: 'RGBA',
-        })
-        return page.saveToTemporaryFileAsync('jpg', JPEG_QUALITY)
-      }),
-    ])
-    return {
-      originalUri: `file://${originalPath}`,
-      croppedUri: `file://${croppedPath}`,
-      quad,
-      filter: options.filter,
-      detectorId: options.detectorId,
-      quadSource: source,
-    }
+    return await pageFromImage(await uprightImage(photo), detector, options)
   } finally {
     photo.dispose()
   }
