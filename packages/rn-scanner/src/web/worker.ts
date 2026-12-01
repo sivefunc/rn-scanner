@@ -14,6 +14,9 @@ import { checkModelShapes, createEngine, type Engine, failure, type Pixels } fro
 import type { Configured, WorkerMessage, WorkerRequest } from './protocol'
 
 let engine: Engine | null = null
+// The ONNX Runtime session behind `engine`. Its WebAssembly memory and WebGPU buffers are not
+// garbage-collected: a session that a newer model replaces is released explicitly.
+let current: { release(): Promise<void> } | null = null
 let queue: Promise<void> = Promise.resolve()
 // The id of the newest configure request that has arrived, set as it arrives (before the queue
 // reaches it): a configure that a newer one has superseded neither loads nor replaces `engine`,
@@ -113,12 +116,16 @@ async function configure(
     throw e
   }
   const { inputName, outputName } = model
+  const previous = current
+  current = session
   engine = createEngine(core, model, async (input, dims) => {
     const outputs = await session.run({ [inputName]: new ort.Tensor('float32', input, dims) })
     const data = outputs[outputName]?.data
     if (!(data instanceof Float32Array)) throw new Error(`no float output '${outputName}'`)
     return data
   })
+  // Requests run one at a time, so no detection is using the previous session now.
+  await previous?.release().catch(() => {})
   return { coreVersion: core.version, backend }
 }
 
