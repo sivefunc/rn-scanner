@@ -19,7 +19,7 @@ export interface Page {
   readonly quad: Quad
   /** The look applied to `croppedUri`. */
   readonly filter: PageFilter
-  /** The model that found the page: the manifest's `id@version`. */
+  /** What found the page: the model manifest's `id@version`, or `'apple-vision'` with that provider. */
   readonly detectorId: string
   /**
    * What produced `quad`: found around the live quad, found on the whole photo, the live quad
