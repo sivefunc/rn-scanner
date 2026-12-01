@@ -1,6 +1,6 @@
 # Benchmark
 
-Accuracy of a detector provider (a model package in `packages/models/`) on SmartDoc 2015, measured
+Accuracy of a detector provider (a model package in `packages/models/`) on two datasets, measured
 with the library's own pipeline: the web detector's engine (`createEngine`), the C++ core built
 to WebAssembly, and the model in `onnxruntime-web` on its wasm backend with one thread. Native
 platforms run the same core and the same model, so the accuracy holds for them too; the timings
@@ -25,12 +25,17 @@ bun run wasm:build                                     # the core, packages/rn-s
 # SmartDoc 2015 Challenge 1: every frame, or one in N of each clip.
 bun run bench --provider packages/models/docaligner-fastvit-t8 --dataset smartdoc \
   --smartdoc <dir> [--every N] --out <dir>
+
+# The synthetic set: 1000 scenes with a page and 200 with no document.
+bun run bench --provider packages/models/docaligner-fastvit-t8 --dataset synthetic \
+  [--every N] --out <dir>
 ```
 
 - `--provider`: the model package's folder (its `manifest.json` and model file). The file's
   sha256 must match the manifest.
 - `--smartdoc`: the extracted SmartDoc frames (see below).
-- `--every N`: keep one frame in N (frames 1, 1+N, ... of each clip). Default 1, every frame.
+- `--every N`: keep one frame in N (SmartDoc: frames 1, 1+N, ... of each clip; synthetic: seeds
+  0, N, 2N, ...). Default 1, every frame.
 - `--out`: where the per-frame CSV goes. Keep it outside the repository.
 
 Outputs:
@@ -42,8 +47,8 @@ Outputs:
   `meanJIByBackground`, `cornerErrPct` (p50, p95), `falsePositiveRate`, the model's sha256 and
   training data, the runtime and the date.
 
-The tests (`bun test tools/benchmark`) cover the metrics and the SmartDoc parser; they need
-neither the dataset nor the model.
+The tests (`bun test tools/benchmark`) cover the metrics, the SmartDoc parser and the synthetic
+scenes; they need neither the dataset nor the model.
 
 ## Metrics
 
@@ -59,8 +64,8 @@ neither the dataset nor the model.
   in the image instead gets a high JI but a large corner error on pages turned by about a quarter
   turn or more; SmartDoc's `background04` clips show the pages turned that way. The per-frame CSV
   shows it frame by frame.
-- **False-positive rate**: scenes with no document where a quad was reported, over those scenes.
-  `null` for SmartDoc, which has a page in every frame.
+- **False-positive rate** (synthetic set): scenes with no document where a quad was reported,
+  over those scenes. `null` for SmartDoc, which has a page in every frame.
 
 ## SmartDoc 2015 Challenge 1
 
@@ -82,7 +87,7 @@ backgrounds, each frame annotated with the page's four corners.
 **Training data.** DocAligner lists SmartDoc 2015 among its training data (see the model's
 manifest), so these frames may overlap the frames it learned from, and its SmartDoc score is not
 a measure on unseen data. The CLI prints this note for every model whose manifest names
-SmartDoc.
+SmartDoc. The synthetic set below is the measure nobody trained on.
 
 **Against DocAligner's own numbers.** DocAligner publishes SmartDoc 2015 scores for its models in
 its README (<https://github.com/DocsaidLab/DocAligner>); those are its numbers, not ours, and it
@@ -93,3 +98,23 @@ DocAligner's own post-processing, and the train/test overlap above.
 **Run time.** The full run (`--every 1`, 24,889 frames) of `docaligner-fastvit-t8` took
 62 minutes (3,740 s of wall time, 6.7 frames/s) on an Apple M1 Pro (on AC power), most of it in JPEG decoding
 (`jpeg-js`) and the model.
+
+## Synthetic set
+
+Procedural scenes (`src/synthetic.ts`, drawing in `src/render.ts`, shared with the example app's
+replay frames): no photographs and no readable text, so nothing in them is, or comes from, a real
+document, and no model has trained on them.
+
+- 1080 x 1440, the 3:4 portrait camera frame. Deterministic: a seed always gives the same pixels.
+- Seeds 0 to 999: one page with A4, US Letter, receipt (3:1) or ID-1 card proportions, covering
+  8 % to 92 % of the frame, turned 0 to 360 degrees, tilted 0 to 35 degrees, over one of four
+  backgrounds (`noise`, `wood`, `checker`, `gradient`), with an exposure gain of 0.3 to 1.2 and a
+  Gaussian blur of sigma 0 to 3 px. A page that would leave the frame is drawn again.
+- Seeds 1000 to 1199: the background alone, for the false-positive rate.
+- The JI reference of a page is its own rectangle at a height of 1000 (width 1000 / aspect).
+  `meanJIByBackground` groups by background kind.
+- Pages are turned all the way round, so the corner error of a model that labels corners by
+  their position in the image (see Metrics) mostly measures that labeling, not localization.
+
+**Run time.** The full synthetic set (1200 scenes) of `docaligner-fastvit-t8` took 7.5 minutes
+(450 s of wall time, 2.7 scenes/s) on the same machine; drawing a scene takes longer than the model.

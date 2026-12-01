@@ -4,6 +4,8 @@
 //
 //   bun run bench --provider packages/models/docaligner-fastvit-t8 --dataset smartdoc \
 //     --smartdoc <dir> [--every N] --out <dir>
+//   bun run bench --provider packages/models/docaligner-fastvit-t8 --dataset synthetic \
+//     [--every N] --out <dir>
 
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -13,6 +15,7 @@ import jpeg from 'jpeg-js'
 import { aggregate, cornerErrorPct, type FrameScore, jaccardSmartDoc, type Quad4 } from './metrics'
 import { createBenchPipeline, type Pixels, RUNTIME } from './pipeline'
 import { loadSmartDoc } from './smartdoc'
+import { drawScene, EMPTY_SEEDS, PAGE_SEEDS, renderScene } from './synthetic'
 
 /** One frame to measure: its pixels, and its document when it has one. */
 interface BenchFrame {
@@ -44,7 +47,8 @@ export interface BenchSummary {
 }
 
 const USAGE = `Usage:
-  bun run bench --provider <model package dir> --dataset smartdoc --smartdoc <dir> [--every N] --out <dir>`
+  bun run bench --provider <model package dir> --dataset smartdoc --smartdoc <dir> [--every N] --out <dir>
+  bun run bench --provider <model package dir> --dataset synthetic [--every N] --out <dir>`
 
 const { values: args } = parseArgs({
   options: {
@@ -92,6 +96,27 @@ switch (args.dataset) {
     for await (const f of loadSmartDoc(resolve(args.smartdoc), every)) {
       frames.push({ ...f, pixels: () => readJpeg(f.path) })
     }
+    break
+  }
+  case 'synthetic': {
+    dataset = 'synthetic'
+    const add = (first: number, count: number, kind: 'page' | 'empty') => {
+      for (let seed = first; seed < first + count; seed += every) {
+        // The quad and parameters without the pixels; `renderScene` draws the same scene.
+        const { quad, params } = drawScene(seed, kind)
+        frames.push({
+          id: `${kind}/${String(seed).padStart(4, '0')}`,
+          background: params.background,
+          gt: quad,
+          // The JI reference: the page's own rectangle at a height of 1000.
+          docW: quad ? 1000 / params.aspect : 0,
+          docH: 1000,
+          pixels: async () => renderScene(seed, kind).pixels,
+        })
+      }
+    }
+    add(PAGE_SEEDS.first, PAGE_SEEDS.count, 'page')
+    add(EMPTY_SEEDS.first, EMPTY_SEEDS.count, 'empty')
     break
   }
   default:
