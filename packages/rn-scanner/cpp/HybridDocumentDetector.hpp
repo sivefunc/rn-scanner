@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <rnscanner/preprocess.hpp>
 #include <rnscanner/types.hpp>
 #include <string>
@@ -19,10 +20,10 @@ namespace margelo::nitro::rnscanner {
 /// created from JavaScript by `createDocumentDetector()`, `loadDetector()` or
 /// `useDocumentDetector()`. Default-constructible, as Nitro autolinking requires.
 ///
-/// Threading: every member may be called from any thread. `configure` and `detectImage` run on
-/// Nitro's thread pool. Camera frames go from `enqueue` (camera thread) through a one-slot
-/// mailbox to a worker `std::thread`, started by `configure` and joined by `release` and the
-/// destructor. Detections hold a mutex, so they run one at a time over the model's tensors.
+/// Threading: every member may be called from any thread. `configure`, `detectImage` and
+/// `warpImage` run on Nitro's thread pool. Camera frames go from `enqueue` (camera thread) through
+/// a one-slot mailbox to a worker `std::thread`, started by `configure` and joined by `release` and
+/// the destructor. Detections hold a mutex, so they run one at a time over the model's tensors.
 ///
 /// Inside this namespace `rnscanner::` names this namespace, not the core's: refer to the core as
 /// `::rnscanner::`.
@@ -40,9 +41,18 @@ class HybridDocumentDetector : public HybridDocumentDetectorSpec {
   std::shared_ptr<Promise<void>> configure(const DetectorModel& model,
                                            const std::string& modelPath) override;
 
-  /// Detects the document in an upright image, off the calling thread. Never rejects.
+  /// Detects the document in an upright image, off the calling thread, feeding the model `crop`
+  /// (normalized, clamped to the image) or the whole image. Never rejects.
   std::shared_ptr<Promise<FrameResult>> detectImage(
-      const std::shared_ptr<margelo::nitro::image::HybridImageSpec>& image) override;
+      const std::shared_ptr<margelo::nitro::image::HybridImageSpec>& image,
+      const std::optional<Rect>& crop) override;
+
+  /// Straightens the quad of an upright image into a new RGBA buffer and applies the filter, on
+  /// Nitro's thread pool. Needs no model and takes no lock. Rejects when the pixels cannot be read
+  /// or the quad is not valid.
+  std::shared_ptr<Promise<WarpedImage>> warpImage(
+      const std::shared_ptr<margelo::nitro::image::HybridImageSpec>& image,
+      const std::tuple<Point, Point, Point, Point>& quad, PageFilter filter) override;
 
   /// Camera thread: copies the frame's planes into the mailbox unless it is busy or closed.
   /// Returns whether the frame was taken. Does not throw.
@@ -78,9 +88,13 @@ class HybridDocumentDetector : public HybridDocumentDetectorSpec {
     ::rnscanner::Rotation rotation;
     ::rnscanner::Rect bounds;
     ::rnscanner::Plane luma;
+    /// What the model sees; unset: `bounds` if the manifest crops to the visible region, else the
+    /// whole image.
+    std::optional<::rnscanner::Rect> crop = std::nullopt;
   };
 
-  FrameResult detect(margelo::nitro::image::HybridImageSpec& image);
+  FrameResult detect(margelo::nitro::image::HybridImageSpec& image,
+                     const std::optional<Rect>& crop);
   /// Runs the model and the measurements on `in`, writing every field of `out` but `frame`.
   /// Locks `mutex_`. Allocation-free once `out` has held a result (error results allocate).
   void analyze(const Input& in, FrameResult& out);

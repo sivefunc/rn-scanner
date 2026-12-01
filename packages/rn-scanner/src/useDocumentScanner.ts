@@ -54,7 +54,7 @@ export function useDocumentScanner(
       const { view } = latest.current
       const region =
         view && view.width > 0 && view.height > 0
-          ? visibleRegion(result.frame, view, view.mode, result.frame.mirrored)
+          ? visibleRegion(result.frame, view, view.mode, result.frame.mirrored, view.preview)
           : WHOLE_FRAME
       if (!sameRect(region, applied) && region.w > 0 && region.h > 0) {
         detector.setVisibleRegion(region)

@@ -145,6 +145,20 @@ describe('createScanner', () => {
     expect(state.viewQuad?.[0].y).toBeCloseTo(0.2 * 720, 6)
   })
 
+  test('viewQuad follows the preview stream when its aspect differs from the frame', () => {
+    // 720x1280 frame, 1280x960 preview, 400x500 view (cover): the preview is 400x533.33 with
+    // top -16.67, and the frame is its middle 720 of 960 columns: x = 50 + 300 fx.
+    const view = {
+      width: 400,
+      height: 500,
+      mode: 'cover',
+      preview: { width: 1280, height: 960 },
+    } as const
+    const { state } = createScanner().push(result(0), { view })
+    expect(state.viewQuad?.[0].x).toBeCloseTo(50 + 0.2 * 300, 6)
+    expect(state.viewQuad?.[0].y).toBeCloseTo(-50 / 3 + 0.2 * (1600 / 3), 6)
+  })
+
   // N3 of the plan 1 re-review: the capture could fire on an update where the detector found
   // nothing, with the previous quad.
   test('a missed detection never fires; the next found one does', () => {

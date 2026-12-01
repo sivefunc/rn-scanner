@@ -8,7 +8,14 @@ export {
   type CaptureState,
   createAutoCapture,
 } from './autoCapture'
-export { type FitMode, frameToView, type Size, viewToFrame, visibleRegion } from './coordinates'
+export {
+  type FitMode,
+  frameQuadToPhoto,
+  frameToView,
+  type Size,
+  viewToFrame,
+  visibleRegion,
+} from './coordinates'
 export { type Guidance, type GuideInput, guide } from './guidance'
 export {
   checkQuality,
@@ -23,3 +30,10 @@ export {
   type Stabilizer,
   type StabilizerOptions,
 } from './stabilizer'
+export {
+  cropAround,
+  DEFAULT_REDETECT_MARGIN,
+  findPageQuad,
+  type QuadSource,
+  type RedetectMode,
+} from './redetect'

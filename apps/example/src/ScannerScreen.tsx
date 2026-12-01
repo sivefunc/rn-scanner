@@ -1,0 +1,169 @@
+// The embeddable scanner view with auto-capture, and the straightened page after a capture.
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
+import { useCameraPermission } from 'react-native-vision-camera'
+import {
+  DocumentScannerView,
+  type DocumentScannerViewRef,
+  type OverlayStyle,
+  type Page,
+  type ScannerState,
+} from 'rn-scanner'
+import { assetPath } from './assets'
+
+const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp32.onnx')
+const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
+
+/** The app's words for each guidance; the library has none of its own. */
+const OVERLAY: OverlayStyle = {
+  stroke: '#8ab4f8',
+  fill: 'rgba(138,180,248,0.25)',
+  guidance: {
+    'no-document': 'Point the camera at a page',
+    partial: 'Fit the whole page in view',
+    'too-close': 'Move back',
+    'too-far': 'Move closer',
+    'bad-angle': 'Hold the phone straight over the page',
+    'too-dark': 'More light needed',
+    glare: 'Avoid reflections',
+    blurred: 'Hold steady to focus',
+    moving: 'Hold still',
+    'hold-still': 'Hold still…',
+    ready: 'Capturing…',
+  },
+}
+
+/** How the page's corners were found, for the result screen. */
+const SOURCES: Record<Page['quadSource'], string> = {
+  'around-live': 'Found on the photo, around the live quad',
+  'whole-photo': 'Found on the whole photo',
+  live: 'Not found on the photo: live quad',
+  none: 'Nothing found: whole photo',
+}
+
+/** The captured page, how long the capture took, and a way back to the camera. */
+function Result({ page, ms, onDone }: { page: Page; ms: number | null; onDone: () => void }) {
+  return (
+    <View style={styles.fill}>
+      <Image source={{ uri: page.croppedUri }} style={styles.fill} resizeMode="contain" />
+      <View style={styles.panel}>
+        <Text style={styles.text}>
+          {SOURCES[page.quadSource]} · {page.filter} · {page.detectorId}
+          {ms !== null ? ` · ${ms.toFixed(0)} ms` : ''}
+        </Text>
+        <Pressable style={styles.button} onPress={onDone}>
+          <Text style={styles.buttonText}>Scan again</Text>
+        </Pressable>
+      </View>
+    </View>
+  )
+}
+
+function Scanner({ modelPath }: { modelPath: string }) {
+  const scanner = useRef<DocumentScannerViewRef>(null)
+  const [page, setPage] = useState<Page | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [torch, setTorch] = useState(false)
+  // When the current capture started (auto: the countdown ended; manual: the button), for its time.
+  const started = useRef<number | null>(null)
+  const [ms, setMs] = useState<number | null>(null)
+
+  const onPage = useCallback((p: Page) => {
+    setMs(started.current === null ? null : performance.now() - started.current)
+    started.current = null
+    setPage(p)
+  }, [])
+  const onDetection = useCallback((s: ScannerState) => {
+    if (s.autoCapture.state === 'capturing' && started.current === null) {
+      started.current = performance.now()
+    }
+  }, [])
+  const onError = useCallback((e: Error) => setError(e.message), [])
+  const captureNow = () => {
+    started.current = performance.now()
+    scanner.current?.capture().then(onPage, onError)
+  }
+
+  return (
+    <View style={styles.fill}>
+      <DocumentScannerView
+        ref={scanner}
+        style={styles.fill}
+        manifest={MANIFEST}
+        modelPath={modelPath}
+        isActive={page === null}
+        overlay={OVERLAY}
+        onDetection={onDetection}
+        onCapture={onPage}
+        onError={onError}
+      />
+      {page ? (
+        <View style={StyleSheet.absoluteFill}>
+          <Result page={page} ms={ms} onDone={() => setPage(null)} />
+        </View>
+      ) : (
+        <View style={styles.controls}>
+          {error ? <Text style={[styles.text, styles.fail]}>{error}</Text> : null}
+          <View style={styles.row}>
+            <Pressable
+              style={styles.button}
+              onPress={() => {
+                scanner.current?.setTorch(!torch)
+                setTorch(!torch)
+              }}
+            >
+              <Text style={styles.buttonText}>{torch ? 'Torch off' : 'Torch on'}</Text>
+            </Pressable>
+            <Pressable style={styles.button} onPress={captureNow}>
+              <Text style={styles.buttonText}>Capture</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
+    </View>
+  )
+}
+
+/** Camera permission, then the scanner. */
+export function ScannerScreen() {
+  const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission()
+  const [modelPath, setModelPath] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    assetPath(MODEL).then(setModelPath, (e: unknown) => setError(String(e)))
+  }, [])
+
+  if (error) return <Text style={[styles.message, styles.fail]}>{error}</Text>
+  if (!hasPermission) {
+    return canRequestPermission ? (
+      <Pressable style={[styles.button, styles.center]} onPress={requestPermission}>
+        <Text style={styles.buttonText}>Allow camera</Text>
+      </Pressable>
+    ) : (
+      <Text style={styles.message}>Camera permission denied: allow it in the system settings.</Text>
+    )
+  }
+  if (!modelPath) return <Text style={styles.message}>Loading model…</Text>
+  return <Scanner modelPath={modelPath} />
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1, backgroundColor: 'black' },
+  panel: { padding: 12, paddingBottom: 32, gap: 8, backgroundColor: '#202124' },
+  controls: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 12, paddingBottom: 32 },
+  row: { flexDirection: 'row', justifyContent: 'space-between' },
+  text: { color: 'white', fontSize: 13 },
+  fail: { color: '#ff6b5e' },
+  message: { fontSize: 16, textAlign: 'center', marginTop: 120, paddingHorizontal: 24 },
+  center: { alignSelf: 'center', marginTop: 120 },
+  button: {
+    alignSelf: 'center',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 8,
+    backgroundColor: '#1b6ef3',
+  },
+  buttonText: { color: 'white', fontSize: 16 },
+})

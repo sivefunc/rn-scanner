@@ -17,6 +17,7 @@ namespace margelo::nitro::rnscanner {
       prototype.registerHybridGetter("coreVersion", &HybridDocumentDetectorSpec::getCoreVersion);
       prototype.registerHybridMethod("configure", &HybridDocumentDetectorSpec::configure);
       prototype.registerHybridMethod("detectImage", &HybridDocumentDetectorSpec::detectImage);
+      prototype.registerHybridMethod("warpImage", &HybridDocumentDetectorSpec::warpImage);
       prototype.registerHybridMethod("enqueue", &HybridDocumentDetectorSpec::enqueue);
       prototype.registerHybridMethod("setOnResult", &HybridDocumentDetectorSpec::setOnResult);
       prototype.registerHybridMethod("setVisibleRegion", &HybridDocumentDetectorSpec::setVisibleRegion);

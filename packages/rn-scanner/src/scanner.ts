@@ -17,6 +17,7 @@ import {
   type QualityChecks,
   type QualityPreset,
   type QualityThresholds,
+  type Size,
   type Stabilizer,
 } from './logic'
 import { holdMsFor } from './logic/autoCapture'
@@ -83,8 +84,18 @@ export interface ScannerOptions {
    * picture, then call `reset` (or unmount): until then `autoCapture.state` stays `capturing`.
    */
   readonly onCapture?: () => void
-  /** The view that shows the camera, for `viewQuad`: its size in pixels and how the frame fills it. */
-  readonly view?: { readonly width: number; readonly height: number; readonly mode: FitMode }
+  /**
+   * The view that shows the camera, for `viewQuad`: its size in pixels, how the camera image fills
+   * it, and the size of the preview stream it shows when known (VisionCamera's
+   * `previewOutput.currentResolution`, either orientation). Give `preview` whenever the preview is
+   * a separate stream: its aspect ratio often differs from the frames' (see `frameToView`).
+   */
+  readonly view?: {
+    readonly width: number
+    readonly height: number
+    readonly mode: FitMode
+    readonly preview?: Size
+  }
 }
 
 /** Milliseconds of detections that stability is measured over, before the clamp to the hold. */
@@ -211,7 +222,7 @@ export function createScanner(): Scanner {
           displayQuad: display,
           viewQuad: view
             ? (display.map((p) =>
-                frameToView(p, result.frame, view, view.mode, result.frame.mirrored),
+                frameToView(p, result.frame, view, view.mode, result.frame.mirrored, view.preview),
               ) as unknown as Quad)
             : null,
           confidence: result.confidence,

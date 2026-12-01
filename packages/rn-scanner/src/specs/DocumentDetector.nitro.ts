@@ -72,6 +72,23 @@ export interface FrameResult extends DetectionResult {
 }
 
 /**
+ * Look of a straightened page: `color` stretches each channel's contrast (whitens the paper,
+ * removes a color cast), `gray` is BT.601 luma, `bw` black ink on white from an adaptive
+ * threshold that tolerates shadows.
+ */
+export type PageFilter = 'color' | 'gray' | 'bw'
+
+/** A straightened page: 8-bit RGBA pixels, rows of `width * 4` bytes, no padding. */
+export interface WarpedImage {
+  /** `width * height * 4` bytes, R, G, B, A in memory order; alpha is 255. */
+  readonly buffer: ArrayBuffer
+  /** Width in pixels. */
+  readonly width: number
+  /** Height in pixels. */
+  readonly height: number
+}
+
+/**
  * The parts of a validated model manifest the native detector needs (`ModelManifest`, flattened).
  * Built by `loadDetector`; not meant to be written by hand.
  */
@@ -119,11 +136,29 @@ export interface DocumentDetector extends HybridObject<{ ios: 'c++'; android: 'c
 
   /**
    * Finds the document in a still image, off the JS thread. The image's pixels are taken as
-   * upright, and all of it is fed to the model. Never rejects: problems come back as `error`.
+   * upright. Never rejects: problems come back as `error`.
    *
    * @param image An image of `react-native-nitro-image` with RGBA or BGRA pixels.
+   * @param crop  The part of the image fed to the model, normalized 0..1 (clamped to the image);
+   *              default the whole image. Cropping to the page's surroundings finds pages that
+   *              are small in a large photo. The quad is still normalized in the whole image, and
+   *              metrics are measured against the whole image.
    */
-  detectImage(image: Image): Promise<FrameResult>
+  detectImage(image: Image, crop?: Rect): Promise<FrameResult>
+
+  /**
+   * Cuts the quad out of a still image, straightens it and applies `filter`, off the JS thread.
+   * The output is as large as the quad's longer opposite edges, in the image's pixels. Needs no
+   * model. Load the result with `Images.loadFromRawPixelData` of `react-native-nitro-image`
+   * (pixel format `RGBA`) to save or show it.
+   *
+   * @param image  An upright image of `react-native-nitro-image` with RGBA or BGRA pixels.
+   * @param quad   Corners TL, TR, BR, BL of the page, normalized 0..1 in `image`, clockwise.
+   * @param filter The look of the page.
+   * @throws (rejects) when the pixels cannot be read or the quad is not valid (not finite, not
+   *         convex, or counter-clockwise).
+   */
+  warpImage(image: Image, quad: Quad, filter: PageFilter): Promise<WarpedImage>
 
   /**
    * Hands a camera frame to the detector. Call it from the frame output's worklet, then dispose

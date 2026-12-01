@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { LiveDebugScreen } from './src/LiveDebugScreen'
+import { ScannerScreen } from './src/ScannerScreen'
 import { SelfTestScreen } from './src/SelfTestScreen'
 
-const SCREENS = { selfTest: 'Self-test', live: 'Live camera' } as const
+const SCREENS = { selfTest: 'Self-test', live: 'Live camera', scanner: 'Scanner' } as const
 type Screen = keyof typeof SCREENS
 
-/** The example app: the native parity self-test and the live camera debug view. */
+/** The example app: the native parity self-test, the live camera debug view and the scanner. */
 export default function App() {
   const [screen, setScreen] = useState<Screen>('selfTest')
   return (
@@ -23,7 +24,13 @@ export default function App() {
         ))}
       </View>
       <View style={styles.fill}>
-        {screen === 'live' ? <LiveDebugScreen /> : <SelfTestScreen />}
+        {screen === 'live' ? (
+          <LiveDebugScreen />
+        ) : screen === 'scanner' ? (
+          <ScannerScreen />
+        ) : (
+          <SelfTestScreen />
+        )}
       </View>
     </View>
   )

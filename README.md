@@ -15,17 +15,18 @@ detection core is C++, shared across platforms and compiled to WebAssembly for t
 The foundation (plan 1) is done and tested on desktop and in CI. The native module runs on the
 Android emulator (example app in `apps/example`); it has not been checked on a phone yet.
 
-| Part                                   | Where                                                                          | State                                                                                            |
-| -------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| C++ core: preprocess, decode, geometry | `cpp/core`                                                                     | Done. Host tests, sanitizers in CI                                                               |
-| C++ core: photometrics, warp, enhance  | `cpp/core`                                                                     | Done                                                                                             |
-| The same core as WebAssembly           | `cpp/core/wasm`, `packages/rn-scanner/src/web`                                 | Done. Same results as the native build (parity test)                                             |
-| Model manifest and DocAligner package  | `packages/rn-scanner/src/manifest.ts`, `packages/models/docaligner-fastvit-t8` | Done. End-to-end test on a real photo                                                            |
-| Decision layer (TypeScript)            | `packages/rn-scanner/src/logic`                                                | Done: stabilizer, quality, guidance, auto-capture, coordinates                                   |
-| Native module (Nitro, iOS/Android)     | `packages/rn-scanner/cpp`, `packages/rn-scanner/src`                           | Android: `detectImage(image)` and live frames (`useDocumentDetector`), on the emulator; iOS next |
-| Scanner hook (headless)                | `packages/rn-scanner/src/useDocumentScanner.ts`                                | `useDocumentScanner`: quad in view pixels, guidance, auto-capture. Tested; not yet on a device   |
-| View, web camera                       |                                                                                | Plan 2                                                                                           |
-| Benchmark, providers list, release     |                                                                                | Plan 3                                                                                           |
+| Part                                   | Where                                                                          | State                                                                                                |
+| -------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| C++ core: preprocess, decode, geometry | `cpp/core`                                                                     | Done. Host tests, sanitizers in CI                                                                   |
+| C++ core: photometrics, warp, enhance  | `cpp/core`                                                                     | Done                                                                                                 |
+| The same core as WebAssembly           | `cpp/core/wasm`, `packages/rn-scanner/src/web`                                 | Done. Same results as the native build (parity test)                                                 |
+| Model manifest and DocAligner package  | `packages/rn-scanner/src/manifest.ts`, `packages/models/docaligner-fastvit-t8` | Done. End-to-end test on a real photo                                                                |
+| Decision layer (TypeScript)            | `packages/rn-scanner/src/logic`                                                | Done: stabilizer, quality, guidance, auto-capture, coordinates                                       |
+| Native module (Nitro, iOS/Android)     | `packages/rn-scanner/cpp`, `packages/rn-scanner/src`                           | Android: `detectImage(image)` and live frames (`useDocumentDetector`), on the emulator; iOS next     |
+| Scanner hook (headless)                | `packages/rn-scanner/src/useDocumentScanner.ts`                                | `useDocumentScanner`: quad in view pixels, guidance, auto-capture. Tested; not yet on a device       |
+| Scanner view and capture               | `packages/rn-scanner/src/DocumentScannerView.tsx`, `capture.ts`                | `<DocumentScannerView>`: camera, overlay, auto-capture, photo to straightened page. Android emulator |
+| Web camera                             |                                                                                | Plan 2                                                                                               |
+| Benchmark, providers list, release     |                                                                                | Plan 3                                                                                               |
 
 ## How detection works
 

@@ -2,7 +2,12 @@
 // native detector, and the latest result as React state (iOS and Android).
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { type CameraFrameOutput, type Frame, useFrameOutput } from 'react-native-vision-camera'
+import {
+  type CameraFrameOutput,
+  CommonResolutions,
+  type Frame,
+  useFrameOutput,
+} from 'react-native-vision-camera'
 import { createDocumentDetector, type DetectorOptions, detectorModel } from './detector'
 import type { ModelManifest } from './manifest'
 import { subscribeToResults } from './resultListeners'
@@ -11,9 +16,14 @@ import type { DocumentDetector, FrameResult } from './specs/DocumentDetector.nit
 /**
  * Frame output options. A module constant: VisionCamera rebuilds the camera session when an
  * option's identity changes. YUV is what the detector reads (Android YUV_420_888, iOS NV12) and
- * the cheapest format the camera delivers.
+ * the cheapest format the camera delivers. 4:3 (768x1024), the sensor's own aspect and the one
+ * Android gives the preview, so the frames show what the preview shows; VisionCamera's default
+ * is 16:9 (HD_16_9), which on the emulator showed a different field than the 4:3 preview.
  */
-const FRAME_OUTPUT_OPTIONS = { pixelFormat: 'yuv' } as const
+const FRAME_OUTPUT_OPTIONS = {
+  pixelFormat: 'yuv',
+  targetResolution: CommonResolutions.HD_4_3,
+} as const
 
 /** Options of `useDocumentDetector`. */
 export interface UseDocumentDetectorOptions extends DetectorOptions {
