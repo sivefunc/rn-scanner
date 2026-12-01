@@ -1,0 +1,37 @@
+{
+  "id": "docaligner-lcnet050",
+  "version": "1.0.0",
+  "file": "lcnet050_p_multi_decoder_l3_d64_256_fp32.onnx",
+  "sha256": "32d186080ce16442674d4c0eaaaaac878eea289b56a8d1284f05fff1ff42e220",
+  "url": "https://github.com/sivefunc/rn-scanner/releases/download/models-docaligner-lcnet050-v1/lcnet050_p_multi_decoder_l3_d64_256_fp32.onnx",
+  "format": "onnx",
+  "license": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "source": "https://docsaid.org/en/licensing"
+  },
+  "trainingData": "SmartDoc 2015, MIDV-500/2019/2020, CORD, synthetic (per DocAligner docs; not covered by the weights license)",
+  "input": {
+    "name": "img",
+    "width": 256,
+    "height": 256,
+    "layout": "NCHW",
+    "channels": "BGR",
+    "scale": 0.00392156862745098,
+    "mean": [0, 0, 0],
+    "std": [1, 1, 1],
+    "resize": "stretch",
+    "pad": 0,
+    "crop": "visible-preview"
+  },
+  "output": {
+    "kind": "coords",
+    "name": "points",
+    "layout": "xy",
+    "order": ["TL", "TR", "BR", "BL"],
+    "presence": {
+      "name": "has_obj",
+      "threshold": 0.5
+    }
+  }
+}

@@ -16,6 +16,8 @@ import { loadCore } from './web/loadCore'
 
 const modelDir = new URL('../../models/docaligner-fastvit-t8/', import.meta.url)
 const manifest = parseManifest(await Bun.file(new URL('manifest.json', modelDir)).json())
+const { output, decoder } = manifest
+if (output.kind !== 'heatmap' || !decoder) throw new Error(`${manifest.id} is not a heatmap model`)
 const modelPath = fileURLToPath(new URL(manifest.file, modelDir))
 const wasmPath = fileURLToPath(new URL('../wasm/core.wasm', import.meta.url))
 
@@ -69,7 +71,6 @@ describe.skipIf(missing.length > 0)(`end to end with ${manifest.id}`, async () =
 
   /** Runs the whole pipeline on an image; corners are normalized to it. */
   const detect = async (img: Image, input: InputSpec = manifest.input) => {
-    const { output } = manifest
     const { tensor, transform } = core.preprocessRgba(img.data, img.width, img.height, input)
     const dims =
       input.layout === 'NCHW'
@@ -79,7 +80,7 @@ describe.skipIf(missing.length > 0)(`end to end with ${manifest.id}`, async () =
     const heatmaps = (await session.run(feeds))[output.name]?.data
     if (!(heatmaps instanceof Float32Array)) throw new Error(`no float output '${output.name}'`)
     const [, h, w] = output.shape
-    return core.decodeHeatmaps(heatmaps, h, w, manifest.decoder.threshold, transform)
+    return core.decodeHeatmaps(heatmaps, h, w, decoder.threshold, transform)
   }
 
   test('finds the document within 3% of the image diagonal of each annotated corner', async () => {
@@ -113,7 +114,7 @@ describe.skipIf(missing.length > 0)(`end to end with ${manifest.id}`, async () =
 
   test('finds nothing confident on a photo without a document', async () => {
     const d = await detect(await load('table-no-document.jpg'))
-    expect(!d.found || d.confidence < manifest.decoder.threshold).toBe(true)
+    expect(!d.found || d.confidence < decoder.threshold).toBe(true)
   })
 
   // On the 1280 px photo the other channel order finds the page too, so this runs on a 640 px

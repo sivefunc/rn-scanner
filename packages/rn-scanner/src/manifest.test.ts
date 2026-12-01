@@ -67,4 +67,57 @@ describe('parseManifest', () => {
       expect(fieldOf(() => parseManifest(withField(field, value)))).toBe(field)
     }
   })
+
+  test('a heatmap model needs decoder.threshold', () => {
+    expect(fieldOf(() => parseManifest(without('decoder')))).toBe('decoder')
+  })
+
+  describe('coords output', () => {
+    const points = {
+      kind: 'coords',
+      name: 'points',
+      layout: 'xy',
+      order: ['TL', 'TR', 'BR', 'BL'],
+      presence: { name: 'has_obj', threshold: 0.5 },
+    }
+    /** The DocAligner manifest with `output` replaced and no `decoder`. */
+    const coords = (output: Record<string, unknown>): unknown => {
+      const copy = structuredClone(docaligner) as Record<string, unknown>
+      delete copy.decoder
+      copy.output = output
+      return copy
+    }
+
+    test('is accepted, with or without a presence output', () => {
+      expect(parseManifest(coords(points)).output).toEqual(points as never)
+      const { presence: _, ...bare } = points
+      expect(parseManifest(coords(bare)).output).toEqual(bare as never)
+      expect(parseManifest(coords(points)).decoder).toBeUndefined()
+    })
+
+    test('refuses an order that is not a permutation of the four corners', () => {
+      const orders: unknown[] = [
+        ['TL', 'TR', 'BR', 'TR'],
+        ['TL', 'TR', 'BR'],
+        ['TL', 'TR', 'BR', 'BL', 'TL'],
+        ['TL', 'TR', 'BR', 'XX'],
+        'TL,TR,BR,BL',
+        undefined,
+      ]
+      for (const order of orders) {
+        expect(fieldOf(() => parseManifest(coords({ ...points, order })))).toBe('output.order')
+      }
+    })
+
+    test('refuses a bad layout or presence', () => {
+      expect(fieldOf(() => parseManifest(coords({ ...points, layout: 'x,y' })))).toBe(
+        'output.layout',
+      )
+      const presence = (p: unknown) =>
+        fieldOf(() => parseManifest(coords({ ...points, presence: p })))
+      expect(presence({ name: 'has_obj', threshold: 1.5 })).toBe('output.presence.threshold')
+      expect(presence({ threshold: 0.5 })).toBe('output.presence.name')
+      expect(presence('has_obj')).toBe('output.presence')
+    })
+  })
 })

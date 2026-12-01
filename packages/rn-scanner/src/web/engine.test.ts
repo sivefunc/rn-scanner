@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 import jpeg from 'jpeg-js'
 import * as ort from 'onnxruntime-web'
 import { detectorModel } from '../detectorModel'
-import { parseManifest } from '../manifest'
+import { type CoordsOutput, type ModelManifest, parseManifest } from '../manifest'
 import type { Point, Quad } from '../types'
 import { checkModelShapes, createEngine, type Pixels, type RunModel } from './engine'
 import { loadCore } from './loadCore'
@@ -28,6 +28,12 @@ if (missing.length > 0) {
   const message = `The web engine test needs ${missing.join(' and ')}`
   if (process.env.REQUIRE_MODEL) throw new Error(message)
   console.warn(`Skipping the web engine test. ${message}.`)
+}
+
+/** The test model's manifest with a `coords` output instead (only for faked runs). */
+function asCoords(output: CoordsOutput): ModelManifest {
+  const { decoder: _heatmapOnly, ...rest } = manifest
+  return { ...rest, output }
 }
 
 /** Tolerance of the plan's parity rule, normalized per corner coordinate. */
@@ -46,7 +52,7 @@ describe.skipIf(missing.length > 0)('web detector pipeline', async () => {
     const out = await session.run({ [model.inputName]: new ort.Tensor('float32', input, dims) })
     const data = out[model.outputName]?.data
     if (!(data instanceof Float32Array)) throw new Error('no float output')
-    return data
+    return { [model.outputName]: data }
   }
   const engine = ready ? createEngine(core, model, run) : (undefined as never)
 
@@ -145,6 +151,63 @@ describe.skipIf(missing.length > 0)('web detector pipeline', async () => {
     expect(r.timings.preprocessMs).toBeGreaterThan(0)
   })
 
+  // A coordinate model, faked: the pipeline decodes its named outputs with the manifest's order.
+  describe('coords output', () => {
+    const coords = detectorModel(
+      asCoords({
+        kind: 'coords',
+        name: 'points',
+        layout: 'xy',
+        order: ['TL', 'BL', 'BR', 'TR'],
+        presence: { name: 'has_obj', threshold: 0.5 },
+      }),
+    )
+    // TL, BL, BR, TR of a rectangle in the model input.
+    const points = new Float32Array([0.2, 0.1, 0.2, 0.9, 0.8, 0.9, 0.8, 0.1])
+    const fake =
+      (presence: number): RunModel =>
+      async () => ({ points, has_obj: new Float32Array([presence]) })
+
+    test('the detector model carries the kind, order and presence', () => {
+      expect(coords).toMatchObject({
+        outputKind: 'coords',
+        outputName: 'points',
+        presenceName: 'has_obj',
+        threshold: 0.5,
+        cornerOrder: ['TL', 'BL', 'BR', 'TR'],
+        yx: false,
+      })
+    })
+
+    test('a present page comes out as TL, TR, BR, BL in the image', async () => {
+      const r = await createEngine(core, coords, fake(0.9)).detectImage(photo)
+      expect(r.error).toBeUndefined()
+      expect(r.found).toBe(true)
+      expect(r.confidence).toBeCloseTo(0.9, 6)
+      expect(r.peaks.length).toBe(4)
+      // Stretched over the whole photo, so input coordinates are image coordinates.
+      const want = [0.2, 0.1, 0.8, 0.1, 0.8, 0.9, 0.2, 0.9]
+      const got = (r.quad as Quad).flatMap((p) => [p.x, p.y])
+      got.forEach((v, i) => {
+        expect(v).toBeCloseTo(want[i] ?? 0, 6)
+      })
+      expect(r.metrics?.coverage).toBeCloseTo(0.48, 3)
+    })
+
+    test('a low presence is not found, even when the points form a quad', async () => {
+      const r = await createEngine(core, coords, fake(0.3)).detectImage(photo)
+      expect(r.found).toBe(false)
+      expect(r.quad).toBeNull()
+      expect(r.confidence).toBeCloseTo(0.3, 6)
+    })
+
+    test('a missing output becomes an error result', async () => {
+      const r = await createEngine(core, coords, async () => ({ points })).detectImage(photo)
+      expect(r.error).toBe("the model returned no output 'has_obj'")
+      expect(r.found).toBe(false)
+    })
+  })
+
   test('warpImage straightens the page into an opaque image', () => {
     const page = engine.warpImage(photo, expected.quad as unknown as Quad, 'gray')
     // The longer of each pair of opposite edges, in pixels: about 588 by 393 here.
@@ -189,5 +252,29 @@ describe('checkModelShapes', () => {
     expect(() => checkModelShapes(model, ...meta(input, [1, 4, 128]))).toThrow(/shape/)
     expect(() => checkModelShapes(model, [], meta(input, output)[1])).toThrow(/no input/)
     expect(() => checkModelShapes(model, meta(input, output)[0], [])).toThrow(/no output/)
+  })
+
+  test('a coords model: points [1, 8] or [1, 4, 2], presence [1, 1] or [1]', () => {
+    const coords = detectorModel(
+      asCoords({
+        kind: 'coords',
+        name: 'points',
+        layout: 'xy',
+        order: ['TL', 'TR', 'BR', 'BL'],
+        presence: { name: 'has_obj', threshold: 0.5 },
+      }),
+    )
+    const ins = [{ name: coords.inputName, shape: input }]
+    const outs = (points: number[], presence: number[]) => [
+      { name: 'points', shape: points },
+      { name: 'has_obj', shape: presence },
+    ]
+    expect(() => checkModelShapes(coords, ins, outs([1, 8], [1, 1]))).not.toThrow()
+    expect(() => checkModelShapes(coords, ins, outs([1, 4, 2], [1]))).not.toThrow()
+    expect(() => checkModelShapes(coords, ins, outs([1, 4], [1, 1]))).toThrow(/\[1, 8\] or/)
+    expect(() => checkModelShapes(coords, ins, outs([1, 8], [1, 2]))).toThrow(/has_obj/)
+    expect(() => checkModelShapes(coords, ins, outs([1, 8], []).slice(0, 1))).toThrow(
+      /no output named 'has_obj'/,
+    )
   })
 })

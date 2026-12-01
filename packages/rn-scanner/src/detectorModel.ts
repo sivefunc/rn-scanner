@@ -38,14 +38,32 @@ export function detectorModel(
   options: DetectorOptions = {},
 ): DetectorModel {
   const { input, output, decoder } = parseManifest(manifest)
-  return {
+  const common = {
     input,
     inputName: input.name,
+    outputKind: output.kind,
     outputName: output.name,
-    outputHeight: output.shape[1],
-    outputWidth: output.shape[2],
-    threshold: decoder.threshold,
     threads: options.threads ?? 2,
     cropToVisibleRegion: input.crop === 'visible-preview',
+  }
+  if (output.kind === 'heatmap') {
+    return {
+      ...common,
+      outputHeight: output.shape[1],
+      outputWidth: output.shape[2],
+      // parseManifest requires `decoder` for a heatmap model.
+      threshold: decoder?.threshold ?? 0,
+      cornerOrder: ['TL', 'TR', 'BR', 'BL'],
+      yx: false,
+    }
+  }
+  return {
+    ...common,
+    outputHeight: 0,
+    outputWidth: 0,
+    threshold: output.presence?.threshold ?? 0,
+    ...(output.presence ? { presenceName: output.presence.name } : {}),
+    cornerOrder: [...output.order],
+    yx: output.layout === 'yx',
   }
 }

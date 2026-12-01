@@ -9,7 +9,7 @@ import * as ort from 'onnxruntime-web'
 import { detectorModel } from 'rn-scanner/src/detectorModel'
 import { type ModelManifest, parseManifest } from 'rn-scanner/src/manifest'
 import type { FrameResult, Rect } from 'rn-scanner/src/types'
-import { checkModelShapes, createEngine, type Pixels } from 'rn-scanner/src/web/engine'
+import { checkModelShapes, createEngine, outputNames, type Pixels } from 'rn-scanner/src/web/engine'
 import { loadCore } from 'rn-scanner/src/web/loadCore'
 
 export type { Pixels }
@@ -31,9 +31,9 @@ export interface BenchPipeline {
 /** Options of `loadBenchPipeline`. */
 export interface BenchPipelineOptions {
   /**
-   * Reads the model's corners in the opposite order, TL, BL, BR, TR, before decoding (the
-   * heatmap channels 1 and 3 swapped). `model:check` uses it to tell a model whose corners wind
-   * the other way. Default false.
+   * Reads the model's corners in the opposite order before decoding: its corners 1 and 3 swapped
+   * (heatmap channels, or the coordinate pairs), so TL, TR, BR, BL is read as TL, BL, BR, TR.
+   * `model:check` uses it to tell a model whose corners wind the other way. Default false.
    */
   readonly reverseCorners?: boolean
 }
@@ -58,23 +58,35 @@ export async function loadBenchPipeline(
     ort.InferenceSession.create(model, { executionProviders: ['wasm'] }),
   ])
   checkModelShapes(detector, session.inputMetadata, session.outputMetadata)
+  const names = outputNames(detector)
   const engine = createEngine(core, detector, async (input, dims) => {
     const outputs = await session.run({
       [detector.inputName]: new ort.Tensor('float32', input, dims),
     })
-    const data = outputs[detector.outputName]?.data
-    if (!(data instanceof Float32Array)) throw new Error(`no float output '${detector.outputName}'`)
-    return options.reverseCorners ? reverseHeatmaps(data) : data
+    const result: Record<string, Float32Array> = {}
+    for (const name of names) {
+      const data = outputs[name]?.data
+      if (!(data instanceof Float32Array)) throw new Error(`no float output '${name}'`)
+      result[name] = data
+    }
+    if (options.reverseCorners) {
+      const corners = result[detector.outputName] as Float32Array
+      result[detector.outputName] = swapCorners1And3(corners)
+    }
+    return result
   })
   return { detect: (img, crop) => engine.detectImage(img, crop), manifest }
 }
 
-/** The four heatmaps (TL, TR, BR, BL planes) read as TL, BL, BR, TR: planes 1 and 3 swapped. */
-function reverseHeatmaps(data: Float32Array): Float32Array {
-  const plane = data.length / 4
+/**
+ * The model's four corners with the second and the fourth swapped: four heatmap planes, or four
+ * coordinate pairs (8 values), split the same way into four equal blocks.
+ */
+function swapCorners1And3(data: Float32Array): Float32Array {
+  const block = data.length / 4
   const out = data.slice()
-  out.set(data.subarray(3 * plane, 4 * plane), plane)
-  out.set(data.subarray(plane, 2 * plane), 3 * plane)
+  out.set(data.subarray(3 * block, 4 * block), block)
+  out.set(data.subarray(block, 2 * block), 3 * block)
   return out
 }
 

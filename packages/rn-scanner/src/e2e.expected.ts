@@ -21,7 +21,8 @@ const name = 'notebook-on-desk.jpg'
 const modelDir = new URL('../../models/docaligner-fastvit-t8/', import.meta.url)
 const fixtures = new URL('../fixtures/', import.meta.url)
 const manifest = parseManifest(await Bun.file(new URL('manifest.json', modelDir)).json())
-const { input, output } = manifest
+const { input, output, decoder } = manifest
+if (output.kind !== 'heatmap' || !decoder) throw new Error(`${manifest.id} is not a heatmap model`)
 
 const core = await loadCore()
 // Single-threaded wasm, as in the end-to-end test.
@@ -43,7 +44,7 @@ const heatmaps = (await session.run({ [input.name]: new ort.Tensor('float32', te
 ]?.data
 if (!(heatmaps instanceof Float32Array)) throw new Error(`no float output '${output.name}'`)
 const [, h, w] = output.shape
-const d = core.decodeHeatmaps(heatmaps, h, w, manifest.decoder.threshold, transform)
+const d = core.decodeHeatmaps(heatmaps, h, w, decoder.threshold, transform)
 if (!d.found) throw new Error(`the web pipeline finds no document in ${name}`)
 
 const expected = {
