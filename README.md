@@ -131,11 +131,12 @@ export function Scan({ onPage }: { onPage: (page: Page) => void }) {
 ```
 
 Its `ref` (`DocumentScannerViewRef`) has `capture()` for a capture button, `rearm()` and
-`setTorch(on)`. After an automatic capture, auto-capture is paused (`state.autoCapture.state` is
-`'paused'`) so a page left in view is not taken twice: call `rearm()` when the user is ready for
-the next page, or set `autoCapture.rearmAfterMs` to re-arm by itself that long after each capture.
-An automatic capture that fails is reported through `onError` and re-arms by itself. `capture()`
-works while paused.
+`setTorch(on)`. After a page is taken, automatically or with `capture()`, auto-capture is paused
+(`state.autoCapture.state` is `'paused'`) so a page left in view is not taken twice: call
+`rearm()` when the user is ready for the next page, or set `autoCapture.rearmAfterMs` to re-arm by
+itself that long after each capture. An automatic capture that fails is reported through `onError`
+and re-arms by itself. `capture()` works while paused. Without the view, `useDocumentScanner`
+returns `pause()` for a page the app takes itself, and `reset()` to re-arm.
 
 | Prop                                  | Default                                                            | What it does                                                                                                |
 | ------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |

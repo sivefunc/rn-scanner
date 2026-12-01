@@ -27,6 +27,13 @@ export interface DocumentScanner {
    * still running when this is called no longer changes `autoCapture` when it ends.
    */
   reset(): void
+  /**
+   * Pauses auto-capture as after an automatic capture, for a page the app took by itself (a
+   * manual capture), so the page left in view is not taken again; `reset` re-arms it. With
+   * `autoCapture.rearmAfterMs` it re-arms by itself after that time. Does nothing while an
+   * automatic capture runs.
+   */
+  pause(): void
 }
 
 /**
@@ -58,5 +65,6 @@ export function useDocumentScanner(
     setState(INITIAL_SCANNER_STATE)
   }, [scanner])
 
-  return { state, reset }
+  const pause = useCallback(() => setState(scanner.pause()), [scanner])
+  return { state, reset, pause }
 }

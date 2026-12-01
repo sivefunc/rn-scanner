@@ -73,6 +73,13 @@ export interface AutoCapture {
    */
   done(rearmAfterMs?: number, taken?: boolean): void
   /**
+   * A page was taken outside the countdown (a manual capture): the machine pauses as after a
+   * taken automatic capture (`paused`, or `cooldown` for `rearmAfterMs`; see {@link done}), so the
+   * page left in view is not taken again by itself. Does nothing while `capturing`: that capture's
+   * own `done` decides.
+   */
+  pause(rearmAfterMs?: number): void
+  /**
    * Drops a countdown in progress (back to `searching`); `capturing`, `paused` and `cooldown` are
    * kept. For updates that are not fed, while auto-capture is off: their time must not count.
    */
@@ -156,6 +163,18 @@ export function createAutoCapture(o: AutoCaptureOptions = {}): AutoCapture {
         state = taken ? 'paused' : 'searching'
         readyMs = 0
         lastWasReady = false
+      } else {
+        state = 'cooldown'
+        cooldownMs = Math.max(0, rearmAfterMs)
+        cooldownSince = null
+      }
+    },
+    pause(rearmAfterMs) {
+      if (state === 'capturing') return
+      readyMs = 0
+      lastWasReady = false
+      if (rearmAfterMs === undefined) {
+        state = 'paused'
       } else {
         state = 'cooldown'
         cooldownMs = Math.max(0, rearmAfterMs)

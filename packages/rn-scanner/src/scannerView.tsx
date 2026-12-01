@@ -33,7 +33,9 @@ import { type ScannerDetector, useDocumentScanner } from './useDocumentScanner'
 export interface DocumentScannerViewRef {
   /**
    * Takes a picture now and turns it into a page (see `Page`). A call while a capture is running
-   * returns that capture's promise. Rejects when the photo cannot be taken, read or saved.
+   * returns that capture's promise. Rejects when the photo cannot be taken, read or saved. A page
+   * taken this way pauses auto-capture as an automatic one does (see `rearm`), so the page left
+   * in view is not taken again by itself.
    */
   capture(): Promise<Page>
   /**
@@ -221,7 +223,7 @@ export function useScannerCore<I>(
     [],
   )
 
-  const { state, reset } = useDocumentScanner(detector, {
+  const { state, reset, pause } = useDocumentScanner(detector, {
     quality,
     autoCapture,
     view,
@@ -238,11 +240,17 @@ export function useScannerCore<I>(
     runner.abandon()
     reset()
   }, [runner, reset])
-  useImperativeHandle(ref, () => ({ capture: runner.capture, rearm, setTorch }), [
-    runner,
-    rearm,
-    setTorch,
-  ])
+  // A manual page pauses auto-capture like an automatic one; `pause` does nothing while an
+  // automatic capture runs (this call then returned that capture's promise, whose end decides).
+  const capture = useCallback(
+    () =>
+      runner.capture().then((page) => {
+        pause()
+        return page
+      }),
+    [runner, pause],
+  )
+  useImperativeHandle(ref, () => ({ capture, rearm, setTorch }), [capture, rearm, setTorch])
 
   useEffect(() => {
     latest.current.onDetection?.(state)

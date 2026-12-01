@@ -246,6 +246,17 @@ describe('createScanner', () => {
     return { scanner, t, ticket: u.ticket }
   }
 
+  test('a manual page pauses auto-capture; not while an automatic capture runs', () => {
+    const scanner = createScanner()
+    for (let t = 0; t <= 300; t += 33) scanner.push(result(t))
+    expect(scanner.pause().autoCapture).toEqual({ state: 'paused', progress: 0 })
+    for (let t = 333; t <= 10_000; t += 33) expect(scanner.push(result(t)).fire).toBe(false)
+    scanner.reset()
+    const { scanner: s2, ticket } = firedScanner()
+    expect(s2.pause().autoCapture.state).toBe('capturing')
+    expect(s2.done(ticket, false).autoCapture.state).toBe('searching')
+  })
+
   test('after a capture finishes, auto-capture is paused until reset', () => {
     const { scanner, t, ticket } = firedScanner()
     expect(scanner.done(ticket, true).autoCapture).toEqual({ state: 'paused', progress: 0 })

@@ -165,6 +165,13 @@ export interface Scanner {
    */
   done(ticket: number, taken: boolean): ScannerState
   /**
+   * A page was taken outside auto-capture (a manual capture): auto-capture pauses as after a taken
+   * automatic capture, or cools down with `autoCapture.rearmAfterMs` (of the options last pushed).
+   * Does nothing while an automatic capture runs: its `done` decides. Returns the state with
+   * `autoCapture` updated.
+   */
+  pause(): ScannerState
+  /**
    * Back to {@link INITIAL_SCANNER_STATE}, keeping what was learned of the detection rate.
    * Re-arms auto-capture after a pause.
    */
@@ -228,6 +235,12 @@ export function createScanner(): Scanner {
       if (state.autoCapture.state === 'capturing' && capture.state !== 'capturing') {
         state = { ...state, autoCapture: { state: capture.state, progress: 0 } }
       }
+      return state
+    },
+    pause() {
+      if (current !== 0) return state
+      capture.pause(options.autoCapture?.rearmAfterMs)
+      state = { ...state, autoCapture: { state: capture.state, progress: 0 } }
       return state
     },
     push(result, pushed = {}) {

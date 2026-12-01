@@ -238,3 +238,27 @@ describe('createAutoCapture', () => {
     expect(a.update('ready', 30_000)).toEqual({ state: 'countdown', progress: 0, fire: false })
   })
 })
+
+describe('pause (a page taken outside the countdown)', () => {
+  test('pauses until reset, or cools down with rearmAfterMs; ignored while capturing', () => {
+    const a = createAutoCapture()
+    a.update('ready', 0)
+    a.pause()
+    expect(a.state).toBe('paused')
+    for (let t = 33; t <= 5000; t += 33) expect(a.update('ready', t).fire).toBe(false)
+    a.reset()
+    let fired = false
+    for (let t = 5033; t <= 7000 && !fired; t += 33) fired = a.update('ready', t).fire
+    expect(fired).toBe(true)
+    // While an automatic capture runs, its own done decides.
+    a.pause()
+    expect(a.state).toBe('capturing')
+
+    const b = createAutoCapture()
+    b.pause(2000)
+    expect(b.state).toBe('cooldown')
+    expect(b.update('ready', 0).state).toBe('cooldown')
+    expect(b.update('ready', 1999).state).toBe('cooldown')
+    expect(b.update('ready', 2000).state).toBe('countdown')
+  })
+})
