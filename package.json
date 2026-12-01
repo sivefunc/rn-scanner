@@ -13,6 +13,7 @@
     "check": "bun check && bun check --no-script -p apps/example",
     "test": "bun test --pass-with-no-tests",
     "cpp:test": "cmake -S cpp/core -B build -G Ninja && cmake --build build && ctest --test-dir build --output-on-failure",
+    "native:test": "cmake -S packages/rn-scanner/cpp/tests -B build-native -G Ninja && cmake --build build-native && ctest --test-dir build-native --output-on-failure",
     "wasm:build": "emcmake cmake -S cpp/core/wasm -B build-wasm -G Ninja && cmake --build build-wasm",
     "wasm:test": "bun packages/rn-scanner/wasm/core_tests.js && REQUIRE_WASM=1 bun test packages/rn-scanner/src/web"
   },

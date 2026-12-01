@@ -5,10 +5,14 @@
     "version": "0.0.0",
     "orientation": "portrait",
     "android": {
-      "package": "dev.rnscanner.example"
+      "package": "dev.rnscanner.example",
+      "permissions": ["android.permission.CAMERA"]
     },
     "ios": {
-      "bundleIdentifier": "dev.rnscanner.example"
+      "bundleIdentifier": "dev.rnscanner.example",
+      "infoPlist": {
+        "NSCameraUsageDescription": "The example detects documents in the camera image."
+      }
     }
   }
 }

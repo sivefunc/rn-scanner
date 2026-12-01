@@ -52,13 +52,14 @@ Bun 1.4.5 runs everything it can. Before pushing, run what CI runs:
 | `bun run check`                      | Type check (`bun check`)                                                                              |
 | `bun run test`                       | All TS tests; wasm and model tests skip if their files are missing                                    |
 | `bun run cpp:test`                   | C++ core, native build + doctest                                                                      |
+| `bun run native:test`                | Platform-free C++ of the native module (frame adapter), host build + doctest                          |
 | `bun run wasm:build` / `wasm:test`   | Core with Emscripten 7.0.1 (same version as CI); C++ suite and wrapper tests on it                    |
 | `bun run fetch` (in a model package) | Download the model from the GitHub release, check its sha256                                          |
 
 Gotchas:
 
 - `bun fmt` runs a package.json script named `fmt` if one exists; the scripts pass `--no-script`.
-- Local build directories (`build/`, `build-wasm/`) are git-ignored, but `bun fmt --check` with no
+- Local build directories (`build/`, `build-wasm/`, `build-native/`) are git-ignored, but `bun fmt --check` with no
   path also scans them when they exist; check your own files or delete those directories.
 - The parity reference tensors in `packages/rn-scanner/src/web/fixtures/` come from the native
   build (`cpp/core/tools/parity_fixture.cpp`); regenerate them only when preprocessing changes on

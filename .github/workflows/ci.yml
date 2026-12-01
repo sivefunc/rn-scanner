@@ -37,6 +37,12 @@ jobs:
           -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
       - run: cmake --build build-sanitize
       - run: ctest --test-dir build-sanitize --output-on-failure
+      # Host tests of the native module's platform-free code (the frame adapter), sanitized too.
+      - run: >-
+          cmake -S packages/rn-scanner/cpp/tests -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
+      - run: cmake --build build-native
+      - run: ctest --test-dir build-native --output-on-failure
       - run: >-
           find cpp packages/rn-scanner/cpp packages/rn-scanner/android/src -name '*.hpp' -o -name '*.cpp'
           | xargs clang-format-18 --dry-run -Werror

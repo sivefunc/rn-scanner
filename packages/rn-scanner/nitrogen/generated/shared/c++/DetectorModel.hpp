@@ -48,10 +48,11 @@ namespace margelo::nitro::rnscanner {
     double outputWidth     SWIFT_PRIVATE;
     double threshold     SWIFT_PRIVATE;
     double threads     SWIFT_PRIVATE;
+    bool cropToVisibleRegion     SWIFT_PRIVATE;
 
   public:
     DetectorModel() = default;
-    explicit DetectorModel(InputSpec input, std::string inputName, std::string outputName, double outputHeight, double outputWidth, double threshold, double threads): input(input), inputName(inputName), outputName(outputName), outputHeight(outputHeight), outputWidth(outputWidth), threshold(threshold), threads(threads) {}
+    explicit DetectorModel(InputSpec input, std::string inputName, std::string outputName, double outputHeight, double outputWidth, double threshold, double threads, bool cropToVisibleRegion): input(input), inputName(inputName), outputName(outputName), outputHeight(outputHeight), outputWidth(outputWidth), threshold(threshold), threads(threads), cropToVisibleRegion(cropToVisibleRegion) {}
 
   public:
     friend bool operator==(const DetectorModel& lhs, const DetectorModel& rhs) = default;
@@ -73,7 +74,8 @@ namespace margelo::nitro {
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "outputHeight"))),
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "outputWidth"))),
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "threshold"))),
-        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "threads")))
+        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "threads"))),
+        JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "cropToVisibleRegion")))
       );
     }
     static inline jsi::Value toJSI(jsi::Runtime& runtime, const margelo::nitro::rnscanner::DetectorModel& arg) {
@@ -85,6 +87,7 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "outputWidth"), JSIConverter<double>::toJSI(runtime, arg.outputWidth));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "threshold"), JSIConverter<double>::toJSI(runtime, arg.threshold));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "threads"), JSIConverter<double>::toJSI(runtime, arg.threads));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "cropToVisibleRegion"), JSIConverter<bool>::toJSI(runtime, arg.cropToVisibleRegion));
       return obj;
     }
     static inline bool canConvert(jsi::Runtime& runtime, const jsi::Value& value) {
@@ -102,6 +105,7 @@ namespace margelo::nitro {
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "outputWidth")))) return false;
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "threshold")))) return false;
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "threads")))) return false;
+      if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "cropToVisibleRegion")))) return false;
       return true;
     }
   };

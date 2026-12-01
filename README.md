@@ -12,19 +12,19 @@ detection core is C++, shared across platforms and compiled to WebAssembly for t
 
 ## What works today
 
-The foundation (plan 1) is done and tested on desktop and in CI. It is not yet wired to a camera,
-a React Native app or a phone.
+The foundation (plan 1) is done and tested on desktop and in CI. The native module runs on the
+Android emulator (example app in `apps/example`); it has not been checked on a phone yet.
 
-| Part                                         | Where                                                                          | State                                                              |
-| -------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| C++ core: preprocess, decode, geometry       | `cpp/core`                                                                     | Done. Host tests, sanitizers in CI                                 |
-| C++ core: photometrics, warp, enhance        | `cpp/core`                                                                     | Done                                                               |
-| The same core as WebAssembly                 | `cpp/core/wasm`, `packages/rn-scanner/src/web`                                 | Done. Same results as the native build (parity test)               |
-| Model manifest and DocAligner package        | `packages/rn-scanner/src/manifest.ts`, `packages/models/docaligner-fastvit-t8` | Done. End-to-end test on a real photo                              |
-| Decision layer (TypeScript)                  | `packages/rn-scanner/src/logic`                                                | Done: stabilizer, quality, guidance, auto-capture, coordinates     |
-| Native module (Nitro, iOS/Android)           |                                                                                | Next (plan 2), starting with `detectImage(image)` without a camera |
-| Camera, view, hooks, web camera, example app |                                                                                | Plan 2                                                             |
-| Benchmark, providers list, release           |                                                                                | Plan 3                                                             |
+| Part                                   | Where                                                                          | State                                                                                            |
+| -------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| C++ core: preprocess, decode, geometry | `cpp/core`                                                                     | Done. Host tests, sanitizers in CI                                                               |
+| C++ core: photometrics, warp, enhance  | `cpp/core`                                                                     | Done                                                                                             |
+| The same core as WebAssembly           | `cpp/core/wasm`, `packages/rn-scanner/src/web`                                 | Done. Same results as the native build (parity test)                                             |
+| Model manifest and DocAligner package  | `packages/rn-scanner/src/manifest.ts`, `packages/models/docaligner-fastvit-t8` | Done. End-to-end test on a real photo                                                            |
+| Decision layer (TypeScript)            | `packages/rn-scanner/src/logic`                                                | Done: stabilizer, quality, guidance, auto-capture, coordinates                                   |
+| Native module (Nitro, iOS/Android)     | `packages/rn-scanner/cpp`, `packages/rn-scanner/src`                           | Android: `detectImage(image)` and live frames (`useDocumentDetector`), on the emulator; iOS next |
+| View, scanner hook, web camera         |                                                                                | Plan 2                                                                                           |
+| Benchmark, providers list, release     |                                                                                | Plan 3                                                                                           |
 
 ## How detection works
 
@@ -40,7 +40,9 @@ image ─▶ C++ preprocess ─▶ model (ONNX Runtime) ─▶ C++ decode ─▶
   bottom-left.
 - Everything model-specific (input size, channel order, tensor names, threshold) is in the model's
   `manifest.json`. A model with a new output kind needs a new decoder; nothing else changes.
-- On a phone the model runs in a native worker thread; only the corners reach JavaScript.
+- On a phone the camera's frame worklet only hands each frame to the native detector, which copies
+  it and returns; the model runs in a native worker thread, and only the result reaches JavaScript.
+  Frames that arrive while the worker is busy are dropped.
 - On Android the library turns ONNX Runtime's telemetry off and removes its startup component.
   ONNX Runtime's AAR still declares network permissions, which React Native apps have by default.
 
