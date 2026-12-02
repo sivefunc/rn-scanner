@@ -40,7 +40,7 @@ at 0.22 GFLOPs, against 0.9906 at 1.7 GFLOPs for FastViT-T8 (their numbers, from
 where the model is named PReg-LC050-XAtt). DocAligner lists SmartDoc 2015 in its training data.
 
 rn-scanner's own measurement, with `bun run bench` (see `tools/benchmark/README.md`), is in
-`tools/benchmark/results/docaligner-lcnet050-smartdoc.json` (every 10th frame, `--every 10`) and
+`tools/benchmark/results/docaligner-lcnet050-smartdoc15-ch1.json` (every 10th frame, `--every 10`) and
 `tools/benchmark/results/docaligner-lcnet050-synthetic.json`.
 
 ## The model file

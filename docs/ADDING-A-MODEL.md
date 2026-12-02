@@ -208,7 +208,7 @@ error); otherwise it says it could not tell and lists the input fields to compar
 (step 3). A model that fails the smoke with a correct manifest is not ready for this repository.
 
 Then the benchmark, which writes the summaries a PR commits
-(`tools/benchmark/results/<id>-smartdoc.json` and `<id>-synthetic.json`):
+(`tools/benchmark/results/<id>-smartdoc15-ch1.json` and `<id>-synthetic.json`):
 
 ```sh
 bun run model:check packages/models/<id> --smartdoc <SmartDoc frames dir> --every 10
