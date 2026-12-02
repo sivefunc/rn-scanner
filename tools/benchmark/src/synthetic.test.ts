@@ -5,12 +5,13 @@ import { ASPECTS, drawScene, HEIGHT, PAGE_SEEDS, renderScene, WIDTH } from './sy
 
 const hash = (data: Uint8ClampedArray) => createHash('sha256').update(data).digest('hex')
 
+// Four full-size scenes: about 4.5 s on a laptop, more on a CI runner, so past bun's 5 s default.
 test('the same seed gives the same pixels', () => {
   expect(hash(renderScene(3, 'page').pixels.data)).toBe(hash(renderScene(3, 'page').pixels.data))
   expect(hash(renderScene(1003, 'empty').pixels.data)).toBe(
     hash(renderScene(1003, 'empty').pixels.data),
   )
-})
+}, 30_000)
 
 test('a scene with no document has no quad', () => {
   const s = renderScene(1000, 'empty')
