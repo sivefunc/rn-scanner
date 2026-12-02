@@ -148,6 +148,15 @@ export interface CheckOptions {
   readonly log?: (line: string) => void
 }
 
+/** The outputs the pipeline reads, quoted: `'heatmap'`, or `'points' and 'has_obj'`. */
+const outputList = (m: ModelManifest) =>
+  [
+    m.output.name,
+    ...(m.output.kind === 'coords' && m.output.presence ? [m.output.presence.name] : []),
+  ]
+    .map((n) => `'${n}'`)
+    .join(' and ')
+
 const fmtPct = (v: number) => (Number.isFinite(v) ? `${v.toFixed(2)} %` : 'none')
 
 /**
@@ -210,7 +219,7 @@ export async function checkModelPackage(dir: string, options: CheckOptions = {})
     true,
     3,
     'model',
-    `loads in onnxruntime-web; '${input.name}' and '${output.name}' have the manifest's shapes`,
+    `loads in onnxruntime-web; '${input.name}' and ${outputList(manifest)} have the manifest's shapes`,
   )
 
   // 4. Smoke, with the two likely mistakes tried on the same pages.
@@ -251,7 +260,11 @@ export async function checkModelPackage(dir: string, options: CheckOptions = {})
         diagnosis = `. input.channels is probably wrong: read as '${swapped.input.channels}', ${reading(withSwapped)}`
         break
       case 'corner-order':
-        diagnosis = `. The model's corners probably come in the opposite order (TL, BL, BR, TR): read that way, ${reading(withReversed)}. No manifest field sets the order; the output must give TL, TR, BR, BL`
+        diagnosis = `. The model's corners probably come in the opposite order (TL, BL, BR, TR): read that way, ${reading(withReversed)}. ${
+          output.kind === 'coords'
+            ? 'Compare output.order with the upstream postprocessing'
+            : 'No manifest field sets the order of heatmap channels; the output must give TL, TR, BR, BL'
+        }`
         break
       default:
         diagnosis = `. Could not tell which field is wrong: neither the swapped channel order (${reading(withSwapped)}) nor the opposite corner order (${reading(withReversed)}) reads clearly better. Compare input.scale, input.mean, input.std, input.channels, input.resize and input.layout with the upstream preprocessing (docs/ADDING-A-MODEL.md)`

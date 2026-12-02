@@ -30,6 +30,7 @@
         "react-native-worklets": "0.13.0",
         "rn-scanner": "workspace:*",
         "rn-scanner-model-docaligner-fastvit-t8": "workspace:*",
+        "rn-scanner-model-docaligner-lcnet050": "workspace:*",
         "rn-scanner-model-docaligner-lcnet100": "workspace:*",
         "rn-scanner-model-makeacopy-docquad": "workspace:*",
       },
@@ -40,6 +41,10 @@
     },
     "packages/models/docaligner-fastvit-t8": {
       "name": "rn-scanner-model-docaligner-fastvit-t8",
+      "version": "1.0.0",
+    },
+    "packages/models/docaligner-lcnet050": {
+      "name": "rn-scanner-model-docaligner-lcnet050",
       "version": "1.0.0",
     },
     "packages/models/docaligner-lcnet100": {
@@ -963,6 +968,8 @@
     "rn-scanner-example": ["rn-scanner-example@workspace:apps/example"],
 
     "rn-scanner-model-docaligner-fastvit-t8": ["rn-scanner-model-docaligner-fastvit-t8@workspace:packages/models/docaligner-fastvit-t8"],
+
+    "rn-scanner-model-docaligner-lcnet050": ["rn-scanner-model-docaligner-lcnet050@workspace:packages/models/docaligner-lcnet050"],
 
     "rn-scanner-model-docaligner-lcnet100": ["rn-scanner-model-docaligner-lcnet100@workspace:packages/models/docaligner-lcnet100"],
 

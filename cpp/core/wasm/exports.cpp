@@ -88,6 +88,28 @@ EMSCRIPTEN_KEEPALIVE int rns_decode_heatmaps(const float* data, int h, int w, fl
   return d.found ? 1 : 0;
 }
 
+/// decodeCoords() of the 8 floats at `points` with the transform sx, sy, tx, ty. `hasPresence` 0
+/// means the model has no presence output (`presence` is then ignored). `order0` to `order3` are
+/// the places of the model's corners as declaration indices of Corner (0 TL, 1 TR, 2 BR, 3 BL);
+/// `yx` is 0 or 1. Writes 13 floats to `out` as rns_decode_heatmaps does. Returns 1 when found.
+EMSCRIPTEN_KEEPALIVE int rns_decode_coords(const float* points, int hasPresence, float presence,
+                                           float threshold, int order0, int order1, int order2,
+                                           int order3, int yx, float sx, float sy, float tx,
+                                           float ty, float* out) {
+  // An index outside 0..3 becomes a value outside the enum, which decodeCoords refuses.
+  const auto corner = [](int i) { return static_cast<Corner>(static_cast<uint8_t>(i)); };
+  const CornerOrder order{corner(order0), corner(order1), corner(order2), corner(order3)};
+  const Detection d = decodeCoords(points, hasPresence != 0 ? &presence : nullptr, threshold, order,
+                                   yx != 0, {sx, sy, tx, ty});
+  for (int i = 0; i < 4; ++i) {
+    out[2 * i] = d.quad.p[i].x;
+    out[2 * i + 1] = d.quad.p[i].y;
+    out[9 + i] = d.peaks[i];
+  }
+  out[8] = d.confidence;
+  return d.found ? 1 : 0;
+}
+
 /// measureQuad() of the quad in `quad` (8 floats) against the bounds bx, by, bw, bh. Writes
 /// coverage and maxAngleDevDeg to `out`; returns touchesEdge as 0 or 1.
 EMSCRIPTEN_KEEPALIVE int rns_measure_quad(const float* quad, float aspect, float edgeMargin,

@@ -2,7 +2,7 @@
 // with what the reference pipeline finds (fixtures/expected-notebook.json: the core in
 // WebAssembly and ONNX Runtime Web, in Bun). Natively it checks the native module; in a browser,
 // the web detector (its worker, and WebGPU where the browser has it). The photo is read from
-// notebook-on-desk.png, the exact pixels the reference decoded from the JPEG: JPEG decoders
+// notebook-on-desk-decoded.png, the exact pixels the reference decoded from the JPEG: JPEG decoders
 // differ enough to move a corner by more than the tolerance.
 
 import { useEffect, useState } from 'react'
@@ -13,7 +13,7 @@ import { loadImage, WEB_FILES } from './platform'
 
 const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp32.onnx')
 const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
-const PHOTO = require('rn-scanner/fixtures/notebook-on-desk.png')
+const PHOTO = require('rn-scanner/fixtures/notebook-on-desk-decoded.png')
 const EXPECTED: { quad: Point[] } = require('rn-scanner/fixtures/expected-notebook.json')
 
 /** Largest allowed difference of a corner coordinate, normalized (plan 2 parity rule). */

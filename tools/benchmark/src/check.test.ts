@@ -21,7 +21,11 @@ const cases = (errors: (number | null)[]): SmokeCase[] => errors.map((e) => ({ c
 describe('checkSmoke', () => {
   test('passes when the median corner error is at most 5 %', () => {
     expect(checkSmoke(cases([1, 2, 2.5]))).toEqual({ pass: true, medianCornerErrPct: 2, found: 3 })
-    expect(checkSmoke(cases([2, 4.5, 6]))).toEqual({ pass: true, medianCornerErrPct: 4.5, found: 3 })
+    expect(checkSmoke(cases([2, 4.5, 6]))).toEqual({
+      pass: true,
+      medianCornerErrPct: 4.5,
+      found: 3,
+    })
     expect(checkSmoke(cases([4, 6, 7]))).toEqual({ pass: false, medianCornerErrPct: 6, found: 3 })
   })
 

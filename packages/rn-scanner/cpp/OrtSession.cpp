@@ -56,13 +56,16 @@ std::string shapeText(const std::vector<int64_t>& shape) {
   return text + "]";
 }
 
-// Throws std::invalid_argument unless the model has an input (or output) `name` whose shape is
-// `expected`: same rank, same size in every dimension the model fixes. ONNX Runtime reports a
-// dynamic or symbolic dimension as -1, and a tensor of unknown rank with an empty shape; both
-// match. The web detector checks the same (checkModelShapes in src/web/engine.ts).
-void checkTensor(Ort::Session& session, bool input, const std::string& name,
-                 const std::vector<int64_t>& expected) {
+// Returns the first of `expected` that the model's input (or output) `name` matches: same rank,
+// same size in every dimension the model fixes. ONNX Runtime reports a dynamic or symbolic
+// dimension as -1, and a tensor of unknown rank with an empty shape, which matches the first.
+// Throws std::invalid_argument when the tensor is missing or matches none. The web detector checks
+// the same (checkModelShapes in src/web/engine.ts).
+const std::vector<int64_t>& checkTensor(Ort::Session& session, bool input, const std::string& name,
+                                        const std::vector<std::vector<int64_t>>& expected) {
   const char* kind = input ? "input" : "output";
+  if (expected.empty())
+    throw std::invalid_argument(std::string(kind) + " '" + name + "' has no shape");
   Ort::AllocatorWithDefaultOptions allocator;
   const size_t count = input ? session.GetInputCount() : session.GetOutputCount();
   for (size_t i = 0; i < count; ++i) {
@@ -71,17 +74,21 @@ void checkTensor(Ort::Session& session, bool input, const std::string& name,
     if (name != n.get()) continue;
     const Ort::TypeInfo type = input ? session.GetInputTypeInfo(i) : session.GetOutputTypeInfo(i);
     const std::vector<int64_t> shape = type.GetTensorTypeAndShapeInfo().GetShape();
-    if (shape.empty()) return;
-    bool same = shape.size() == expected.size();
-    for (size_t d = 0; same && d < shape.size(); ++d) {
-      same = shape[d] < 0 || shape[d] == expected[d];
+    if (shape.empty()) return expected.front();
+    for (const std::vector<int64_t>& want : expected) {
+      bool same = shape.size() == want.size();
+      for (size_t d = 0; same && d < shape.size(); ++d) {
+        same = shape[d] < 0 || shape[d] == want[d];
+      }
+      if (same) return want;
     }
-    if (!same) {
-      throw std::invalid_argument(std::string("the model's ") + kind + " '" + name +
-                                  "' has shape " + shapeText(shape) + ", the manifest gives " +
-                                  shapeText(expected));
+    std::string wanted;
+    for (size_t k = 0; k < expected.size(); ++k) {
+      if (k > 0) wanted += " or ";
+      wanted += shapeText(expected[k]);
     }
-    return;
+    throw std::invalid_argument(std::string("the model's ") + kind + " '" + name + "' has shape " +
+                                shapeText(shape) + ", the manifest gives " + wanted);
   }
   throw std::invalid_argument(std::string("the model has no ") + kind + " named '" + name + "'");
 }
@@ -103,28 +110,37 @@ OrtSession::OrtSession(const std::string& modelPath, Spec spec)
       session_(env_, modelPath.c_str(), sessionOptions(spec_.intraOpThreads)),
       memoryInfo_(Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault)),
       input_(elementCount(spec_.inputShape)),
-      output_(elementCount(spec_.outputShape)),
-      // The tensors wrap the vectors' memory (no copy); the vectors are never resized after this.
+      // The tensor wraps the vector's memory (no copy); the vector is never resized after this.
       inputTensor_(Ort::Value::CreateTensor<float>(memoryInfo_, input_.data(), input_.size(),
                                                    spec_.inputShape.data(),
-                                                   spec_.inputShape.size())),
-      outputTensor_(Ort::Value::CreateTensor<float>(memoryInfo_, output_.data(), output_.size(),
-                                                    spec_.outputShape.data(),
-                                                    spec_.outputShape.size())) {
+                                                   spec_.inputShape.size())) {
+  if (spec_.outputs.empty()) throw std::invalid_argument("the model needs at least one output");
   // Checked at load, so a manifest that does not match its model fails `configure` rather than
   // every detection.
-  checkTensor(session_, true, spec_.inputName, spec_.inputShape);
-  checkTensor(session_, false, spec_.outputName, spec_.outputShape);
+  checkTensor(session_, true, spec_.inputName, {spec_.inputShape});
+  // Reserved first: the tensors point into the buffers, which must not move.
+  outputs_.reserve(spec_.outputs.size());
+  outputTensors_.reserve(spec_.outputs.size());
+  outputNames_.reserve(spec_.outputs.size());
+  for (Spec::Output& out : spec_.outputs) {
+    // The model's own shape among the accepted ones: an output given to `Run` must have it.
+    std::vector<int64_t> matched = checkTensor(session_, false, out.name, out.shapes);
+    out.shapes = {std::move(matched)};
+    const std::vector<int64_t>& shape = out.shapes.front();
+    std::vector<float>& buffer = outputs_.emplace_back(elementCount(shape));
+    outputTensors_.push_back(Ort::Value::CreateTensor<float>(
+        memoryInfo_, buffer.data(), buffer.size(), shape.data(), shape.size()));
+    outputNames_.push_back(out.name.c_str());
+  }
 }
 
 std::optional<std::string> OrtSession::run() noexcept {
   try {
     const char* inputNames[] = {spec_.inputName.c_str()};
-    const char* outputNames[] = {spec_.outputName.c_str()};
-    // The overload with caller-provided outputs writes into `outputTensor_` instead of
-    // allocating a new tensor per run.
-    session_.Run(Ort::RunOptions{nullptr}, inputNames, &inputTensor_, 1, outputNames,
-                 &outputTensor_, 1);
+    // The overload with caller-provided outputs writes into `outputTensors_` instead of
+    // allocating new tensors per run.
+    session_.Run(Ort::RunOptions{nullptr}, inputNames, &inputTensor_, 1, outputNames_.data(),
+                 outputTensors_.data(), outputTensors_.size());
     return std::nullopt;
   } catch (const std::exception& e) {
     // Ort::Exception derives from std::exception; its message names the failing call.
