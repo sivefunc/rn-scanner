@@ -30,8 +30,8 @@ commit:
 
 | Fact                                          | Value                                                                                                                                                         | Lines                                                                            |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Corner channel order of `out0`                | TL, TR, BR, BL. The training labels name corners by place: sorted by angle around the centroid, then rotated so that TL is the corner with the smallest x + y | 756 ("Argmax per channel (TL,TR,BR,BL)"), 678 to 734 (`canonicalizeQuadOrderV1`) |
-| Whether `out0` gets a sigmoid                 | Yes: `out0` holds logits. The peak probability is `sigmoid(max logit)`                                                                                        | 128 to 142 (`minPeakProb`)                                                       |
+| Corner channel order of `out0`                | TL, TR, BR, BL. The training labels name corners by place: sorted by angle around the centroid, then rotated so that TL is the corner with the smallest x + y | 756 ("Argmax per channel (TL,TR,BR,BL)"), 678 to 737 (`canonicalizeQuadOrderV1`) |
+| Whether `out0` gets a sigmoid                 | Yes: `out0` holds logits. The peak probability is `sigmoid(max logit)`                                                                                        | 128 to 145 (`minPeakProb`)                                                       |
 | Pixel centre of a 64x64 cell in the 256 input | `(i + 0.5) * 4.0`, that is `(i + 0.5) / 64` of the input, the convention of rn-scanner's heatmap decoder (`decode.hpp`)                                       | 18, 756 to 782 (`corners256[c][0] = (bestX + 0.5) * 4.0`)                        |
 
 So `convert.py` appends a `Sigmoid` to `out0`; the output `heatmap` holds values 0..1, as the
