@@ -6,8 +6,19 @@ import { describe, expect, test } from 'bun:test'
 import type { Quad } from '../types'
 import { createAutoCapture } from './autoCapture'
 import { guide } from './guidance'
-import { QUALITY_PRESETS } from './quality'
+import type { QualityThresholds } from './quality'
 import { createStabilizer } from './stabilizer'
+
+// Fixed limits for the logic under test, apart from the calibrated presets, so a new calibration
+// does not change what these tests check.
+const THRESHOLDS: QualityThresholds = {
+  minCoverage: 0.25,
+  maxCoverage: 0.9,
+  maxAngleDevDeg: 25,
+  minBrightness: 0.25,
+  maxGlare: 0.02,
+  minSharpness: 80,
+}
 
 const ASPECT = 3 / 4
 const PAGE: Quad = [
@@ -47,7 +58,7 @@ function firstFire({ rate, drift = 0, missEveryMs }: Scenario): number | null {
       metrics: { coverage: 0.5, maxAngleDevDeg: 2, touchesEdge: false },
       photo: { brightness: 0.6, glare: 0, sharpness: 500 },
       stability: state.stability,
-      thresholds: QUALITY_PRESETS.balanced,
+      thresholds: THRESHOLDS,
     })
     if (capture.update(primary, t).fire) return t
   }

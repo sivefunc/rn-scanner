@@ -16,8 +16,11 @@ export type RedetectMode = 'around-live' | 'whole-photo' | 'off'
  */
 export type QuadSource = 'around-live' | 'whole-photo' | 'live' | 'none'
 
-/** Default margin of `around-live`: 15 % of the live quad's box per side. */
-export const DEFAULT_REDETECT_MARGIN = 0.15
+/**
+ * Default margin of `around-live`: 20 % of the live quad's box per side. Calibrated on SmartDoc
+ * 2015 with the default model: tools/benchmark/results/calibration.json, `redetectMargin`.
+ */
+export const DEFAULT_REDETECT_MARGIN = 0.2
 
 const WHOLE: Quad = [
   { x: 0, y: 0 },

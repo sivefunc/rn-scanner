@@ -9,10 +9,11 @@ import { type DocumentDetectorState, useFrameDetector } from '../useDocumentDete
 
 /**
  * Vision's confidence from which a page counts as found, when the app sets none. Our choice, not
- * Apple's (Apple documents no threshold): on our replay frames Vision answers about 0.99 for a page
- * it outlines well and 0 for one it outlines badly, so any middle value separates them.
+ * Apple's (Apple documents no threshold): the smallest value at which at most 1 % of the
+ * benchmark's scenes with no document get a quad, measured with the Mac's Vision framework, not an
+ * iPhone's: tools/benchmark/results/calibration.json, `appleVisionMinConfidence`.
  */
-export const DEFAULT_MIN_CONFIDENCE = 0.5
+export const DEFAULT_MIN_CONFIDENCE = 0.8
 
 /**
  * Creates an Apple Vision detector, not started (see `AppleVisionDetector.start`). Each call
@@ -27,7 +28,7 @@ export function createAppleVisionDetector(): AppleVisionDetector {
 
 /** Options of `useAppleVisionDetector`. */
 export interface UseAppleVisionDetectorOptions {
-  /** Vision's confidence, 0..1, from which a page counts as found. Default 0.5. */
+  /** Vision's confidence, 0..1, from which a page counts as found. Default 0.8. */
   readonly minConfidence?: number
 }
 

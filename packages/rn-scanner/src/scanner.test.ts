@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { holdMsFor } from './logic/autoCapture'
+import { QUALITY_PRESETS } from './logic/quality'
 import type { Quad } from './types'
 import {
   createScanner,
@@ -24,7 +25,7 @@ function result(tMs: number, found = true, over: Partial<ScannerInput> = {}): Sc
     confidence: found ? 0.9 : 0.01,
     peaks: [0.9, 0.9, 0.9, 0.9],
     photo: { brightness: 0.6, glare: 0, sharpness: 500 },
-    metrics: found ? { coverage: 0.5, maxAngleDevDeg: 2, touchesEdge: false } : null,
+    metrics: found ? { coverage: 0.3, maxAngleDevDeg: 2, touchesEdge: false } : null,
     frame: { width: 720, height: 1280, timestampMs: tMs, mirrored: false },
     ...over,
   }
@@ -101,14 +102,22 @@ describe('createScanner', () => {
   })
 
   test('quality takes a preset or thresholds', () => {
-    const photo = { brightness: 0.22, glare: 0, sharpness: 500 }
+    // Just under balanced's brightness, so the answer depends on the limits in use.
+    const photo = {
+      brightness: QUALITY_PRESETS.balanced.minBrightness - 0.03,
+      glare: 0,
+      sharpness: 500,
+    }
     const second = (quality: NonNullable<ScannerOptions['quality']>) => {
       const s = createScanner()
       s.push(result(0, true, { photo }), { quality })
       return s.push(result(33, true, { photo }), { quality }).state.guidance
     }
     expect(second('balanced')).toBe('too-dark')
-    expect(second('permissive')).toBe('ready')
+    // A preset's name means its thresholds.
+    for (const preset of ['balanced', 'strict', 'permissive'] as const) {
+      expect(second(preset)).toBe(second(QUALITY_PRESETS[preset]))
+    }
     expect(
       second({
         minCoverage: 0.1,

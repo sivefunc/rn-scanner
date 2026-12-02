@@ -3,6 +3,18 @@ import { createScanner, type ScannerInput } from '../scanner'
 import type { Quad } from '../types'
 import { visibleRegion } from './coordinates'
 import { measureQuadIn } from './measure'
+import type { QualityThresholds } from './quality'
+
+// Fixed limits for the logic under test, apart from the calibrated presets, so a new calibration
+// does not change what these tests check.
+const THRESHOLDS: QualityThresholds = {
+  minCoverage: 0.25,
+  maxCoverage: 0.9,
+  maxAngleDevDeg: 25,
+  minBrightness: 0.25,
+  maxGlare: 0.02,
+  minSharpness: 80,
+}
 
 /** The quad of the example's `page-rotated` frame, normalized in its 768x1024 image. */
 const FRAME_2: Quad = [
@@ -81,7 +93,10 @@ describe('a replay result cut by the view edge', () => {
       let fired = false
       let guidance = ''
       for (let t = 0; t <= 4000; t += 200) {
-        const u = scanner.push(input(t, FRAME_2, region), { view: { ...VIEW, mode: 'cover' } })
+        const u = scanner.push(input(t, FRAME_2, region), {
+          view: { ...VIEW, mode: 'cover' },
+          quality: THRESHOLDS,
+        })
         fired = fired || u.fire
         guidance = u.state.guidance
       }
@@ -95,7 +110,10 @@ describe('a replay result cut by the view edge', () => {
     let fired = false
     for (let t = 0; t <= 4000; t += 200) {
       fired =
-        scanner.push(input(t, FRAME_1, REGION), { view: { ...VIEW, mode: 'cover' } }).fire || fired
+        scanner.push(input(t, FRAME_1, REGION), {
+          view: { ...VIEW, mode: 'cover' },
+          quality: THRESHOLDS,
+        }).fire || fired
     }
     expect(fired).toBe(true)
   })

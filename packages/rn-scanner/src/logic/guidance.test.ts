@@ -1,8 +1,18 @@
 import { describe, expect, test } from 'bun:test'
 import { type Guidance, type GuideInput, guide } from './guidance'
-import { QUALITY_PRESETS } from './quality'
+import type { QualityThresholds } from './quality'
 
-const thresholds = QUALITY_PRESETS.balanced
+// Fixed limits for the logic under test, apart from the calibrated presets, so a new calibration
+// does not change what these tests check.
+const THRESHOLDS: QualityThresholds = {
+  minCoverage: 0.25,
+  maxCoverage: 0.9,
+  maxAngleDevDeg: 25,
+  minBrightness: 0.25,
+  maxGlare: 0.02,
+  minSharpness: 80,
+}
+const thresholds = THRESHOLDS
 const base: GuideInput = {
   found: true,
   metrics: { coverage: 0.6, maxAngleDevDeg: 5, touchesEdge: false },
