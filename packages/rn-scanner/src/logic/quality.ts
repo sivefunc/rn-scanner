@@ -22,38 +22,30 @@ export interface QualityThresholds {
   readonly minSharpness: number
 }
 
-/**
- * Thresholds per preset. Calibrated on the default model (DocAligner FastViT-T8) from SmartDoc 2015
- * and the benchmark's synthetic set: tools/benchmark/results/calibration.json, which gives the rule,
- * the bin and the frame count behind each value. A value marked "kept" met no rule there and is the
- * earlier starting point; glare is in neither dataset and is not calibrated.
- */
+/** Thresholds per preset. Starting points, not yet calibrated on device data. */
 export const QUALITY_PRESETS: Record<QualityPreset, QualityThresholds> = {
-  // calibration.json, presets.balanced (median JI >= 0.95).
   balanced: {
-    minCoverage: 0.1,
-    maxCoverage: 0.35,
-    maxAngleDevDeg: 15,
+    minCoverage: 0.25,
+    maxCoverage: 0.9,
+    maxAngleDevDeg: 25,
     minBrightness: 0.25,
-    maxGlare: 0.02, // not calibrated
-    minSharpness: 50,
+    maxGlare: 0.02,
+    minSharpness: 80,
   },
-  // calibration.json, presets.strict (median JI >= 0.98): no bin met the rule, every value kept.
   strict: {
     minCoverage: 0.4,
     maxCoverage: 0.85,
     maxAngleDevDeg: 15,
     minBrightness: 0.3,
-    maxGlare: 0.01, // not calibrated
+    maxGlare: 0.01,
     minSharpness: 120,
   },
-  // calibration.json, presets.permissive (median JI >= 0.90).
   permissive: {
-    minCoverage: 0.1,
-    maxCoverage: 0.35,
-    maxAngleDevDeg: 15,
-    minBrightness: 0.25,
-    maxGlare: 0.05, // not calibrated
+    minCoverage: 0.15,
+    maxCoverage: 0.95,
+    maxAngleDevDeg: 35,
+    minBrightness: 0.18,
+    maxGlare: 0.05,
     minSharpness: 50,
   },
 }

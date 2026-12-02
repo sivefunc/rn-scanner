@@ -44,8 +44,8 @@ export interface AppleVisionDetector extends HybridObject<{ ios: 'c++' }> {
    * @param image An image of `react-native-nitro-image` with RGBA or BGRA pixels.
    * @param crop  The part of the image Vision sees, normalized 0..1 (clamped to the image); default
    *              the whole image. The quad is still normalized in the whole image, and metrics are
-   *              measured against the whole image. Uses the `minConfidence` of `start`, or 0.8
-   *              (`DEFAULT_MIN_CONFIDENCE`) before the first `start`.
+   *              measured against the whole image. Uses the `minConfidence` of `start`, or 0.5
+   *              before the first `start`.
    */
   detectImage(image: Image, crop?: Rect): Promise<FrameResult>
 

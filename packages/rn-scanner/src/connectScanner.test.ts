@@ -23,7 +23,7 @@ const result = (tMs: number): ScannerInput => ({
   confidence: 0.9,
   peaks: [0.9, 0.9, 0.9, 0.9],
   photo: { brightness: 0.6, glare: 0, sharpness: 500 },
-  metrics: { coverage: 0.3, maxAngleDevDeg: 2, touchesEdge: false },
+  metrics: { coverage: 0.5, maxAngleDevDeg: 2, touchesEdge: false },
   frame: { width: 720, height: 1280, timestampMs: tMs, mirrored: false },
 })
 

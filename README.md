@@ -138,19 +138,19 @@ itself that long after each capture. An automatic capture that fails is reported
 and re-arms by itself. `capture()` works while paused. Without the view, `useDocumentScanner`
 returns `pause()` for a page the app takes itself, and `reset()` to re-arm.
 
-| Prop                                  | Default                                                           | What it does                                                                                                |
-| ------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `manifest`, `modelPath`               | required for the model                                            | The model's `manifest.json` and the path of its `.onnx` file (on the web, its URL)                          |
-| `provider`                            | `'model'`                                                         | `'apple-vision'`: Apple Vision instead of the model, iOS only; see [Apple Vision](#apple-vision-ios-opt-in) |
-| `source`                              | `'camera'`                                                        | `{ replay: images }`: still images instead of the camera, no permission (simulator, tests, demos)           |
-| `autoCapture`                         | `{ enabled: true, sensitivity: 0.7 }`                             | Sensitivity 0..1: the page must be held 2000 ms at 0, 600 ms at 1; `rearmAfterMs`: see above                |
-| `quality`                             | `'balanced'`                                                      | `'strict'`, `'permissive'`, or your own limits (`QualityThresholds`)                                        |
-| `filter`                              | `'color'`                                                         | The look of the page: `'color'`, `'gray'`, `'bw'`                                                           |
-| `capture`                             | `{ redetect: 'around-live', margin: 0.2, photoSize: 'document' }` | How a capture finds the page on the photo; see below                                                        |
-| `overlay`, `renderOverlay`            | the built-in overlay                                              | Colors and guidance texts of the built-in overlay, or a function that draws your own                        |
-| `onDetection`, `onCapture`, `onError` |                                                                   | Every scanner state; every auto-captured page; model, camera and capture errors                             |
-| `isActive`                            | `true`                                                            | `false` stops the camera, for example while the app shows a page                                            |
-| `web`                                 |                                                                   | Web only, required there: the WebAssembly files' URLs                                                       |
+| Prop                                  | Default                                                            | What it does                                                                                                |
+| ------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `manifest`, `modelPath`               | required for the model                                             | The model's `manifest.json` and the path of its `.onnx` file (on the web, its URL)                          |
+| `provider`                            | `'model'`                                                          | `'apple-vision'`: Apple Vision instead of the model, iOS only; see [Apple Vision](#apple-vision-ios-opt-in) |
+| `source`                              | `'camera'`                                                         | `{ replay: images }`: still images instead of the camera, no permission (simulator, tests, demos)           |
+| `autoCapture`                         | `{ enabled: true, sensitivity: 0.7 }`                              | Sensitivity 0..1: the page must be held 2000 ms at 0, 600 ms at 1; `rearmAfterMs`: see above                |
+| `quality`                             | `'balanced'`                                                       | `'strict'`, `'permissive'`, or your own limits (`QualityThresholds`)                                        |
+| `filter`                              | `'color'`                                                          | The look of the page: `'color'`, `'gray'`, `'bw'`                                                           |
+| `capture`                             | `{ redetect: 'around-live', margin: 0.15, photoSize: 'document' }` | How a capture finds the page on the photo; see below                                                        |
+| `overlay`, `renderOverlay`            | the built-in overlay                                               | Colors and guidance texts of the built-in overlay, or a function that draws your own                        |
+| `onDetection`, `onCapture`, `onError` |                                                                    | Every scanner state; every auto-captured page; model, camera and capture errors                             |
+| `isActive`                            | `true`                                                             | `false` stops the camera, for example while the app shows a page                                            |
+| `web`                                 |                                                                    | Web only, required there: the WebAssembly files' URLs                                                       |
 
 The library has no texts of its own: `overlay.guidance` maps each guidance (`'partial'`,
 `'too-dark'`, `'hold-still'`, ...) to the app's words, as `apps/example/src/ScannerScreen.tsx`
@@ -164,7 +164,7 @@ A capture takes a photo, finds the page on it again, straightens it and saves bo
 | Field       | Values                                                     | Default         |
 | ----------- | ---------------------------------------------------------- | --------------- |
 | `redetect`  | `'around-live'`, `'whole-photo'`, `'off'`                  | `'around-live'` |
-| `margin`    | fraction of the live quad's box added on each side         | 0.2             |
+| `margin`    | fraction of the live quad's box added on each side         | 0.15            |
 | `photoSize` | `'document'` (about 5 MP), `'max'`, or `{ width, height }` | `'document'`    |
 
 - `'around-live'` runs the model on the live quad's bounding box plus the margin, cut from the
@@ -186,8 +186,8 @@ hook (pass its `detector` to `useDocumentScanner`). It needs no bundled model; `
 a page does not scan the same on iOS as on Android and the web. It throws on Android and the web.
 
 What differs in its results: `confidence` is Vision's single score for the page (`peaks` repeats
-it), a page counts as found from `minConfidence` (default 0.8, `DEFAULT_MIN_CONFIDENCE`, a value of
-ours, calibrated on macOS: Apple documents no threshold). Like the built-in model, Vision names corners by their place in
+it), a page counts as found from `minConfidence` (default 0.5, `DEFAULT_MIN_CONFIDENCE`, a value of
+ours: Apple documents no threshold). Like the built-in model, Vision names corners by their place in
 the image, so a page upside down in the image comes out upside down. Metrics, photometrics, the warp and
 capture are the same code as the model's. Pages get the `detectorId` `'apple-vision'`.
 

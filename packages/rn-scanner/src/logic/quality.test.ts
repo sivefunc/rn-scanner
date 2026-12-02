@@ -1,17 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import { checkQuality, type QualityThresholds } from './quality'
+import { checkQuality, QUALITY_PRESETS } from './quality'
 
-// Fixed limits for the logic under test, apart from the calibrated presets, so a new calibration
-// does not change what these tests check.
-const THRESHOLDS: QualityThresholds = {
-  minCoverage: 0.25,
-  maxCoverage: 0.9,
-  maxAngleDevDeg: 25,
-  minBrightness: 0.25,
-  maxGlare: 0.02,
-  minSharpness: 80,
-}
-const t = THRESHOLDS
+const t = QUALITY_PRESETS.balanced
 const good = { coverage: 0.6, maxAngleDevDeg: 5, touchesEdge: false }
 const clean = { brightness: 0.5, glare: 0, sharpness: 500 }
 

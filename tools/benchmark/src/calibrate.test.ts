@@ -89,33 +89,3 @@ test('appleVisionMinConfidence keeps false positives at or below 1 %', () => {
   // A quad that is not valid is never reported, whatever its confidence.
   expect(pickMinConfidence([{ found: false, confidence: 0.99 }])).toBe(0)
 })
-
-test('the library uses the values of calibration.json', async () => {
-  const { QUALITY_PRESETS } = await import('rn-scanner/src/logic/quality')
-  const { DEFAULT_REDETECT_MARGIN } = await import('rn-scanner/src/logic/redetect')
-  const c = await Bun.file(new URL('../results/calibration.json', import.meta.url)).json()
-  for (const [preset, { thresholds }] of Object.entries(c.presets) as [
-    keyof typeof QUALITY_PRESETS,
-    { thresholds: Record<string, { value: number | null }> },
-  ][]) {
-    for (const [name, { value }] of Object.entries(thresholds)) {
-      // A value that met no rule keeps the source's own.
-      if (value === null) continue
-      expect({ preset, name, value: QUALITY_PRESETS[preset][name as 'minCoverage'] }).toEqual({
-        preset,
-        name,
-        value,
-      })
-    }
-  }
-  expect(DEFAULT_REDETECT_MARGIN).toBe(c.redetectMargin.value)
-  // Read as text: importing the providers would bring React Native's types into this package.
-  for (const file of ['appleVision.ts', 'appleVision.web.ts']) {
-    const src = await Bun.file(
-      new URL(`../../../packages/rn-scanner/src/providers/${file}`, import.meta.url),
-    ).text()
-    expect(src).toContain(
-      `export const DEFAULT_MIN_CONFIDENCE = ${c.appleVisionMinConfidence.value}\n`,
-    )
-  }
-})

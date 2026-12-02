@@ -12,7 +12,7 @@ export interface UseAppleVisionDetectorOptions {
 export type AppleVisionDetectorState = never
 
 /** See appleVision.ts. */
-export const DEFAULT_MIN_CONFIDENCE = 0.8
+export const DEFAULT_MIN_CONFIDENCE = 0.5
 
 const UNAVAILABLE = 'Apple Vision is only available on iOS'
 
