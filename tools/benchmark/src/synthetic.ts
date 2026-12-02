@@ -377,9 +377,10 @@ function castShadow(
   const [dx, dy] = [(anchor.x - cx) / len, (anchor.y - cy) / len]
   const rx = (0.3 + 0.35 * look()) * WIDTH // across the direction
   const ry = (0.25 + 0.25 * look()) * HEIGHT // along it
-  const reach = ry * (0.5 + 0.4 * look())
+  // The ellipse's center lies beyond the corner, so 0.4 to 0.85 of `ry` falls over the page.
+  const reach = ry * (0.15 + 0.45 * look())
   const [ex, ey] = [anchor.x + dx * reach, anchor.y + dy * reach]
-  const soft = 0.15 + 0.3 * look()
+  const soft = 0.1 + 0.2 * look()
   for (let y = 0; y < HEIGHT; y++) {
     for (let x = 0; x < WIDTH; x++) {
       const along = (x - ex) * dx + (y - ey) * dy

@@ -134,8 +134,9 @@ them. They are drawn to look like a phone photo of a printed page.
   false-positive rate.
 - The JI reference of a page is its own rectangle at a height of 1000 (width 1000 / aspect).
   `meanJIByBackground` groups by background kind.
-- Pages are turned all the way round, so the corner error of a model that labels corners by
-  their position in the image (see Metrics) mostly measures that labeling, not localization.
+- Pages are turned all the way round. The corner error pairs corners by place (see Metrics), so
+  the turn itself does not count against a model.
 
-**Run time.** The full synthetic set (1200 scenes) of `docaligner-fastvit-t8` took 7.5 minutes
-(450 s of wall time, 2.7 scenes/s) on the same machine; drawing a scene takes longer than the model.
+**Run time.** The full synthetic set (1200 scenes) of `docaligner-fastvit-t8` took 23 minutes
+(1,380 s of wall time, 0.87 scenes/s) on the same machine (on AC power); drawing a scene (1 to
+2 s) takes longer than the model.
