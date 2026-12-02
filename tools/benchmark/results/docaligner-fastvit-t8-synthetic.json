@@ -4,17 +4,17 @@
   "dataset": "synthetic",
   "every": 1,
   "frames": 1000,
-  "found": 764,
-  "meanJI": 0.724869,
+  "found": 851,
+  "meanJI": 0.808666,
   "meanJIByBackground": {
-    "checker": 0.759236,
-    "gradient": 0.380683,
-    "noise": 0.809556,
-    "wood": 0.944067
+    "checker": 0.769519,
+    "gradient": 0.787823,
+    "noise": 0.784998,
+    "wood": 0.890599
   },
   "cornerErrPct": {
-    "p50": 33.278369,
-    "p95": 70.401602
+    "p50": 0.330451,
+    "p95": 3.817858
   },
   "falsePositiveRate": 0,
   "trainingData": "SmartDoc 2015, MIDV-500/2019/2020, CORD, synthetic (per DocAligner docs; not covered by the weights license)",
