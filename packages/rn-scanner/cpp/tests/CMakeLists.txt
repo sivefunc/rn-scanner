@@ -53,4 +53,13 @@ if(APPLE)
                                    "-framework CoreVideo" "-framework CoreGraphics"
                                    "-framework ImageIO")
   add_test(NAME rnscanner_vision_tests COMMAND rnscanner_vision_tests)
+
+  # Not a test: Apple Vision over a list of images, for the calibration of its confidence threshold
+  # (tools/benchmark/src/calibrate.ts --vision). See vision_bench.mm.
+  add_executable(vision_bench vision_bench.mm ../../ios/visionRunner.mm ../visionQuad.cpp)
+  target_include_directories(vision_bench PRIVATE .. ../../ios)
+  target_compile_options(vision_bench PRIVATE -fobjc-arc -Wall -Wextra -Werror)
+  target_link_libraries(
+    vision_bench PRIVATE rnscanner_core "-framework Foundation" "-framework Vision"
+                         "-framework CoreVideo" "-framework CoreGraphics" "-framework ImageIO")
 endif()

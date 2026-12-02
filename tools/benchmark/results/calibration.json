@@ -1,0 +1,1179 @@
+{
+  "generatedBy": "tools/benchmark/src/calibrate.ts",
+  "date": "2026-12-02",
+  "provider": "docaligner-fastvit-t8",
+  "method": {
+    "binStatistic": "median JI of the frames whose value falls in the bin; a frame where no quad was found counts with JI 0",
+    "minFramesPerBin": 100,
+    "binWidth": {
+      "coverage": 0.05,
+      "brightness": 0.05,
+      "angle": 5,
+      "sharpness": 50
+    },
+    "coverageAndAngle": "of the true quad (the annotation), as measureQuadIn measures them on the whole image, so a frame the detector missed still falls in its bin",
+    "brightnessAndSharpness": "as the benchmark measured them: inside the box of the found quad, or the whole image when none was found",
+    "frames": {
+      "smartdoc": 24889,
+      "synthetic": 1000
+    }
+  },
+  "presets": {
+    "balanced": {
+      "minMedianJI": 0.95,
+      "thresholds": {
+        "minCoverage": {
+          "value": 0.1,
+          "status": "calibrated",
+          "rule": "lower edge of the smallest coverage bin that meets the JI, on both datasets (the larger of the two)",
+          "bins": {
+            "smartdoc": {
+              "lo": 0.05,
+              "hi": 0.1,
+              "frames": 7604,
+              "medianJI": 0.9775
+            },
+            "synthetic": {
+              "lo": 0.1,
+              "hi": 0.15,
+              "frames": 150,
+              "medianJI": 0.9629
+            }
+          },
+          "limitedBy": "data"
+        },
+        "maxCoverage": {
+          "value": 0.35,
+          "status": "calibrated",
+          "rule": "upper edge of the largest coverage bin that meets the JI, synthetic set only",
+          "bins": {
+            "synthetic": {
+              "lo": 0.3,
+              "hi": 0.35,
+              "frames": 101,
+              "medianJI": 0.9794
+            }
+          },
+          "limitedBy": "data"
+        },
+        "maxAngleDevDeg": {
+          "value": 15,
+          "status": "calibrated",
+          "rule": "upper edge of the largest angle bin that meets the JI, synthetic set",
+          "bins": {
+            "synthetic": {
+              "lo": 10,
+              "hi": 15,
+              "frames": 197,
+              "medianJI": 0.9749
+            }
+          },
+          "limitedBy": "data"
+        },
+        "minBrightness": {
+          "value": 0.25,
+          "status": "calibrated",
+          "rule": "lower edge of the smallest brightness bin that meets the JI, synthetic set",
+          "bins": {
+            "synthetic": {
+              "lo": 0.25,
+              "hi": 0.3,
+              "frames": 104,
+              "medianJI": 0.9676
+            }
+          },
+          "limitedBy": "data"
+        },
+        "minSharpness": {
+          "value": 50,
+          "status": "calibrated",
+          "rule": "lower edge of the smallest sharpness bin that meets the JI, synthetic set",
+          "bins": {
+            "synthetic": {
+              "lo": 50,
+              "hi": 100,
+              "frames": 117,
+              "medianJI": 0.9731
+            }
+          },
+          "limitedBy": "data"
+        },
+        "maxGlare": {
+          "value": null,
+          "status": "not calibrated",
+          "rule": "neither dataset has glare"
+        }
+      }
+    },
+    "strict": {
+      "minMedianJI": 0.98,
+      "thresholds": {
+        "minCoverage": {
+          "value": null,
+          "status": "no bin met the rule",
+          "rule": "lower edge of the smallest coverage bin that meets the JI, on both datasets (the larger of the two)",
+          "bins": {
+            "smartdoc": {
+              "lo": 0.1,
+              "hi": 0.15,
+              "frames": 13754,
+              "medianJI": 0.9813
+            },
+            "synthetic": null
+          }
+        },
+        "maxCoverage": {
+          "value": null,
+          "status": "no bin met the rule",
+          "rule": "upper edge of the largest coverage bin that meets the JI, synthetic set only",
+          "bins": {
+            "synthetic": null
+          }
+        },
+        "maxAngleDevDeg": {
+          "value": null,
+          "status": "no bin met the rule",
+          "rule": "upper edge of the largest angle bin that meets the JI, synthetic set",
+          "bins": {
+            "synthetic": null
+          }
+        },
+        "minBrightness": {
+          "value": null,
+          "status": "no bin met the rule",
+          "rule": "lower edge of the smallest brightness bin that meets the JI, synthetic set",
+          "bins": {
+            "synthetic": null
+          }
+        },
+        "minSharpness": {
+          "value": null,
+          "status": "no bin met the rule",
+          "rule": "lower edge of the smallest sharpness bin that meets the JI, synthetic set",
+          "bins": {
+            "synthetic": null
+          }
+        },
+        "maxGlare": {
+          "value": null,
+          "status": "not calibrated",
+          "rule": "neither dataset has glare"
+        }
+      }
+    },
+    "permissive": {
+      "minMedianJI": 0.9,
+      "thresholds": {
+        "minCoverage": {
+          "value": 0.1,
+          "status": "calibrated",
+          "rule": "lower edge of the smallest coverage bin that meets the JI, on both datasets (the larger of the two)",
+          "bins": {
+            "smartdoc": {
+              "lo": 0.05,
+              "hi": 0.1,
+              "frames": 7604,
+              "medianJI": 0.9775
+            },
+            "synthetic": {
+              "lo": 0.1,
+              "hi": 0.15,
+              "frames": 150,
+              "medianJI": 0.9629
+            }
+          },
+          "limitedBy": "data"
+        },
+        "maxCoverage": {
+          "value": 0.35,
+          "status": "calibrated",
+          "rule": "upper edge of the largest coverage bin that meets the JI, synthetic set only",
+          "bins": {
+            "synthetic": {
+              "lo": 0.3,
+              "hi": 0.35,
+              "frames": 101,
+              "medianJI": 0.9794
+            }
+          },
+          "limitedBy": "data"
+        },
+        "maxAngleDevDeg": {
+          "value": 15,
+          "status": "calibrated",
+          "rule": "upper edge of the largest angle bin that meets the JI, synthetic set",
+          "bins": {
+            "synthetic": {
+              "lo": 10,
+              "hi": 15,
+              "frames": 197,
+              "medianJI": 0.9749
+            }
+          },
+          "limitedBy": "data"
+        },
+        "minBrightness": {
+          "value": 0.25,
+          "status": "calibrated",
+          "rule": "lower edge of the smallest brightness bin that meets the JI, synthetic set",
+          "bins": {
+            "synthetic": {
+              "lo": 0.25,
+              "hi": 0.3,
+              "frames": 104,
+              "medianJI": 0.9676
+            }
+          },
+          "limitedBy": "data"
+        },
+        "minSharpness": {
+          "value": 50,
+          "status": "calibrated",
+          "rule": "lower edge of the smallest sharpness bin that meets the JI, synthetic set",
+          "bins": {
+            "synthetic": {
+              "lo": 50,
+              "hi": 100,
+              "frames": 117,
+              "medianJI": 0.9731
+            }
+          },
+          "limitedBy": "data"
+        },
+        "maxGlare": {
+          "value": null,
+          "status": "not calibrated",
+          "rule": "neither dataset has glare"
+        }
+      }
+    }
+  },
+  "redetectMargin": {
+    "value": 0.2,
+    "status": "calibrated",
+    "rule": "the smallest margin whose mean JI is within 0.002 of the best",
+    "setup": "SmartDoc: frame t - 5 is the live frame (the detector's quad on it, whole), frame t the photo, every 10th frame; findPageQuad as capture runs it",
+    "photos": 2405,
+    "bestMeanJI": 0.981163,
+    "modes": {
+      "around-live:0.05": {
+        "meanJI": 0.965435,
+        "sources": {
+          "whole-photo": 1142,
+          "around-live": 1263
+        }
+      },
+      "around-live:0.1": {
+        "meanJI": 0.973994,
+        "sources": {
+          "whole-photo": 396,
+          "around-live": 2009
+        }
+      },
+      "around-live:0.15": {
+        "meanJI": 0.978883,
+        "sources": {
+          "around-live": 2280,
+          "whole-photo": 125
+        }
+      },
+      "around-live:0.2": {
+        "meanJI": 0.981041,
+        "sources": {
+          "around-live": 2362,
+          "whole-photo": 43
+        }
+      },
+      "around-live:0.3": {
+        "meanJI": 0.981163,
+        "sources": {
+          "around-live": 2394,
+          "whole-photo": 11
+        }
+      },
+      "whole-photo": {
+        "meanJI": 0.979559,
+        "sources": {
+          "whole-photo": 2405
+        }
+      }
+    }
+  },
+  "appleVisionMinConfidence": {
+    "value": 0.8,
+    "status": "calibrated",
+    "rule": "the smallest of 0, 0.05, ..., 1 at which at most 1 % of the scenes with no document get a quad",
+    "measuredOn": "macOS (the Mac's Vision framework, cpp/tests/vision_bench.mm, still-image path), not an iPhone",
+    "images": {
+      "emptyScenes": 200,
+      "syntheticPages": 1000,
+      "smartdocFrames": 2555,
+      "errors": 0
+    },
+    "at": {
+      "0.00": {
+        "falsePositiveRate": 0.94,
+        "foundRateSmartDoc": 0.999217,
+        "foundRateSyntheticPages": 0.959
+      },
+      "0.05": {
+        "falsePositiveRate": 0.025,
+        "foundRateSmartDoc": 0.935812,
+        "foundRateSyntheticPages": 0.897
+      },
+      "0.10": {
+        "falsePositiveRate": 0.025,
+        "foundRateSmartDoc": 0.935812,
+        "foundRateSyntheticPages": 0.895
+      },
+      "0.15": {
+        "falsePositiveRate": 0.02,
+        "foundRateSmartDoc": 0.935812,
+        "foundRateSyntheticPages": 0.892
+      },
+      "0.20": {
+        "falsePositiveRate": 0.02,
+        "foundRateSmartDoc": 0.935812,
+        "foundRateSyntheticPages": 0.888
+      },
+      "0.25": {
+        "falsePositiveRate": 0.02,
+        "foundRateSmartDoc": 0.935029,
+        "foundRateSyntheticPages": 0.884
+      },
+      "0.30": {
+        "falsePositiveRate": 0.02,
+        "foundRateSmartDoc": 0.935029,
+        "foundRateSyntheticPages": 0.882
+      },
+      "0.35": {
+        "falsePositiveRate": 0.02,
+        "foundRateSmartDoc": 0.934638,
+        "foundRateSyntheticPages": 0.872
+      },
+      "0.40": {
+        "falsePositiveRate": 0.02,
+        "foundRateSmartDoc": 0.933464,
+        "foundRateSyntheticPages": 0.868
+      },
+      "0.45": {
+        "falsePositiveRate": 0.02,
+        "foundRateSmartDoc": 0.931507,
+        "foundRateSyntheticPages": 0.855
+      },
+      "0.50": {
+        "falsePositiveRate": 0.02,
+        "foundRateSmartDoc": 0.929941,
+        "foundRateSyntheticPages": 0.844
+      },
+      "0.55": {
+        "falsePositiveRate": 0.02,
+        "foundRateSmartDoc": 0.927593,
+        "foundRateSyntheticPages": 0.824
+      },
+      "0.60": {
+        "falsePositiveRate": 0.02,
+        "foundRateSmartDoc": 0.925245,
+        "foundRateSyntheticPages": 0.812
+      },
+      "0.65": {
+        "falsePositiveRate": 0.015,
+        "foundRateSmartDoc": 0.922896,
+        "foundRateSyntheticPages": 0.804
+      },
+      "0.70": {
+        "falsePositiveRate": 0.015,
+        "foundRateSmartDoc": 0.919374,
+        "foundRateSyntheticPages": 0.799
+      },
+      "0.75": {
+        "falsePositiveRate": 0.015,
+        "foundRateSmartDoc": 0.91546,
+        "foundRateSyntheticPages": 0.792
+      },
+      "0.80": {
+        "falsePositiveRate": 0.01,
+        "foundRateSmartDoc": 0.907632,
+        "foundRateSyntheticPages": 0.782
+      },
+      "0.85": {
+        "falsePositiveRate": 0.01,
+        "foundRateSmartDoc": 0.893151,
+        "foundRateSyntheticPages": 0.767
+      },
+      "0.90": {
+        "falsePositiveRate": 0.01,
+        "foundRateSmartDoc": 0.8818,
+        "foundRateSyntheticPages": 0.744
+      },
+      "0.95": {
+        "falsePositiveRate": 0.005,
+        "foundRateSmartDoc": 0.868885,
+        "foundRateSyntheticPages": 0.676
+      },
+      "1.00": {
+        "falsePositiveRate": 0,
+        "foundRateSmartDoc": 0,
+        "foundRateSyntheticPages": 0
+      }
+    }
+  },
+  "bins": {
+    "coverage": {
+      "smartdoc": [
+        {
+          "lo": 0.05,
+          "hi": 0.1,
+          "frames": 7604,
+          "medianJI": 0.9775
+        },
+        {
+          "lo": 0.1,
+          "hi": 0.15,
+          "frames": 13754,
+          "medianJI": 0.9813
+        },
+        {
+          "lo": 0.15,
+          "hi": 0.2,
+          "frames": 3400,
+          "medianJI": 0.9837
+        },
+        {
+          "lo": 0.2,
+          "hi": 0.25,
+          "frames": 130,
+          "medianJI": 0.9864
+        },
+        {
+          "lo": 0.25,
+          "hi": 0.3,
+          "frames": 1,
+          "medianJI": 0.9858
+        }
+      ],
+      "synthetic": [
+        {
+          "lo": 0.05,
+          "hi": 0.1,
+          "frames": 58,
+          "medianJI": 0.95665
+        },
+        {
+          "lo": 0.1,
+          "hi": 0.15,
+          "frames": 150,
+          "medianJI": 0.9629
+        },
+        {
+          "lo": 0.15,
+          "hi": 0.2,
+          "frames": 154,
+          "medianJI": 0.96995
+        },
+        {
+          "lo": 0.2,
+          "hi": 0.25,
+          "frames": 144,
+          "medianJI": 0.97815
+        },
+        {
+          "lo": 0.25,
+          "hi": 0.3,
+          "frames": 126,
+          "medianJI": 0.97705
+        },
+        {
+          "lo": 0.3,
+          "hi": 0.35,
+          "frames": 101,
+          "medianJI": 0.9794
+        },
+        {
+          "lo": 0.35,
+          "hi": 0.4,
+          "frames": 91,
+          "medianJI": 0.9809
+        },
+        {
+          "lo": 0.4,
+          "hi": 0.45,
+          "frames": 61,
+          "medianJI": 0.9759
+        },
+        {
+          "lo": 0.45,
+          "hi": 0.5,
+          "frames": 28,
+          "medianJI": 0.9809
+        },
+        {
+          "lo": 0.5,
+          "hi": 0.55,
+          "frames": 24,
+          "medianJI": 0.94185
+        },
+        {
+          "lo": 0.55,
+          "hi": 0.6,
+          "frames": 22,
+          "medianJI": 0.88545
+        },
+        {
+          "lo": 0.6,
+          "hi": 0.65,
+          "frames": 16,
+          "medianJI": 0.9538
+        },
+        {
+          "lo": 0.65,
+          "hi": 0.7,
+          "frames": 12,
+          "medianJI": 0
+        },
+        {
+          "lo": 0.7,
+          "hi": 0.75,
+          "frames": 6,
+          "medianJI": 0
+        },
+        {
+          "lo": 0.75,
+          "hi": 0.8,
+          "frames": 4,
+          "medianJI": 0
+        },
+        {
+          "lo": 0.8,
+          "hi": 0.85,
+          "frames": 3,
+          "medianJI": 0
+        }
+      ]
+    },
+    "angle": {
+      "synthetic": [
+        {
+          "lo": 0,
+          "hi": 5,
+          "frames": 416,
+          "medianJI": 0.972
+        },
+        {
+          "lo": 5,
+          "hi": 10,
+          "frames": 294,
+          "medianJI": 0.9731
+        },
+        {
+          "lo": 10,
+          "hi": 15,
+          "frames": 197,
+          "medianJI": 0.9749
+        },
+        {
+          "lo": 15,
+          "hi": 20,
+          "frames": 92,
+          "medianJI": 0.97635
+        },
+        {
+          "lo": 20,
+          "hi": 25,
+          "frames": 1,
+          "medianJI": 0.9744
+        }
+      ]
+    },
+    "brightness": {
+      "synthetic": [
+        {
+          "lo": 0.05,
+          "hi": 0.1,
+          "frames": 1,
+          "medianJI": 0
+        },
+        {
+          "lo": 0.1,
+          "hi": 0.15,
+          "frames": 10,
+          "medianJI": 0.4315
+        },
+        {
+          "lo": 0.15,
+          "hi": 0.2,
+          "frames": 73,
+          "medianJI": 0.9456
+        },
+        {
+          "lo": 0.2,
+          "hi": 0.25,
+          "frames": 96,
+          "medianJI": 0.9662
+        },
+        {
+          "lo": 0.25,
+          "hi": 0.3,
+          "frames": 104,
+          "medianJI": 0.9676
+        },
+        {
+          "lo": 0.3,
+          "hi": 0.35,
+          "frames": 111,
+          "medianJI": 0.9766
+        },
+        {
+          "lo": 0.35,
+          "hi": 0.4,
+          "frames": 96,
+          "medianJI": 0.974
+        },
+        {
+          "lo": 0.4,
+          "hi": 0.45,
+          "frames": 85,
+          "medianJI": 0.9736
+        },
+        {
+          "lo": 0.45,
+          "hi": 0.5,
+          "frames": 92,
+          "medianJI": 0.9725
+        },
+        {
+          "lo": 0.5,
+          "hi": 0.55,
+          "frames": 83,
+          "medianJI": 0.9759
+        },
+        {
+          "lo": 0.55,
+          "hi": 0.6,
+          "frames": 69,
+          "medianJI": 0.9748
+        },
+        {
+          "lo": 0.6,
+          "hi": 0.65,
+          "frames": 63,
+          "medianJI": 0.978
+        },
+        {
+          "lo": 0.65,
+          "hi": 0.7,
+          "frames": 49,
+          "medianJI": 0.9799
+        },
+        {
+          "lo": 0.7,
+          "hi": 0.75,
+          "frames": 32,
+          "medianJI": 0.982
+        },
+        {
+          "lo": 0.75,
+          "hi": 0.8,
+          "frames": 22,
+          "medianJI": 0.983
+        },
+        {
+          "lo": 0.8,
+          "hi": 0.85,
+          "frames": 10,
+          "medianJI": 0.9734
+        },
+        {
+          "lo": 0.85,
+          "hi": 0.9,
+          "frames": 4,
+          "medianJI": 0.9739
+        }
+      ]
+    },
+    "sharpness": {
+      "synthetic": [
+        {
+          "lo": 0,
+          "hi": 50,
+          "frames": 84,
+          "medianJI": 0.96535
+        },
+        {
+          "lo": 50,
+          "hi": 100,
+          "frames": 117,
+          "medianJI": 0.9731
+        },
+        {
+          "lo": 100,
+          "hi": 150,
+          "frames": 99,
+          "medianJI": 0.966
+        },
+        {
+          "lo": 150,
+          "hi": 200,
+          "frames": 96,
+          "medianJI": 0.96545
+        },
+        {
+          "lo": 200,
+          "hi": 250,
+          "frames": 54,
+          "medianJI": 0.97425
+        },
+        {
+          "lo": 250,
+          "hi": 300,
+          "frames": 62,
+          "medianJI": 0.9759
+        },
+        {
+          "lo": 300,
+          "hi": 350,
+          "frames": 58,
+          "medianJI": 0.9699
+        },
+        {
+          "lo": 350,
+          "hi": 400,
+          "frames": 40,
+          "medianJI": 0.96945
+        },
+        {
+          "lo": 400,
+          "hi": 450,
+          "frames": 37,
+          "medianJI": 0.9751
+        },
+        {
+          "lo": 450,
+          "hi": 500,
+          "frames": 29,
+          "medianJI": 0.9792
+        },
+        {
+          "lo": 500,
+          "hi": 550,
+          "frames": 33,
+          "medianJI": 0.9771
+        },
+        {
+          "lo": 550,
+          "hi": 600,
+          "frames": 24,
+          "medianJI": 0.9809
+        },
+        {
+          "lo": 600,
+          "hi": 650,
+          "frames": 19,
+          "medianJI": 0.9766
+        },
+        {
+          "lo": 650,
+          "hi": 700,
+          "frames": 13,
+          "medianJI": 0.9721
+        },
+        {
+          "lo": 700,
+          "hi": 750,
+          "frames": 19,
+          "medianJI": 0.9723
+        },
+        {
+          "lo": 750,
+          "hi": 800,
+          "frames": 14,
+          "medianJI": 0.9779
+        },
+        {
+          "lo": 800,
+          "hi": 850,
+          "frames": 10,
+          "medianJI": 0.9815
+        },
+        {
+          "lo": 850,
+          "hi": 900,
+          "frames": 6,
+          "medianJI": 0.9725
+        },
+        {
+          "lo": 900,
+          "hi": 950,
+          "frames": 6,
+          "medianJI": 0.9722
+        },
+        {
+          "lo": 950,
+          "hi": 1000,
+          "frames": 11,
+          "medianJI": 0.9799
+        },
+        {
+          "lo": 1000,
+          "hi": 1050,
+          "frames": 10,
+          "medianJI": 0.97815
+        },
+        {
+          "lo": 1050,
+          "hi": 1100,
+          "frames": 5,
+          "medianJI": 0.8384
+        },
+        {
+          "lo": 1100,
+          "hi": 1150,
+          "frames": 7,
+          "medianJI": 0.9758
+        },
+        {
+          "lo": 1150,
+          "hi": 1200,
+          "frames": 7,
+          "medianJI": 0.9744
+        },
+        {
+          "lo": 1200,
+          "hi": 1250,
+          "frames": 9,
+          "medianJI": 0.9756
+        },
+        {
+          "lo": 1250,
+          "hi": 1300,
+          "frames": 7,
+          "medianJI": 0.9258
+        },
+        {
+          "lo": 1300,
+          "hi": 1350,
+          "frames": 2,
+          "medianJI": 0.90435
+        },
+        {
+          "lo": 1350,
+          "hi": 1400,
+          "frames": 5,
+          "medianJI": 0.9852
+        },
+        {
+          "lo": 1400,
+          "hi": 1450,
+          "frames": 5,
+          "medianJI": 0.9812
+        },
+        {
+          "lo": 1450,
+          "hi": 1500,
+          "frames": 5,
+          "medianJI": 0.9736
+        },
+        {
+          "lo": 1500,
+          "hi": 1550,
+          "frames": 6,
+          "medianJI": 0.98315
+        },
+        {
+          "lo": 1550,
+          "hi": 1600,
+          "frames": 5,
+          "medianJI": 0.9748
+        },
+        {
+          "lo": 1600,
+          "hi": 1650,
+          "frames": 5,
+          "medianJI": 0.981
+        },
+        {
+          "lo": 1650,
+          "hi": 1700,
+          "frames": 4,
+          "medianJI": 0.9759
+        },
+        {
+          "lo": 1700,
+          "hi": 1750,
+          "frames": 4,
+          "medianJI": 0.9057
+        },
+        {
+          "lo": 1750,
+          "hi": 1800,
+          "frames": 6,
+          "medianJI": 0.9752
+        },
+        {
+          "lo": 1800,
+          "hi": 1850,
+          "frames": 4,
+          "medianJI": 0.9352
+        },
+        {
+          "lo": 1850,
+          "hi": 1900,
+          "frames": 3,
+          "medianJI": 0.9401
+        },
+        {
+          "lo": 1900,
+          "hi": 1950,
+          "frames": 4,
+          "medianJI": 0.9776
+        },
+        {
+          "lo": 1950,
+          "hi": 2000,
+          "frames": 1,
+          "medianJI": 0.9777
+        },
+        {
+          "lo": 2000,
+          "hi": 2050,
+          "frames": 4,
+          "medianJI": 0.9731
+        },
+        {
+          "lo": 2050,
+          "hi": 2100,
+          "frames": 1,
+          "medianJI": 0.9897
+        },
+        {
+          "lo": 2100,
+          "hi": 2150,
+          "frames": 2,
+          "medianJI": 0.9758
+        },
+        {
+          "lo": 2150,
+          "hi": 2200,
+          "frames": 4,
+          "medianJI": 0.9773
+        },
+        {
+          "lo": 2200,
+          "hi": 2250,
+          "frames": 3,
+          "medianJI": 0.9839
+        },
+        {
+          "lo": 2300,
+          "hi": 2350,
+          "frames": 2,
+          "medianJI": 0.9118
+        },
+        {
+          "lo": 2350,
+          "hi": 2400,
+          "frames": 1,
+          "medianJI": 0.9933
+        },
+        {
+          "lo": 2450,
+          "hi": 2500,
+          "frames": 3,
+          "medianJI": 0.9851
+        },
+        {
+          "lo": 2550,
+          "hi": 2600,
+          "frames": 2,
+          "medianJI": 0.4829
+        },
+        {
+          "lo": 2600,
+          "hi": 2650,
+          "frames": 1,
+          "medianJI": 0.9845
+        },
+        {
+          "lo": 2750,
+          "hi": 2800,
+          "frames": 2,
+          "medianJI": 0.9673
+        },
+        {
+          "lo": 2800,
+          "hi": 2850,
+          "frames": 1,
+          "medianJI": 0.9877
+        },
+        {
+          "lo": 2850,
+          "hi": 2900,
+          "frames": 2,
+          "medianJI": 0.76685
+        },
+        {
+          "lo": 2900,
+          "hi": 2950,
+          "frames": 1,
+          "medianJI": 0.9825
+        },
+        {
+          "lo": 3000,
+          "hi": 3050,
+          "frames": 1,
+          "medianJI": 0.978
+        },
+        {
+          "lo": 3100,
+          "hi": 3150,
+          "frames": 1,
+          "medianJI": 0.9245
+        },
+        {
+          "lo": 3200,
+          "hi": 3250,
+          "frames": 2,
+          "medianJI": 0.91135
+        },
+        {
+          "lo": 3250,
+          "hi": 3300,
+          "frames": 2,
+          "medianJI": 0.91285
+        },
+        {
+          "lo": 3300,
+          "hi": 3350,
+          "frames": 1,
+          "medianJI": 0.9807
+        },
+        {
+          "lo": 3400,
+          "hi": 3450,
+          "frames": 2,
+          "medianJI": 0.4893
+        },
+        {
+          "lo": 3450,
+          "hi": 3500,
+          "frames": 1,
+          "medianJI": 0.9827
+        },
+        {
+          "lo": 3550,
+          "hi": 3600,
+          "frames": 2,
+          "medianJI": 0.96805
+        },
+        {
+          "lo": 3600,
+          "hi": 3650,
+          "frames": 1,
+          "medianJI": 0.982
+        },
+        {
+          "lo": 3700,
+          "hi": 3750,
+          "frames": 1,
+          "medianJI": 0.969
+        },
+        {
+          "lo": 3800,
+          "hi": 3850,
+          "frames": 1,
+          "medianJI": 0.9835
+        },
+        {
+          "lo": 3900,
+          "hi": 3950,
+          "frames": 1,
+          "medianJI": 0.8298
+        },
+        {
+          "lo": 4000,
+          "hi": 4050,
+          "frames": 1,
+          "medianJI": 0.9779
+        },
+        {
+          "lo": 4050,
+          "hi": 4100,
+          "frames": 2,
+          "medianJI": 0.9845
+        },
+        {
+          "lo": 4150,
+          "hi": 4200,
+          "frames": 2,
+          "medianJI": 0.94005
+        },
+        {
+          "lo": 4200,
+          "hi": 4250,
+          "frames": 2,
+          "medianJI": 0.9831
+        },
+        {
+          "lo": 4250,
+          "hi": 4300,
+          "frames": 2,
+          "medianJI": 0.91665
+        },
+        {
+          "lo": 4350,
+          "hi": 4400,
+          "frames": 2,
+          "medianJI": 0.4931
+        },
+        {
+          "lo": 4400,
+          "hi": 4450,
+          "frames": 2,
+          "medianJI": 0.99075
+        },
+        {
+          "lo": 4550,
+          "hi": 4600,
+          "frames": 1,
+          "medianJI": 0.9721
+        },
+        {
+          "lo": 4600,
+          "hi": 4650,
+          "frames": 1,
+          "medianJI": 0.9833
+        },
+        {
+          "lo": 4800,
+          "hi": 4850,
+          "frames": 1,
+          "medianJI": 0.985
+        },
+        {
+          "lo": 4900,
+          "hi": 4950,
+          "frames": 1,
+          "medianJI": 0.9719
+        },
+        {
+          "lo": 5200,
+          "hi": 5250,
+          "frames": 1,
+          "medianJI": 0.9498
+        },
+        {
+          "lo": 5250,
+          "hi": 5300,
+          "frames": 1,
+          "medianJI": 0
+        },
+        {
+          "lo": 6400,
+          "hi": 6450,
+          "frames": 1,
+          "medianJI": 0.9756
+        }
+      ]
+    }
+  }
+}

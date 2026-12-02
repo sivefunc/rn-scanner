@@ -145,6 +145,52 @@ them. They are drawn to look like a phone photo of a printed page.
 (1,380 s of wall time, 0.87 scenes/s) on the same machine (on AC power); drawing a scene (1 to
 2 s) takes longer than the model.
 
+## Calibration
+
+The quality presets (`QUALITY_PRESETS`), the margin of the `around-live` redetection
+(`DEFAULT_REDETECT_MARGIN`) and Apple Vision's default confidence (`DEFAULT_MIN_CONFIDENCE`) come
+from `results/calibration.json`, which `src/calibrate.ts` writes from the default model's runs.
+The JSON keeps, for every value, its rule, the bin it comes from and the full bin tables.
+
+```sh
+# 1. The per-frame CSVs of the default model, as above (SmartDoc with --every 1).
+# 2. The redetection margins on SmartDoc (one in 10 frames; --shard i/n splits it over processes).
+bun tools/benchmark/src/margins.ts --provider packages/models/docaligner-fastvit-t8 \
+  --smartdoc <dir> --out <dir> [--shard i/n]
+# 3. Apple Vision, macOS only: the synthetic scenes as PNG files, then the runner (built by
+#    `bun run native:test`) over them and over one in 10 SmartDoc frames.
+bun tools/benchmark/src/scenes.ts --out <png dir> [--shard i/n]
+ls <png dir>/*.png | build-native/vision_bench > vision-synthetic.jsonl
+<list of SmartDoc frames> | build-native/vision_bench > vision-smartdoc.jsonl
+# 4. The calibration.
+bun tools/benchmark/src/calibrate.ts --smartdoc <dir> \
+  --smartdoc-csv <out>/docaligner-fastvit-t8-smartdoc15-ch1.csv.gz \
+  --synthetic-csv <out>/docaligner-fastvit-t8-synthetic.csv.gz \
+  --margins <margins csv> [--margins ...] --vision vision-synthetic.jsonl --vision vision-smartdoc.jsonl
+```
+
+Rules (`src/calibrate.ts`):
+
+- A threshold is read from bins of the measurement it is about: 0.05 wide for coverage and
+  brightness, 5 degrees for the angle, 50 squared luma levels for the sharpness. A bin counts when
+  it has at least 100 frames; its statistic is the median JI of its frames, a missed page counting
+  as 0. A preset asks a median JI of 0.95 (`balanced`), 0.98 (`strict`) or 0.90 (`permissive`).
+- `minCoverage`: the lower edge of the smallest coverage bin that meets the preset's JI, on
+  SmartDoc and on the synthetic set (the larger of the two). `maxCoverage`: the upper edge of the
+  largest such bin, synthetic set only (SmartDoc has few close frames). Coverage and angle are
+  those of the annotated quad, so a frame the detector missed still falls in its bin.
+- `maxAngleDevDeg`, `minBrightness`, `minSharpness`: the same rule on the synthetic set, whose
+  tilt, exposure and blur sweep them. Brightness and sharpness are the benchmark's measurements.
+- Glare is not calibrated: neither dataset has glare.
+- When no bin meets a rule, the value is not calibrated and the source keeps its value; the JSON
+  says "no bin met the rule". `limitedBy: "data"` marks a value set where the bins with enough
+  frames stop, not by a bin that failed.
+- `redetectMargin`: SmartDoc frame `t - 5` stands for the live frame and frame `t` for the photo;
+  the library's `findPageQuad` runs as `capture` does, for each margin. The smallest margin whose
+  mean JI is within 0.002 of the best.
+- `appleVisionMinConfidence`: the smallest of 0, 0.05, ..., 1 at which at most 1 % of the 200
+  scenes with no document get a quad. Measured with the Mac's Vision framework, not an iPhone's.
+
 ## Device speed and memory (Android)
 
 The example app's live screen measures the device: "Run 120 s" keeps the timings of every result
