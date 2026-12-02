@@ -13,25 +13,8 @@ import {
   type ScannerState,
 } from 'rn-scanner'
 import { assetPath } from './assets'
+import { type ModelChoice, MODELS } from './models'
 import { loadImage, type StillImage, WEB_FILES } from './platform'
-
-/** A model package the replay can run: its manifest and its bundled `.onnx`. */
-interface ModelChoice {
-  readonly manifest: ModelManifest
-  readonly model: number
-}
-
-/** The models the "Model" button cycles through; the first, the default model, is used first. */
-const MODELS: readonly ModelChoice[] = [
-  {
-    manifest: require('rn-scanner-model-docaligner-fastvit-t8/manifest.json'),
-    model: require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp32.onnx'),
-  },
-  {
-    manifest: require('rn-scanner-model-docaligner-lcnet050/manifest.json'),
-    model: require('rn-scanner-model-docaligner-lcnet050/lcnet050_p_multi_decoder_l3_d64_256_fp32.onnx'),
-  },
-]
 
 /** The frames; the sources are listed in `assets/replay/README.md`. */
 const FRAMES = [

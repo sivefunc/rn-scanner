@@ -6,27 +6,11 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { type LayoutChangeEvent, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
-import { type FrameResult, type ModelManifest, type Point, useDocumentDetector } from 'rn-scanner'
+import { type FrameResult, type Point, useDocumentDetector } from 'rn-scanner'
 import { assetPath } from './assets'
+import { type ModelChoice, MODELS } from './models'
 import { benchLine, type P, type PerfSample, type PerfSummary, summarize } from './perf'
 import { CameraPreview, useCameraPermission, WEB_FILES } from './platform'
-
-/** A model package the example depends on: its manifest and its model file (an asset module). */
-interface ModelChoice {
-  readonly manifest: ModelManifest
-  readonly model: number
-}
-
-/**
- * The model switch. One entry per model package in package.json; Metro needs literal `require`
- * paths, so each package is one line here.
- */
-const MODELS: readonly ModelChoice[] = [
-  {
-    manifest: require('rn-scanner-model-docaligner-fastvit-t8/manifest.json'),
-    model: require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp32.onnx'),
-  },
-]
 
 /** Length of the performance run, milliseconds (spec §8). */
 const RUN_MS = 120_000
