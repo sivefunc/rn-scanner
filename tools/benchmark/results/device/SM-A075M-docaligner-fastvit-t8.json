@@ -6,131 +6,127 @@
   "package": "dev.rnscanner.example",
   "provider": "docaligner-fastvit-t8",
   "platform": "android",
-  "detectionsPerS": 5.99,
+  "detectionsPerS": 5.01,
   "preprocessMs": {
-    "p50": 3.7,
-    "p95": 4.1
+    "p50": 3.8,
+    "p95": 4.21
   },
   "inferMs": {
-    "p50": 113.08,
-    "p95": 127.01
+    "p50": 111.34,
+    "p95": 122.95
   },
   "decodeMs": {
     "p50": 0.12,
-    "p95": 0.24
+    "p95": 0.13
   },
   "totalMs": {
-    "p50": 116.9,
-    "p95": 131.24
+    "p50": 115.17,
+    "p95": 126.33
   },
   "memory": {
     "source": "adb shell dumpsys meminfo, TOTAL PSS",
     "everyS": 5,
-    "samples": 25,
+    "samples": 24,
     "pssKb": {
-      "p50": 232443,
-      "max": 234366
+      "p50": 192073,
+      "max": 195676
     },
     "series": [
       {
         "tS": 0,
-        "pssKb": 228978
+        "pssKb": 195676
       },
       {
         "tS": 6,
-        "pssKb": 226170
+        "pssKb": 191512
       },
       {
         "tS": 11,
-        "pssKb": 228560
+        "pssKb": 191376
       },
       {
         "tS": 16,
-        "pssKb": 228818
+        "pssKb": 191536
       },
       {
-        "tS": 22,
-        "pssKb": 230469
+        "tS": 24,
+        "pssKb": 192732
       },
       {
-        "tS": 27,
-        "pssKb": 231091
+        "tS": 30,
+        "pssKb": 192320
       },
       {
-        "tS": 32,
-        "pssKb": 231023
+        "tS": 35,
+        "pssKb": 191712
       },
       {
-        "tS": 37,
-        "pssKb": 232083
+        "tS": 40,
+        "pssKb": 191648
       },
       {
-        "tS": 43,
-        "pssKb": 232443
+        "tS": 46,
+        "pssKb": 191836
       },
       {
-        "tS": 48,
-        "pssKb": 233584
+        "tS": 51,
+        "pssKb": 192172
       },
       {
-        "tS": 53,
-        "pssKb": 233185
+        "tS": 56,
+        "pssKb": 191666
       },
       {
-        "tS": 59,
-        "pssKb": 233413
+        "tS": 61,
+        "pssKb": 191778
       },
       {
-        "tS": 64,
-        "pssKb": 233585
+        "tS": 68,
+        "pssKb": 192334
       },
       {
-        "tS": 69,
-        "pssKb": 233561
+        "tS": 73,
+        "pssKb": 193229
       },
       {
-        "tS": 74,
-        "pssKb": 234366
+        "tS": 79,
+        "pssKb": 191865
       },
       {
-        "tS": 80,
-        "pssKb": 233465
+        "tS": 84,
+        "pssKb": 191837
       },
       {
-        "tS": 85,
-        "pssKb": 233717
+        "tS": 89,
+        "pssKb": 192057
       },
       {
-        "tS": 90,
-        "pssKb": 233973
+        "tS": 95,
+        "pssKb": 192073
       },
       {
-        "tS": 96,
-        "pssKb": 234165
-      },
-      {
-        "tS": 101,
-        "pssKb": 233669
+        "tS": 100,
+        "pssKb": 192077
       },
       {
         "tS": 106,
-        "pssKb": 234049
+        "pssKb": 192141
       },
       {
         "tS": 111,
-        "pssKb": 228691
+        "pssKb": 192121
       },
       {
-        "tS": 117,
-        "pssKb": 229304
+        "tS": 116,
+        "pssKb": 192497
       },
       {
-        "tS": 122,
-        "pssKb": 228913
+        "tS": 121,
+        "pssKb": 192353
       },
       {
         "tS": 127,
-        "pssKb": 229605
+        "pssKb": 192265
       }
     ]
   },
