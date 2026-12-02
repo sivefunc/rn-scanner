@@ -18,7 +18,7 @@ describe('checkQuality', () => {
 
   test('each failure lowers only its own score, within 0..1', () => {
     const c = checkQuality(
-      { ...good, coverage: 0.1, maxAngleDevDeg: 50 },
+      { ...good, coverage: 0.05, maxAngleDevDeg: 50 },
       { brightness: 0.1, glare: 0.1, sharpness: 10 },
       t,
     )

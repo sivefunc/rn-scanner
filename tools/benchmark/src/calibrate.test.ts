@@ -89,3 +89,29 @@ test('appleVisionMinConfidence keeps false positives at or below 1 %', () => {
   // A quad that is not valid is never reported, whatever its confidence.
   expect(pickMinConfidence([{ found: false, confidence: 0.99 }])).toBe(0)
 })
+
+// Only these calibrated values are in the library; the others in calibration.json are not adopted
+// (see QUALITY_PRESETS).
+test('the library uses the adopted values of calibration.json', async () => {
+  const { QUALITY_PRESETS } = await import('rn-scanner/src/logic/quality')
+  const { DEFAULT_REDETECT_MARGIN } = await import('rn-scanner/src/logic/redetect')
+  const c = await Bun.file(new URL('../results/calibration.json', import.meta.url)).json()
+  expect(QUALITY_PRESETS.balanced.minCoverage).toBe(c.presets.balanced.thresholds.minCoverage.value)
+  expect(QUALITY_PRESETS.permissive.minCoverage).toBe(
+    c.presets.permissive.thresholds.minCoverage.value,
+  )
+  expect(DEFAULT_REDETECT_MARGIN).toBe(c.redetectMargin.value)
+  // Read as text: importing the providers would bring React Native's types into this package.
+  for (const file of ['appleVision.ts', 'appleVision.web.ts']) {
+    const src = await Bun.file(
+      new URL(`../../../packages/rn-scanner/src/providers/${file}`, import.meta.url),
+    ).text()
+    expect(src).toContain(
+      `export const DEFAULT_MIN_CONFIDENCE = ${c.appleVisionMinConfidence.value}\n`,
+    )
+  }
+  const hpp = await Bun.file(
+    new URL('../../../packages/rn-scanner/ios/HybridAppleVisionDetector.hpp', import.meta.url),
+  ).text()
+  expect(hpp).toContain(`minConfidence_{${c.appleVisionMinConfidence.value}f}`)
+})

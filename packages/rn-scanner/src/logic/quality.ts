@@ -22,10 +22,16 @@ export interface QualityThresholds {
   readonly minSharpness: number
 }
 
-/** Thresholds per preset. Starting points, not yet calibrated on device data. */
+/**
+ * Thresholds per preset. Starting points, not yet calibrated on device data, except `minCoverage`
+ * of `balanced` and `permissive`. The other values in tools/benchmark/results/calibration.json
+ * (`maxCoverage`, `maxAngleDevDeg`, `minBrightness`, `minSharpness`) are not adopted: its synthetic
+ * set has too few close or tilted pages for them. Glare is in neither of its datasets.
+ */
 export const QUALITY_PRESETS: Record<QualityPreset, QualityThresholds> = {
   balanced: {
-    minCoverage: 0.25,
+    // tools/benchmark/results/calibration.json, presets.balanced.minCoverage (median JI >= 0.95).
+    minCoverage: 0.1,
     maxCoverage: 0.9,
     maxAngleDevDeg: 25,
     minBrightness: 0.25,
@@ -41,7 +47,8 @@ export const QUALITY_PRESETS: Record<QualityPreset, QualityThresholds> = {
     minSharpness: 120,
   },
   permissive: {
-    minCoverage: 0.15,
+    // tools/benchmark/results/calibration.json, presets.permissive.minCoverage (median JI >= 0.90).
+    minCoverage: 0.1,
     maxCoverage: 0.95,
     maxAngleDevDeg: 35,
     minBrightness: 0.18,
