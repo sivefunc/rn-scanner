@@ -157,3 +157,14 @@ bun tools/benchmark/src/device.ts --serial <adb serial> --package dev.rnscanner.
 
 Timings from an emulator describe the host computer, not a device. On the web the screen shows the
 same timings; memory there is not measured.
+
+### Recorded runs
+
+| File                                         | What                                                                            |
+| -------------------------------------------- | ------------------------------------------------------------------------------- |
+| `SM-A075M-docaligner-fastvit-t8.json`        | 120 s on a Samsung Galaxy A07 (Android 16), release build, battery not charging |
+| `SM-A075M-docaligner-fastvit-t8-soak30.json` | 30 minutes in the same session, live screen: no crash, same PID                 |
+
+Both runs had no page in view. The model runs on every frame whether or not a page is there, so
+the timings do not depend on it; the quality checks do, and these runs do not measure them. A soak
+writes the same file name as a plain run: rename it to `-soak<minutes>` before the next run.

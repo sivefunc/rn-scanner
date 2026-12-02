@@ -1,0 +1,139 @@
+{
+  "device": {
+    "model": "SM-A075M",
+    "android": "16"
+  },
+  "package": "dev.rnscanner.example",
+  "provider": "docaligner-fastvit-t8",
+  "platform": "android",
+  "detectionsPerS": 5.99,
+  "preprocessMs": {
+    "p50": 3.7,
+    "p95": 4.1
+  },
+  "inferMs": {
+    "p50": 113.08,
+    "p95": 127.01
+  },
+  "decodeMs": {
+    "p50": 0.12,
+    "p95": 0.24
+  },
+  "totalMs": {
+    "p50": 116.9,
+    "p95": 131.24
+  },
+  "memory": {
+    "source": "adb shell dumpsys meminfo, TOTAL PSS",
+    "everyS": 5,
+    "samples": 25,
+    "pssKb": {
+      "p50": 232443,
+      "max": 234366
+    },
+    "series": [
+      {
+        "tS": 0,
+        "pssKb": 228978
+      },
+      {
+        "tS": 6,
+        "pssKb": 226170
+      },
+      {
+        "tS": 11,
+        "pssKb": 228560
+      },
+      {
+        "tS": 16,
+        "pssKb": 228818
+      },
+      {
+        "tS": 22,
+        "pssKb": 230469
+      },
+      {
+        "tS": 27,
+        "pssKb": 231091
+      },
+      {
+        "tS": 32,
+        "pssKb": 231023
+      },
+      {
+        "tS": 37,
+        "pssKb": 232083
+      },
+      {
+        "tS": 43,
+        "pssKb": 232443
+      },
+      {
+        "tS": 48,
+        "pssKb": 233584
+      },
+      {
+        "tS": 53,
+        "pssKb": 233185
+      },
+      {
+        "tS": 59,
+        "pssKb": 233413
+      },
+      {
+        "tS": 64,
+        "pssKb": 233585
+      },
+      {
+        "tS": 69,
+        "pssKb": 233561
+      },
+      {
+        "tS": 74,
+        "pssKb": 234366
+      },
+      {
+        "tS": 80,
+        "pssKb": 233465
+      },
+      {
+        "tS": 85,
+        "pssKb": 233717
+      },
+      {
+        "tS": 90,
+        "pssKb": 233973
+      },
+      {
+        "tS": 96,
+        "pssKb": 234165
+      },
+      {
+        "tS": 101,
+        "pssKb": 233669
+      },
+      {
+        "tS": 106,
+        "pssKb": 234049
+      },
+      {
+        "tS": 111,
+        "pssKb": 228691
+      },
+      {
+        "tS": 117,
+        "pssKb": 229304
+      },
+      {
+        "tS": 122,
+        "pssKb": 228913
+      },
+      {
+        "tS": 127,
+        "pssKb": 229605
+      }
+    ]
+  },
+  "soak": null,
+  "date": "2026-12-02"
+}
