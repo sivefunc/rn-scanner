@@ -188,7 +188,7 @@ minutes (it draws 100 synthetic scenes). The checks:
    with no quad counting as an infinite error. This catches a wrongly filled manifest (a swapped
    channel or corner order gives about 10 % or no page found), not a less precise model: accuracy is
    compared on SmartDoc.
-5. `empty`: 50 synthetic scenes with no page. At most 10 % may report one.
+5. `empty`: 50 synthetic scenes with no page. At most 20 % may report one (each model's rate is compared in the providers matrix).
 6. `smartdoc`: with `--smartdoc <dir> [--every N]`, the benchmark on SmartDoc 2015 and the
    synthetic set (see [tools/benchmark/README.md](../tools/benchmark/README.md)).
 
@@ -199,7 +199,7 @@ ok    1 manifest  docaligner-fastvit-t8 1.0.0, output heatmap
 ok    2 sha256    fastvit_t8_h_e_bifpn_256_fp32.onnx matches
 ok    3 model     loads in onnxruntime-web; 'img' and 'heatmap' have the manifest's shapes
 ok    4 smoke     median corner error 0.48 % of the diagonal (limit 5 %), 33 of 50 easy pages found
-ok    5 empty     0 of 50 scenes with no page found (limit 10 %)
+ok    5 empty     0 of 50 scenes with no page found (limit 20 %)
 skip  6 smartdoc  no --smartdoc given
 ```
 
