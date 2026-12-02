@@ -171,7 +171,7 @@ command tells a contributor (person or agent) whether a model package is ready f
     2. The file's sha256 matches.
     3. The model loads in `onnxruntime-web`, and its tensor names and shapes match the manifest (`checkModelShapes`).
     4. **Smoke:** 50 easy synthetic pages (coverage at least 0.4, tilt at most 10°, blur sigma at most 1). The median corner error must be at most 5 % of the diagonal (3 % in the first draft; raised by the maintainer after DocAligner LC050, correctly set up, measured 4.4 %).
-    5. **Empty scenes:** 50 synthetic scenes with no page. At most 10 % may be found.
+    5. **Empty scenes:** 50 synthetic scenes with no page. At most 20 % may be found (10 % in the first draft; raised by the maintainer after LC050 found one in 12 %).
     6. With `--smartdoc`, it also runs the benchmark and writes the summaries.
   - When check 4 fails, `check.ts` reruns the smoke with the channel order swapped, then with the corners in the opposite order. It names one as the likely mistake only when it reads clearly better (at least 10 more pages found of 50 and a lower median corner error, `diagnoseSmoke`); otherwise it says it could not tell.
   - `checkSmoke(results: readonly SmokeCase[]): { pass: boolean; medianCornerErrPct: number }`, a pure function, tested alone.
