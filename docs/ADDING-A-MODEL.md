@@ -45,9 +45,12 @@ opset_version=17, input_names=["img"], output_names=["heatmap"])`, without `dyna
 - **TensorFlow SavedModel or TFLite:** `python -m tf2onnx.convert --saved-model <dir> --opset 17
 --output model.onnx` (or `--tflite model.tflite`). TensorFlow models are usually NHWC; keep that
   and say so in `input.layout`.
-- **NCNN** (`.param` and `.bin`): this repository has no converter yet. The graph has to be
-  rebuilt with `onnx.helper`, and the converted model's output compared with NCNN's on real
-  frames (largest absolute difference at most 1e-4) before it counts as the same model.
+- **NCNN** (`.param` and `.bin`): the graph is rebuilt with `onnx.helper`, and the converted
+  model's output compared with NCNN's on real frames (largest absolute difference at most 1e-4)
+  before it counts as the same model. The worked example is
+  [packages/models/makeacopy-docquad/scripts/convert](../packages/models/makeacopy-docquad/scripts/convert/README.md):
+  `convert.py` handles the layer types DocQuadNet-256 uses and refuses others, and `check.py`
+  runs both models on the same frames.
 - **Already ONNX upstream:** use the file as published, unmodified, and record where it came from
   (URL and the upstream commit) in `NOTICE`.
 

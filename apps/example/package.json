@@ -25,7 +25,9 @@
     "react-native-web": "0.21.4",
     "react-native-worklets": "0.13.0",
     "rn-scanner": "workspace:*",
-    "rn-scanner-model-docaligner-fastvit-t8": "workspace:*"
+    "rn-scanner-model-docaligner-fastvit-t8": "workspace:*",
+    "rn-scanner-model-docaligner-lcnet100": "workspace:*",
+    "rn-scanner-model-makeacopy-docquad": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "19.3.3",

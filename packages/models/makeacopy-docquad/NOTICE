@@ -1,0 +1,22 @@
+rn-scanner-model-makeacopy-docquad
+
+This package redistributes DocQuadNet-256, the corner model of MakeACopy
+(https://github.com/egdels/makeacopy), licensed under the Apache License, Version 2.0 (see
+LICENSE). From MakeACopy's NOTICE, item 12:
+
+    DocQuadNet-256 (corner model, trained weights)
+    - Copyright (C) 2026 Christian Kierdorf
+    - License: Apache License, Version 2.0
+
+The file is modified: MakeACopy publishes the model in the NCNN format
+(app/src/main/assets/docquad/docquadnet256_trained_opset17.ncnn.param and .ncnn.bin, at commit
+961d5c94519551e635be9471cef8adf643745136). docquadnet256.onnx was converted from NCNN to ONNX by
+scripts/convert in this package: the same layers and weights, with a Sigmoid appended to the
+corner output and the mask output left out. Its SHA-256 is recorded in manifest.json.
+
+The training datasets listed in manifest.json (trainingData) are named as published by MakeACopy
+(training/README.md and NOTICE, item 10). Their own terms are not covered by the license of the
+weights; see README.md for the note on the Describable Textures Dataset.
+
+manifest.json, README.md, package.json and scripts/convert are part of rn-scanner and licensed
+under the MIT License (see the LICENSE file at the root of the rn-scanner repository).

@@ -1,0 +1,23 @@
+{
+  "name": "rn-scanner-model-docaligner-lcnet100",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DocAligner LCNet-100 document corner model (ONNX) and its manifest, for rn-scanner.",
+  "license": "(MIT AND Apache-2.0)",
+  "type": "module",
+  "files": [
+    "manifest.json",
+    "lcnet100_h_e_bifpn_256_fp32.onnx",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "exports": {
+    "./manifest.json": "./manifest.json",
+    "./lcnet100_h_e_bifpn_256_fp32.onnx": "./lcnet100_h_e_bifpn_256_fp32.onnx"
+  },
+  "scripts": {
+    "fetch": "bun ../../../tools/benchmark/src/fetch.ts .",
+    "prepack": "bun ../../../tools/benchmark/src/fetch.ts ."
+  }
+}
