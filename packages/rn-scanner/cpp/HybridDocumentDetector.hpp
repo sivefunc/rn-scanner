@@ -5,6 +5,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <rnscanner/decode.hpp>
 #include <rnscanner/luma.hpp>
 #include <rnscanner/preprocess.hpp>
 #include <rnscanner/types.hpp>
@@ -83,9 +84,16 @@ class HybridDocumentDetector : public HybridDocumentDetectorSpec {
   struct Model {
     std::unique_ptr<OrtSession> session;
     ::rnscanner::InputSpec input;
-    int heatmapHeight;
-    int heatmapWidth;
+    /// True for a `coords` model (session output 0 the 8 corner values, output 1 the presence
+    /// when `hasPresence`); false for `heatmap` (session output 0 the heatmaps).
+    bool coords;
+    int heatmapHeight;  ///< heatmap only
+    int heatmapWidth;   ///< heatmap only
+    /// Lowest heatmap peak, or lowest presence of a `coords` model.
     float threshold;
+    bool hasPresence;                ///< coords only
+    ::rnscanner::CornerOrder order;  ///< coords only
+    bool yx;                         ///< coords only
     bool cropToVisibleRegion;
   };
 

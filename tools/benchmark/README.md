@@ -47,8 +47,13 @@ Outputs:
   `meanJIByBackground`, `cornerErrPct` (p50, p95), `falsePositiveRate`, the model's sha256 and
   training data, the runtime and the date.
 
-The tests (`bun test tools/benchmark`) cover the metrics, the SmartDoc parser and the synthetic
-scenes; they need neither the dataset nor the model.
+The tests (`bun test tools/benchmark`) cover the metrics, the SmartDoc parser, the synthetic
+scenes and `model:check`'s verdicts; they do not need the dataset. One `model:check` test runs T8
+and is skipped without the model file and `bun run wasm:build`.
+
+`bun run model:fetch <model package>` and `bun run model:check <model package>` (`src/fetch.ts`,
+`src/check.ts`) download a model and check a model package; see
+[docs/ADDING-A-MODEL.md](../../docs/ADDING-A-MODEL.md).
 
 ## Metrics
 
@@ -98,6 +103,10 @@ DocAligner's own post-processing, and the train/test overlap above.
 62 minutes (3,740 s of wall time, 6.7 frames/s) on an Apple M1 Pro (on AC power), most of it in JPEG decoding
 (`jpeg-js`) and the model.
 
+**Subsampled runs.** The committed SmartDoc summaries of `makeacopy-docquad` and
+`docaligner-lcnet100` come from `--every 10` (2,555 frames: frames 1, 11, 21, ... of each clip);
+`docaligner-fastvit-t8`'s from `--every 1`. Each summary records its `every`.
+
 ## Synthetic set
 
 Procedural scenes (`src/synthetic.ts`, the page's paper and layout in `src/paper.ts`, shared
@@ -129,11 +138,12 @@ them. They are drawn to look like a phone photo of a printed page.
   false-positive rate.
 - The JI reference of a page is its own rectangle at a height of 1000 (width 1000 / aspect).
   `meanJIByBackground` groups by background kind.
-- Pages are turned all the way round, so the corner error of a model that labels corners by
-  their position in the image (see Metrics) mostly measures that labeling, not localization.
+- Pages are turned all the way round. The corner error pairs corners by place (see Metrics), so
+  the turn itself does not count against a model.
 
-**Run time.** The full synthetic set (1200 scenes) of `docaligner-fastvit-t8` took 7.5 minutes
-(450 s of wall time, 2.7 scenes/s) on the same machine; drawing a scene takes longer than the model.
+**Run time.** The full synthetic set (1200 scenes) of `docaligner-fastvit-t8` took 23 minutes
+(1,380 s of wall time, 0.87 scenes/s) on the same machine (on AC power); drawing a scene (1 to
+2 s) takes longer than the model.
 
 ## Device speed and memory (Android)
 

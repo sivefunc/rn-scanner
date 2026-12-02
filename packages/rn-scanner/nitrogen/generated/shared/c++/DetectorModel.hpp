@@ -30,9 +30,17 @@
 
 // Forward declaration of `InputSpec` to properly resolve imports.
 namespace margelo::nitro::rnscanner { struct InputSpec; }
+// Forward declaration of `OutputKind` to properly resolve imports.
+namespace margelo::nitro::rnscanner { enum class OutputKind; }
+// Forward declaration of `Corner` to properly resolve imports.
+namespace margelo::nitro::rnscanner { enum class Corner; }
 
 #include "InputSpec.hpp"
 #include <string>
+#include "OutputKind.hpp"
+#include <optional>
+#include "Corner.hpp"
+#include <vector>
 
 namespace margelo::nitro::rnscanner {
 
@@ -43,16 +51,20 @@ namespace margelo::nitro::rnscanner {
   public:
     InputSpec input     SWIFT_PRIVATE;
     std::string inputName     SWIFT_PRIVATE;
+    OutputKind outputKind     SWIFT_PRIVATE;
     std::string outputName     SWIFT_PRIVATE;
     double outputHeight     SWIFT_PRIVATE;
     double outputWidth     SWIFT_PRIVATE;
     double threshold     SWIFT_PRIVATE;
+    std::optional<std::string> presenceName     SWIFT_PRIVATE;
+    std::vector<Corner> cornerOrder     SWIFT_PRIVATE;
+    bool yx     SWIFT_PRIVATE;
     double threads     SWIFT_PRIVATE;
     bool cropToVisibleRegion     SWIFT_PRIVATE;
 
   public:
     DetectorModel() = default;
-    explicit DetectorModel(InputSpec input, std::string inputName, std::string outputName, double outputHeight, double outputWidth, double threshold, double threads, bool cropToVisibleRegion): input(input), inputName(inputName), outputName(outputName), outputHeight(outputHeight), outputWidth(outputWidth), threshold(threshold), threads(threads), cropToVisibleRegion(cropToVisibleRegion) {}
+    explicit DetectorModel(InputSpec input, std::string inputName, OutputKind outputKind, std::string outputName, double outputHeight, double outputWidth, double threshold, std::optional<std::string> presenceName, std::vector<Corner> cornerOrder, bool yx, double threads, bool cropToVisibleRegion): input(input), inputName(inputName), outputKind(outputKind), outputName(outputName), outputHeight(outputHeight), outputWidth(outputWidth), threshold(threshold), presenceName(presenceName), cornerOrder(cornerOrder), yx(yx), threads(threads), cropToVisibleRegion(cropToVisibleRegion) {}
 
   public:
     friend bool operator==(const DetectorModel& lhs, const DetectorModel& rhs) = default;
@@ -70,10 +82,14 @@ namespace margelo::nitro {
       return margelo::nitro::rnscanner::DetectorModel(
         JSIConverter<margelo::nitro::rnscanner::InputSpec>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "input"))),
         JSIConverter<std::string>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "inputName"))),
+        JSIConverter<margelo::nitro::rnscanner::OutputKind>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "outputKind"))),
         JSIConverter<std::string>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "outputName"))),
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "outputHeight"))),
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "outputWidth"))),
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "threshold"))),
+        JSIConverter<std::optional<std::string>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "presenceName"))),
+        JSIConverter<std::vector<margelo::nitro::rnscanner::Corner>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "cornerOrder"))),
+        JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "yx"))),
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "threads"))),
         JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "cropToVisibleRegion")))
       );
@@ -82,10 +98,14 @@ namespace margelo::nitro {
       jsi::Object obj(runtime);
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "input"), JSIConverter<margelo::nitro::rnscanner::InputSpec>::toJSI(runtime, arg.input));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "inputName"), JSIConverter<std::string>::toJSI(runtime, arg.inputName));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "outputKind"), JSIConverter<margelo::nitro::rnscanner::OutputKind>::toJSI(runtime, arg.outputKind));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "outputName"), JSIConverter<std::string>::toJSI(runtime, arg.outputName));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "outputHeight"), JSIConverter<double>::toJSI(runtime, arg.outputHeight));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "outputWidth"), JSIConverter<double>::toJSI(runtime, arg.outputWidth));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "threshold"), JSIConverter<double>::toJSI(runtime, arg.threshold));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "presenceName"), JSIConverter<std::optional<std::string>>::toJSI(runtime, arg.presenceName));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "cornerOrder"), JSIConverter<std::vector<margelo::nitro::rnscanner::Corner>>::toJSI(runtime, arg.cornerOrder));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "yx"), JSIConverter<bool>::toJSI(runtime, arg.yx));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "threads"), JSIConverter<double>::toJSI(runtime, arg.threads));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "cropToVisibleRegion"), JSIConverter<bool>::toJSI(runtime, arg.cropToVisibleRegion));
       return obj;
@@ -100,10 +120,14 @@ namespace margelo::nitro {
       }
       if (!JSIConverter<margelo::nitro::rnscanner::InputSpec>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "input")))) return false;
       if (!JSIConverter<std::string>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "inputName")))) return false;
+      if (!JSIConverter<margelo::nitro::rnscanner::OutputKind>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "outputKind")))) return false;
       if (!JSIConverter<std::string>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "outputName")))) return false;
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "outputHeight")))) return false;
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "outputWidth")))) return false;
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "threshold")))) return false;
+      if (!JSIConverter<std::optional<std::string>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "presenceName")))) return false;
+      if (!JSIConverter<std::vector<margelo::nitro::rnscanner::Corner>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "cornerOrder")))) return false;
+      if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "yx")))) return false;
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "threads")))) return false;
       if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "cropToVisibleRegion")))) return false;
       return true;

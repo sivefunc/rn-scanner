@@ -6,6 +6,7 @@ import { Platform, Image as RNImage, Pressable, StyleSheet, Text, View } from 'r
 import {
   DocumentScannerView,
   type DocumentScannerViewRef,
+  type ModelManifest,
   type OverlayStyle,
   type Page,
   type Quad,
@@ -14,8 +15,23 @@ import {
 import { assetPath } from './assets'
 import { loadImage, type StillImage, WEB_FILES } from './platform'
 
-const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp32.onnx')
-const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
+/** A model package the replay can run: its manifest and its bundled `.onnx`. */
+interface ModelChoice {
+  readonly manifest: ModelManifest
+  readonly model: number
+}
+
+/** The models the "Model" button cycles through; the first, the default model, is used first. */
+const MODELS: readonly ModelChoice[] = [
+  {
+    manifest: require('rn-scanner-model-docaligner-fastvit-t8/manifest.json'),
+    model: require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp32.onnx'),
+  },
+  {
+    manifest: require('rn-scanner-model-docaligner-lcnet050/manifest.json'),
+    model: require('rn-scanner-model-docaligner-lcnet050/lcnet050_p_multi_decoder_l3_d64_256_fp32.onnx'),
+  },
+]
 
 /** The frames; the sources are listed in `assets/replay/README.md`. */
 const FRAMES = [
@@ -43,7 +59,15 @@ const OVERLAY: OverlayStyle = {
 /** Apple Vision exists only on iOS: the detector switch is shown there only. */
 const CAN_USE_VISION = Platform.OS === 'ios'
 
-function Replay({ modelPath, frames }: { modelPath: string; frames: StillImage[] }) {
+interface ReplayProps {
+  manifest: ModelManifest
+  modelPath: string
+  frames: StillImage[]
+  /** Switches to the next of `MODELS`. */
+  onNextModel: () => void
+}
+
+function Replay({ manifest, modelPath, frames, onNextModel }: ReplayProps) {
   const [index, setIndex] = useState(0)
   const [vision, setVision] = useState(false)
   const [cycle, setCycle] = useState(true)
@@ -82,7 +106,7 @@ function Replay({ modelPath, frames }: { modelPath: string; frames: StillImage[]
         ref={scanner}
         style={styles.fill}
         provider={vision ? 'apple-vision' : 'model'}
-        manifest={MANIFEST}
+        manifest={manifest}
         modelPath={modelPath}
         web={WEB_FILES}
         source={{ replay }}
@@ -112,7 +136,7 @@ function Replay({ modelPath, frames }: { modelPath: string; frames: StillImage[]
         <View style={styles.controls}>
           {error ? <Text style={[styles.text, styles.fail]}>{error}</Text> : null}
           <Text style={styles.text}>
-            Frame {index + 1}/{frames.length} · {vision ? 'Apple Vision' : 'model'}
+            Frame {index + 1}/{frames.length} · {vision ? 'Apple Vision' : manifest.id}
           </Text>
           <Text style={styles.text}>
             {quad ? quad.map((p) => `${p.x.toFixed(3)},${p.y.toFixed(3)}`).join('  ') : 'no quad'}
@@ -123,6 +147,11 @@ function Replay({ modelPath, frames }: { modelPath: string; frames: StillImage[]
                 <Text style={styles.buttonText}>{vision ? 'Use model' : 'Use Vision'}</Text>
               </Pressable>
             ) : null}
+            {vision || MODELS.length < 2 ? null : (
+              <Pressable style={styles.button} onPress={onNextModel}>
+                <Text style={styles.buttonText}>Model</Text>
+              </Pressable>
+            )}
             <Pressable style={styles.button} onPress={() => setCycle(!cycle)}>
               <Text style={styles.buttonText}>{cycle ? 'Pause' : 'Cycle'}</Text>
             </Pressable>
@@ -140,20 +169,42 @@ function Replay({ modelPath, frames }: { modelPath: string; frames: StillImage[]
   )
 }
 
-/** Loads the model and the frames, then the scanner. No camera and no permission. */
+/** Loads the chosen model and the frames, then the scanner. No camera and no permission. */
 export function ReplayScreen() {
-  const [modelPath, setModelPath] = useState<string | null>(null)
+  const [modelIndex, setModelIndex] = useState(0)
+  // The path with the index it belongs to, so a switch never pairs a manifest with another file.
+  const [model, setModel] = useState<{ index: number; path: string } | null>(null)
   const [frames, setFrames] = useState<StillImage[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const choice = MODELS[modelIndex] as ModelChoice
 
   useEffect(() => {
-    assetPath(MODEL).then(setModelPath, (e: unknown) => setError(String(e)))
+    let current = true
+    assetPath(choice.model).then(
+      (path) => current && setModel({ index: modelIndex, path }),
+      (e: unknown) => current && setError(String(e)),
+    )
+    return () => {
+      current = false
+    }
+  }, [choice, modelIndex])
+
+  useEffect(() => {
     Promise.all(FRAMES.map(loadImage)).then(setFrames, (e: unknown) => setError(String(e)))
   }, [])
 
+  const onNextModel = useCallback(() => setModelIndex((i) => (i + 1) % MODELS.length), [])
+
   if (error) return <Text style={[styles.message, styles.fail]}>{error}</Text>
-  if (!modelPath || !frames) return <Text style={styles.message}>Loading…</Text>
-  return <Replay modelPath={modelPath} frames={frames} />
+  if (model?.index !== modelIndex || !frames) return <Text style={styles.message}>Loading…</Text>
+  return (
+    <Replay
+      manifest={choice.manifest}
+      modelPath={model.path}
+      frames={frames}
+      onNextModel={onNextModel}
+    />
+  )
 }
 
 const styles = StyleSheet.create({

@@ -19,6 +19,9 @@ export interface Point {
  */
 export type Quad = readonly [tl: Point, tr: Point, br: Point, bl: Point]
 
+/** A corner of a quad, by its place: `TL` is the corner at the top left (see `Quad`). */
+export type Corner = 'TL' | 'TR' | 'BR' | 'BL'
+
 /**
  * A rectangle in the upright image, normalized 0..1: (x, y) is the top-left corner, w and h are
  * the width and height as fractions of the image size.
@@ -85,15 +88,21 @@ export interface InputTransform {
 /** A document found in the corner heatmaps of a model. */
 export interface Detection {
   /**
-   * True when every corner peak reached the threshold and the corners form a valid quad (convex,
+   * True when the model's score reached the threshold and the corners form a valid quad (convex,
    * clockwise on screen). When false, `quad` and `peaks` are still filled but should not be shown.
    */
   readonly found: boolean
   /** Corners, normalized 0..1 in the upright image. */
   readonly quad: Quad
-  /** The weakest corner peak (the minimum of `peaks`), 0..1. */
+  /**
+   * Heatmap models: the weakest corner peak (the minimum of `peaks`), 0..1. Coordinate models:
+   * the presence score, or 1 when the model has none.
+   */
   readonly confidence: number
-  /** Peak value of the TL, TR, BR and BL heatmap, 0..1. */
+  /**
+   * Heatmap models: the peak value of the TL, TR, BR and BL heatmap, 0..1. Coordinate models:
+   * `confidence` four times.
+   */
   readonly peaks: readonly [number, number, number, number]
 }
 
@@ -132,25 +141,32 @@ export interface DetectionTimings {
   readonly preprocessMs: number
   /** The ONNX Runtime run. */
   readonly inferMs: number
-  /** Heatmaps to corners (`decodeHeatmaps` of the core). */
+  /** The model's output to corners (`decodeHeatmaps` or `decodeCoords` of the core). */
   readonly decodeMs: number
 }
 
 /** The result of one detection. */
 export interface DetectionResult {
   /**
-   * True when every corner peak reached the manifest's threshold and the corners form a valid quad
-   * (convex, clockwise on screen).
+   * True when the model's score reached the manifest's threshold (every corner peak of a heatmap
+   * model, the presence of a coordinate model) and the corners form a valid quad (convex,
+   * clockwise on screen).
    */
   readonly found: boolean
   /**
    * Corners TL, TR, BR, BL, normalized 0..1 in the upright image; null unless `found` (the
-   * corners of peaks below the threshold or of an invalid quad are not reported).
+   * corners of a score below the threshold or of an invalid quad are not reported).
    */
   readonly quad: Quad | null
-  /** The weakest corner peak (the minimum of `peaks`), 0..1; 0 on `error`. */
+  /**
+   * Heatmap models: the weakest corner peak (the minimum of `peaks`), 0..1. Coordinate models: the
+   * presence score, or 1 when the model has none. 0 on `error`.
+   */
   readonly confidence: number
-  /** Peak value of the TL, TR, BR and BL heatmap, 0..1; empty on `error`. */
+  /**
+   * Heatmap models: the peak value of the TL, TR, BR and BL heatmap, 0..1. Coordinate models:
+   * `confidence` four times. Empty on `error`.
+   */
   readonly peaks: number[]
   /** Why the detection could not run (unsupported pixel format, ONNX Runtime error, ...). */
   readonly error?: string
@@ -212,6 +228,12 @@ export interface WarpedImage {
 }
 
 /**
+ * How a model gives the corners: `heatmap`, one map per corner whose peak is the corner;
+ * `coords`, the four corners as numbers.
+ */
+export type OutputKind = 'heatmap' | 'coords'
+
+/**
  * The parts of a validated model manifest the native detector needs (`ModelManifest`, flattened).
  * Built by `loadDetector`; not meant to be written by hand.
  */
@@ -220,14 +242,29 @@ export interface DetectorModel {
   readonly input: InputSpec
   /** Name of the model's input tensor. */
   readonly inputName: string
-  /** Name of the model's heatmap output tensor. */
+  /** How the model gives the corners (`output.kind`). */
+  readonly outputKind: OutputKind
+  /** Name of the output tensor with the corners: the heatmaps, or the coordinates. */
   readonly outputName: string
-  /** Heatmap height in pixels (`output.shape[1]`). */
+  /** Heatmap height in pixels (`output.shape[1]`); 0 for `coords`. */
   readonly outputHeight: number
-  /** Heatmap width in pixels (`output.shape[2]`). */
+  /** Heatmap width in pixels (`output.shape[2]`); 0 for `coords`. */
   readonly outputWidth: number
-  /** Minimum heatmap peak, 0..1, for a corner to count as found. */
+  /**
+   * `heatmap`: lowest peak, 0..1, for a corner to count as found (`decoder.threshold`). `coords`:
+   * lowest presence score, 0..1, for a page to count as found (`output.presence.threshold`; unused
+   * without `presenceName`).
+   */
   readonly threshold: number
+  /** `coords` only: name of the presence output (one value, 0..1); unset when there is none. */
+  readonly presenceName?: string
+  /**
+   * `coords`: the place of each corner the model gives, in its order (`output.order`). `heatmap`:
+   * always TL, TR, BR, BL.
+   */
+  readonly cornerOrder: Corner[]
+  /** `coords`: true when each corner is given as y, x (`output.layout` `yx`). False otherwise. */
+  readonly yx: boolean
   /** ONNX Runtime intra-op threads, at least 1. */
   readonly threads: number
   /**

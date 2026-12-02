@@ -10,7 +10,14 @@ import * as ort from 'onnxruntime-web'
 import factory from '../../wasm/core.js'
 import type { DetectorModel, FrameResult } from '../types'
 import { instantiateCore } from './core'
-import { checkModelShapes, createEngine, type Engine, failure, type Pixels } from './engine'
+import {
+  checkModelShapes,
+  createEngine,
+  type Engine,
+  failure,
+  outputNames,
+  type Pixels,
+} from './engine'
 import type { Configured, WorkerMessage, WorkerRequest } from './protocol'
 
 let engine: Engine | null = null
@@ -115,14 +122,19 @@ async function configure(
     await session.release()
     throw e
   }
-  const { inputName, outputName } = model
+  const { inputName } = model
+  const names = outputNames(model)
   const previous = current
   current = session
   engine = createEngine(core, model, async (input, dims) => {
     const outputs = await session.run({ [inputName]: new ort.Tensor('float32', input, dims) })
-    const data = outputs[outputName]?.data
-    if (!(data instanceof Float32Array)) throw new Error(`no float output '${outputName}'`)
-    return data
+    const result: Record<string, Float32Array> = {}
+    for (const name of names) {
+      const data = outputs[name]?.data
+      if (!(data instanceof Float32Array)) throw new Error(`no float output '${name}'`)
+      result[name] = data
+    }
+    return result
   })
   // Requests run one at a time, so no detection is using the previous session now.
   await previous?.release().catch(() => {})

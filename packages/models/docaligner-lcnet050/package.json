@@ -1,0 +1,23 @@
+{
+  "name": "rn-scanner-model-docaligner-lcnet050",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DocAligner LCNet050 point-regression document corner model (ONNX) and its manifest, for rn-scanner.",
+  "license": "(MIT AND Apache-2.0)",
+  "type": "module",
+  "files": [
+    "manifest.json",
+    "lcnet050_p_multi_decoder_l3_d64_256_fp32.onnx",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "exports": {
+    "./manifest.json": "./manifest.json",
+    "./lcnet050_p_multi_decoder_l3_d64_256_fp32.onnx": "./lcnet050_p_multi_decoder_l3_d64_256_fp32.onnx"
+  },
+  "scripts": {
+    "fetch": "bun ../../../tools/benchmark/src/fetch.ts .",
+    "prepack": "bun ../../../tools/benchmark/src/fetch.ts ."
+  }
+}

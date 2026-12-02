@@ -5,8 +5,10 @@
 
 import { EDGE_MARGIN } from '../logic/measure'
 import type {
+  Detection,
   DetectorModel,
   FrameInfo,
+  InputTransform,
   FrameResult,
   PageFilter,
   Quad,
@@ -23,13 +25,24 @@ export interface Pixels {
 }
 
 /**
- * Runs the model on one input tensor and resolves to its heatmap output (four channels TL, TR,
- * BR, BL of `outputHeight * outputWidth` values). Rejects on a runtime error.
+ * Runs the model on one input tensor and resolves to its outputs by name: at least those
+ * `outputNames` lists (the heatmaps, four channels TL, TR, BR, BL of `outputHeight * outputWidth`
+ * values; or the 8 corner values and the presence). Rejects on a runtime error.
  *
  * @param input The tensor `preprocessRgba` made.
  * @param dims  Its shape: `[1, 3, h, w]` (NCHW) or `[1, h, w, 3]` (NHWC).
  */
-export type RunModel = (input: Float32Array, dims: readonly number[]) => Promise<Float32Array>
+export type RunModel = (
+  input: Float32Array,
+  dims: readonly number[],
+) => Promise<Readonly<Record<string, Float32Array>>>
+
+/** Names of the model outputs the pipeline reads: the corners, then the presence if any. */
+export function outputNames(model: DetectorModel): string[] {
+  return model.presenceName === undefined
+    ? [model.outputName]
+    : [model.outputName, model.presenceName]
+}
 
 /** The detection pipeline for one model. Calls run one at a time (see `createEngine`). */
 export interface Engine {
@@ -99,20 +112,49 @@ export interface TensorMetadata {
   readonly shape?: ReadonlyArray<number | string> | undefined
 }
 
-/** The tensor shapes `model` is fed and read with: the input, then the four heatmaps. */
-export function modelShapes(model: DetectorModel): { input: number[]; output: number[] } {
+/** An output the pipeline reads and the shapes it accepts for it. */
+export interface OutputShapes {
+  readonly name: string
+  /** The shapes the output may have; the first is the usual one. */
+  readonly shapes: readonly (readonly number[])[]
+}
+
+/**
+ * The tensor shapes `model` is fed and read with: the input, then each output of `outputNames`
+ * with the shapes it may have (heatmaps `[1, 4, h, w]`; corner values `[1, 8]` or `[1, 4, 2]`;
+ * presence `[1, 1]` or `[1]`). The native detector accepts the same (HybridDocumentDetector.cpp).
+ */
+export function modelShapes(model: DetectorModel): {
+  input: number[]
+  outputs: OutputShapes[]
+} {
   const { input } = model
+  const outputs: OutputShapes[] =
+    model.outputKind === 'heatmap'
+      ? [{ name: model.outputName, shapes: [[1, 4, model.outputHeight, model.outputWidth]] }]
+      : [
+          {
+            name: model.outputName,
+            shapes: [
+              [1, 8],
+              [1, 4, 2],
+            ],
+          },
+          ...(model.presenceName === undefined
+            ? []
+            : [{ name: model.presenceName, shapes: [[1, 1], [1]] }]),
+        ]
   return {
     input:
       input.layout === 'NCHW'
         ? [1, 3, input.height, input.width]
         : [1, input.height, input.width, 3],
-    output: [1, 4, model.outputHeight, model.outputWidth],
+    outputs,
   }
 }
 
 /**
- * Checks that the loaded model has the input and output `model` names, with the shapes it gives
+ * Checks that the loaded model has the input and outputs `model` names, with a shape it gives
  * them (`modelShapes`); a dimension the model leaves dynamic, or a shape it does not state,
  * matches any size. The native detector checks the same when it loads the model (OrtSession.cpp).
  *
@@ -124,22 +166,28 @@ export function checkModelShapes(
   outputs: readonly TensorMetadata[],
 ): void {
   const expected = modelShapes(model)
-  const check = (kind: string, all: readonly TensorMetadata[], name: string, want: number[]) => {
+  const check = (
+    kind: string,
+    all: readonly TensorMetadata[],
+    name: string,
+    wanted: readonly (readonly number[])[],
+  ) => {
     const found = all.find((t) => t.name === name)
     if (!found) throw new Error(`the model has no ${kind} named '${name}'`)
     const shape = found.shape ?? []
     if (shape.length === 0) return
-    const same =
+    const matches = (want: readonly number[]) =>
       shape.length === want.length &&
       shape.every((d, i) => typeof d !== 'number' || d < 0 || d === want[i])
-    if (!same) {
+    if (!wanted.some(matches)) {
+      const text = wanted.map((w) => `[${w.join(', ')}]`).join(' or ')
       throw new Error(
-        `the model's ${kind} '${name}' has shape [${shape.join(', ')}], the manifest gives [${want.join(', ')}]`,
+        `the model's ${kind} '${name}' has shape [${shape.join(', ')}], the manifest gives ${text}`,
       )
     }
   }
-  check('input', inputs, model.inputName, expected.input)
-  check('output', outputs, model.outputName, expected.output)
+  check('input', inputs, model.inputName, [expected.input])
+  for (const o of expected.outputs) check('output', outputs, o.name, o.shapes)
 }
 
 /**
@@ -149,6 +197,37 @@ export function checkModelShapes(
 export function createEngine(core: Core, model: DetectorModel, run: RunModel): Engine {
   const { input } = model
   const dims = modelShapes(model).input
+
+  /** The model's outputs to a detection, by output kind. Throws when an output is missing. */
+  const decode = (
+    outputs: Readonly<Record<string, Float32Array>>,
+    transform: InputTransform,
+  ): Detection => {
+    const tensor = (name: string) => {
+      const data = outputs[name]
+      if (!data) throw new Error(`the model returned no output '${name}'`)
+      return data
+    }
+    const corners = tensor(model.outputName)
+    if (model.outputKind === 'heatmap') {
+      return core.decodeHeatmaps(
+        corners,
+        model.outputHeight,
+        model.outputWidth,
+        model.threshold,
+        transform,
+      )
+    }
+    const presence = model.presenceName === undefined ? null : (tensor(model.presenceName)[0] ?? 0)
+    return core.decodeCoords(
+      corners,
+      presence,
+      model.threshold,
+      model.cornerOrder,
+      model.yx,
+      transform,
+    )
+  }
 
   /** `analyze` of the native detector: `bounds` is what the user sees, `crop` what the model sees. */
   const analyze = async (
@@ -164,9 +243,9 @@ export function createEngine(core: Core, model: DetectorModel, run: RunModel): E
     const preprocessMs = performance.now() - start
 
     start = performance.now()
-    let heatmaps: Float32Array
+    let outputs: Readonly<Record<string, Float32Array>>
     try {
-      heatmaps = await run(tensor, dims)
+      outputs = await run(tensor, dims)
     } catch (e) {
       const inferMs = performance.now() - start
       const message = e instanceof Error ? e.message : String(e)
@@ -175,13 +254,14 @@ export function createEngine(core: Core, model: DetectorModel, run: RunModel): E
     const inferMs = performance.now() - start
 
     start = performance.now()
-    const d = core.decodeHeatmaps(
-      heatmaps,
-      model.outputHeight,
-      model.outputWidth,
-      model.threshold,
-      transform,
-    )
+    let d: Detection
+    try {
+      d = decode(outputs, transform)
+    } catch (e) {
+      const decodeMs = performance.now() - start
+      const message = e instanceof Error ? e.message : String(e)
+      return failure(message, frame, { preprocessMs, inferMs, decodeMs })
+    }
     const decodeMs = performance.now() - start
 
     // The pixels the quality checks are about: the page when one was found, else what the user

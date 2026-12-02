@@ -17,7 +17,7 @@
     "./fastvit_t8_h_e_bifpn_256_fp32.onnx": "./fastvit_t8_h_e_bifpn_256_fp32.onnx"
   },
   "scripts": {
-    "fetch": "bun scripts/fetch.ts",
-    "prepack": "bun scripts/fetch.ts"
+    "fetch": "bun ../../../tools/benchmark/src/fetch.ts .",
+    "prepack": "bun ../../../tools/benchmark/src/fetch.ts ."
   }
 }

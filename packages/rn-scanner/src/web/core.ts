@@ -6,6 +6,7 @@
 // after each call, because the memory may grow during it and growing detaches the old views.
 
 import type {
+  Corner,
   Detection,
   InputSpec,
   InputTransform,
@@ -60,6 +61,30 @@ export interface Core {
     h: number,
     w: number,
     threshold: number,
+    toImage: InputTransform,
+  ): Detection
+
+  /**
+   * Turns the four corners a model outputs as numbers into a quad in the image.
+   *
+   * @param points Eight values, a corner's two values after each other, normalized to the model
+   *   input.
+   * @param presence The model's score that a page is present, 0..1, or null for a model without
+   *   one.
+   * @param threshold Lowest `presence` for a page to count as found.
+   * @param order The place of each of the model's corners, a permutation of TL, TR, BR, BL.
+   * @param yx True when each corner is given as y, x.
+   * @param toImage The transform {@link Core.preprocessRgba} returned.
+   * @returns The detection; `found` is false when a corner is outside the model input or the
+   *   quad is not valid. Its quad is normalized in the upright image.
+   * @throws RangeError if `points` does not hold 8 values or `order` does not have 4 corners.
+   */
+  decodeCoords(
+    points: Float32Array,
+    presence: number | null,
+    threshold: number,
+    order: readonly Corner[],
+    yx: boolean,
     toImage: InputTransform,
   ): Detection
 
@@ -191,6 +216,22 @@ interface WasmModule {
     ty: number,
     out: number,
   ): number
+  _rns_decode_coords(
+    points: number,
+    hasPresence: number,
+    presence: number,
+    threshold: number,
+    order0: number,
+    order1: number,
+    order2: number,
+    order3: number,
+    yx: number,
+    sx: number,
+    sy: number,
+    tx: number,
+    ty: number,
+    out: number,
+  ): number
   _rns_measure_quad(
     quad: number,
     aspect: number,
@@ -226,6 +267,8 @@ interface WasmModule {
 }
 
 const ENHANCE_MODES = { color: 0, gray: 1, bw: 2 } as const
+/** Declaration index of each corner in the core's `Corner`. */
+const CORNER_INDEX = { TL: 0, TR: 1, BR: 2, BL: 3 } as const
 const WHOLE: Rect = { x: 0, y: 0, w: 1, h: 1 }
 /** Largest block the wrapper asks the module for, in bytes. */
 const MAX_BYTES = 2 ** 31 - 1
@@ -256,6 +299,18 @@ function createCore(m: WasmModule): Core {
   const outPtr = small + 32
 
   const f32 = (ptr: number, count: number) => m.HEAPF32.subarray(ptr >> 2, (ptr >> 2) + count)
+
+  /** The 13 values the decoders write to `outPtr`, as a detection. */
+  const readDetection = (found: boolean): Detection => {
+    const o = Array.from(f32(outPtr, 13))
+    const pt = (i: number): Point => ({ x: o[2 * i] ?? 0, y: o[2 * i + 1] ?? 0 })
+    return {
+      found,
+      quad: [pt(0), pt(1), pt(2), pt(3)],
+      confidence: o[8] ?? 0,
+      peaks: [o[9] ?? 0, o[10] ?? 0, o[11] ?? 0, o[12] ?? 0],
+    }
+  }
 
   const copyImage = (rgba: Uint8ClampedArray, width: number, height: number): number => {
     checkSize(width, 'width')
@@ -329,15 +384,40 @@ function createCore(m: WasmModule): Core {
       const ptr = floatBuf(data.length * 4)
       m.HEAPF32.set(data, ptr >> 2)
       const { sx, sy, tx, ty } = toImage
-      const found = m._rns_decode_heatmaps(ptr, h, w, threshold, sx, sy, tx, ty, outPtr) === 1
-      const o = Array.from(f32(outPtr, 13))
-      const pt = (i: number): Point => ({ x: o[2 * i] ?? 0, y: o[2 * i + 1] ?? 0 })
-      return {
-        found,
-        quad: [pt(0), pt(1), pt(2), pt(3)],
-        confidence: o[8] ?? 0,
-        peaks: [o[9] ?? 0, o[10] ?? 0, o[11] ?? 0, o[12] ?? 0],
+      return readDetection(
+        m._rns_decode_heatmaps(ptr, h, w, threshold, sx, sy, tx, ty, outPtr) === 1,
+      )
+    },
+
+    decodeCoords(points, presence, threshold, order, yx, toImage) {
+      if (points.length !== 8) {
+        throw new RangeError(`rn-scanner: expected 8 corner values, got ${points.length}`)
       }
+      if (order.length !== 4) {
+        throw new RangeError(`rn-scanner: expected 4 corners in the order, got ${order.length}`)
+      }
+      // The quad slot holds the 8 values; the core reads them before writing `out`.
+      f32(quadPtr, 8).set(points)
+      const [o0, o1, o2, o3] = order.map((c) => CORNER_INDEX[c] ?? 4)
+      const { sx, sy, tx, ty } = toImage
+      const found =
+        m._rns_decode_coords(
+          quadPtr,
+          presence === null ? 0 : 1,
+          presence ?? 0,
+          threshold,
+          o0 ?? 4,
+          o1 ?? 4,
+          o2 ?? 4,
+          o3 ?? 4,
+          yx ? 1 : 0,
+          sx,
+          sy,
+          tx,
+          ty,
+          outPtr,
+        ) === 1
+      return readDetection(found)
     },
 
     measureQuad(quad, aspect, edgeMargin, bounds = WHOLE) {

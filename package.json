@@ -18,7 +18,9 @@
     "wasm:build": "emcmake cmake -S cpp/core/wasm -B build-wasm -G Ninja && cmake --build build-wasm",
     "web:build": "bun packages/rn-scanner/scripts/build-worker.ts",
     "wasm:test": "bun packages/rn-scanner/wasm/core_tests.js && REQUIRE_WASM=1 bun test packages/rn-scanner/src/web",
-    "bench": "bun tools/benchmark/src/run.ts"
+    "bench": "bun tools/benchmark/src/run.ts",
+    "model:fetch": "bun tools/benchmark/src/fetch.ts",
+    "model:check": "bun tools/benchmark/src/check.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

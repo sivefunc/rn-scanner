@@ -69,16 +69,25 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run wasm:build
       - run: bun run wasm:test
-      # End to end with the DocAligner model. The model file is a release asset, cached by the
-      # manifest (which holds its sha256); the fetch script checks the hash either way.
+      # Every model package: its file (a release asset, cached by the manifests, which hold the
+      # sha256s; model:fetch checks the hash either way), then model:check
+      # (docs/ADDING-A-MODEL.md), a few minutes per model.
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: packages/models/docaligner-fastvit-t8/*.onnx
-          key: model-${{ hashFiles('packages/models/docaligner-fastvit-t8/manifest.json') }}
-      - run: bun run fetch
-        working-directory: packages/models/docaligner-fastvit-t8
-      # The same pipeline through the web detector's code (engine.ts), on the fixture photo.
-      - run: bun test packages/rn-scanner/src/e2e.test.ts packages/rn-scanner/src/web/engine.test.ts
+          path: packages/models/*/*.onnx
+          key: models-${{ hashFiles('packages/models/*/manifest.json') }}
+      - name: Fetch and check every model package
+        run: |
+          for dir in packages/models/*/; do
+            bun run model:fetch "$dir"
+            bun run model:check "$dir"
+          done
+      # End to end with the DocAligner model through the web detector's code (engine.ts), on the
+      # fixture photo; model:check's own test, which must fail a wrong manifest on that model; and
+      # the DocQuad model converted from NCNN, on a synthetic page.
+      - run: >-
+          bun test packages/rn-scanner/src/e2e.test.ts packages/rn-scanner/src/web/engine.test.ts
+          tools/benchmark/src/check.test.ts tools/benchmark/src/docquad.test.ts
         env:
           REQUIRE_MODEL: '1'
       # The web detector's worker (one script with the core and ONNX Runtime Web), then the example

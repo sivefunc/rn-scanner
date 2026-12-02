@@ -18,17 +18,18 @@ constants of its own.
 
 The `.onnx` file is not in git. It is published as an asset of the GitHub release
 [`models-docaligner-fastvit-t8-v1`](https://github.com/sivefunc/rn-scanner/releases/tag/models-docaligner-fastvit-t8-v1)
-and downloaded by
+(the manifest's `url`) and downloaded by
 
 ```sh
-bun run fetch    # in this directory
+bun run fetch    # in this directory; the same as `bun run model:fetch packages/models/docaligner-fastvit-t8` at the root
 ```
 
 which checks the SHA-256 in `manifest.json` and does nothing when the file is already present.
-`prepack` runs it, so the published package always contains the file.
+`prepack` runs it, so the published package always contains the file. The download script is the
+repository's shared one, `tools/benchmark/src/fetch.ts`.
 
 ## Licenses
 
 The weights are Apache-2.0 (`LICENSE`, `NOTICE`). The training data named in `manifest.json` is
 listed as published by the DocAligner authors and is not covered by the weights license. The
-manifest and the fetch script are part of rn-scanner (MIT).
+manifest, this README and `package.json` are part of rn-scanner (MIT).

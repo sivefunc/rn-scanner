@@ -46,6 +46,30 @@ int positiveInt(double value, const char* name) {
   return spec;
 }
 
+// `cornerOrder` of a `coords` model: the place of each of its four corners. The manifest refuses
+// anything but a permutation; decodeCoords refuses one too, so this only checks the count.
+::rnscanner::CornerOrder toCore(const std::vector<Corner>& order) {
+  if (order.size() != 4) throw std::invalid_argument("cornerOrder must have 4 corners");
+  ::rnscanner::CornerOrder out{};
+  for (size_t i = 0; i < 4; ++i) {
+    switch (order[i]) {
+      case Corner::TL:
+        out[i] = ::rnscanner::Corner::TL;
+        break;
+      case Corner::TR:
+        out[i] = ::rnscanner::Corner::TR;
+        break;
+      case Corner::BR:
+        out[i] = ::rnscanner::Corner::BR;
+        break;
+      case Corner::BL:
+        out[i] = ::rnscanner::Corner::BL;
+        break;
+    }
+  }
+  return out;
+}
+
 }  // namespace
 
 HybridDocumentDetector::~HybridDocumentDetector() {
@@ -62,8 +86,6 @@ std::shared_ptr<Promise<void>> HybridDocumentDetector::configure(const DetectorM
   return Promise<void>::async([self, model, modelPath, ticket] {
     auto loaded = std::make_unique<Model>();
     loaded->input = toCore(model.input);
-    loaded->heatmapHeight = positiveInt(model.outputHeight, "outputHeight");
-    loaded->heatmapWidth = positiveInt(model.outputWidth, "outputWidth");
     if (!(model.threshold >= 0 && model.threshold <= 1)) {
       throw std::invalid_argument("threshold must be between 0 and 1");
     }
@@ -76,8 +98,26 @@ std::shared_ptr<Promise<void>> HybridDocumentDetector::configure(const DetectorM
     spec.inputShape = loaded->input.layout == ::rnscanner::Layout::NCHW
                           ? std::vector<int64_t>{1, 3, h, w}
                           : std::vector<int64_t>{1, h, w, 3};
-    spec.outputName = model.outputName;
-    spec.outputShape = {1, 4, loaded->heatmapHeight, loaded->heatmapWidth};
+    // The output shapes each kind accepts, as the web detector's (modelShapes in
+    // src/web/engine.ts).
+    loaded->coords = model.outputKind == OutputKind::COORDS;
+    if (loaded->coords) {
+      loaded->heatmapHeight = loaded->heatmapWidth = 0;
+      loaded->order = toCore(model.cornerOrder);
+      loaded->yx = model.yx;
+      loaded->hasPresence = model.presenceName.has_value();
+      spec.outputs.push_back({model.outputName, {{1, 8}, {1, 4, 2}}});
+      if (loaded->hasPresence) spec.outputs.push_back({*model.presenceName, {{1, 1}, {1}}});
+    } else {
+      loaded->heatmapHeight = positiveInt(model.outputHeight, "outputHeight");
+      loaded->heatmapWidth = positiveInt(model.outputWidth, "outputWidth");
+      loaded->hasPresence = false;
+      loaded->order = {::rnscanner::Corner::TL, ::rnscanner::Corner::TR, ::rnscanner::Corner::BR,
+                       ::rnscanner::Corner::BL};
+      loaded->yx = false;
+      spec.outputs.push_back(
+          {model.outputName, {{1, 4, loaded->heatmapHeight, loaded->heatmapWidth}}});
+    }
     spec.intraOpThreads = positiveInt(model.threads, "threads");
     loaded->session = std::make_unique<OrtSession>(modelPath, std::move(spec));
 
@@ -224,8 +264,12 @@ void HybridDocumentDetector::analyze(const Input& in, FrameResult& out) {
     out.timings.inferMs = msSince(start);
 
     start = Clock::now();
-    d = ::rnscanner::decodeHeatmaps(model.session->output(), model.heatmapHeight,
-                                    model.heatmapWidth, model.threshold, toImage);
+    const OrtSession& session = *model.session;
+    d = model.coords ? ::rnscanner::decodeCoords(session.output(0),
+                                                 model.hasPresence ? session.output(1) : nullptr,
+                                                 model.threshold, model.order, model.yx, toImage)
+                     : ::rnscanner::decodeHeatmaps(session.output(0), model.heatmapHeight,
+                                                   model.heatmapWidth, model.threshold, toImage);
     out.timings.decodeMs = msSince(start);
   }
 

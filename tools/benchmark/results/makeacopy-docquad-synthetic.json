@@ -1,0 +1,23 @@
+{
+  "provider": "makeacopy-docquad",
+  "modelSha256": "f9c02f8f7950e22c4ef36836739ac4e38bb3284225ddb3f44b192eaed058d94c",
+  "dataset": "synthetic",
+  "every": 1,
+  "frames": 1000,
+  "found": 918,
+  "meanJI": 0.800438,
+  "meanJIByBackground": {
+    "checker": 0.732824,
+    "gradient": 0.823406,
+    "noise": 0.776536,
+    "wood": 0.87125
+  },
+  "cornerErrPct": {
+    "p50": 0.714017,
+    "p95": 12.193252
+  },
+  "falsePositiveRate": 0.04,
+  "trainingData": "UVDoc, SmartDoc 2015 (sequence-disjoint split), CORD, DTD textures (research-use statement), per MakeACopy's training README and NOTICE (not covered by the weights license)",
+  "runtime": "onnxruntime-web 1.31.1, wasm backend, 1 thread; Bun 1.4.5",
+  "date": "2026-12-02"
+}

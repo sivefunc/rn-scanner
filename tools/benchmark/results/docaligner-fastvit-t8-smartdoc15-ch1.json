@@ -14,11 +14,11 @@
     "background05": 0.980573
   },
   "cornerErrPct": {
-    "p50": 0.220882,
-    "p95": 26.581776
+    "p50": 0.208511,
+    "p95": 0.302511
   },
   "falsePositiveRate": null,
   "trainingData": "SmartDoc 2015, MIDV-500/2019/2020, CORD, synthetic (per DocAligner docs; not covered by the weights license)",
   "runtime": "onnxruntime-web 1.31.1, wasm backend, 1 thread; Bun 1.4.5",
-  "date": "2026-12-01"
+  "date": "2026-12-02"
 }
