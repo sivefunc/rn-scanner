@@ -19,7 +19,10 @@ export interface Page {
   readonly quad: Quad
   /** The look applied to `croppedUri`. */
   readonly filter: PageFilter
-  /** What found the page: the model manifest's `id@version`, or `'apple-vision'` with that provider. */
+  /**
+   * What found the page: the model manifest's `id@version` (the fallback model's when it found
+   * it, see `FallbackModel`), or `'apple-vision'` with that provider.
+   */
   readonly detectorId: string
   /**
    * What produced `quad`: found around the live quad, found on the whole photo, the live quad
@@ -59,9 +62,37 @@ export interface CaptureOptions extends CaptureSettings {
   readonly filter: PageFilter
   /** Goes to `Page.detectorId`. */
   readonly detectorId: string
+  /** Goes to `Page.detectorId` instead when the fallback model found the page. */
+  readonly fallbackDetectorId?: string
   /**
    * The last quad found in the camera frames and the upright size of the frame it was found in,
-   * used when the photo yields none; null if there is none.
+   * used when the photo yields none; null if there is none. `fallback`: the latest frame's result
+   * came from the fallback model.
    */
-  readonly live: { readonly quad: Quad; readonly frame: Size } | null
+  readonly live: {
+    readonly quad: Quad
+    readonly frame: Size
+    readonly fallback?: boolean
+  } | null
+}
+
+/**
+ * `Page.detectorId` of a capture: the fallback model's id when the quad came from it (found on
+ * the photo by the fallback, or the live quad of a frame the fallback answered), else the main
+ * model's.
+ *
+ * @param byFallback Whether the detection on the photo that gave the quad came from the fallback.
+ */
+export function pageDetectorId(
+  options: Pick<CaptureOptions, 'detectorId' | 'fallbackDetectorId' | 'live'>,
+  source: QuadSource,
+  byFallback: boolean,
+): string {
+  const fromFallback =
+    source === 'live'
+      ? options.live?.fallback === true
+      : (source === 'around-live' || source === 'whole-photo') && byFallback
+  return fromFallback && options.fallbackDetectorId
+    ? options.fallbackDetectorId
+    : options.detectorId
 }

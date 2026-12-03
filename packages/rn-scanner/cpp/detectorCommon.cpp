@@ -118,6 +118,7 @@ void setFailure(FrameResult& out, std::string message) {
   out.confidence = 0;
   out.peaks.clear();
   out.error = std::move(message);
+  out.fallback = false;
   out.photo = Photometrics(0, 0, 0);
   out.metrics = MetricsOrNull(nitro::null);
 }
@@ -282,6 +283,7 @@ void measureDetection(bool found, const ::rnscanner::Quad& quad, int width, int 
                          Point(p[3].x, p[3].y)))
                    : QuadOrNull(nitro::null);
   out.error.reset();
+  out.fallback = false;  // the detector that ran a fallback model sets it afterwards
 
   const float aspect = isSideways(rotation) ? static_cast<float>(height) / width
                                             : static_cast<float>(width) / height;

@@ -178,6 +178,43 @@ A capture takes a photo, finds the page on it again, straightens it and saves bo
 - `'whole-photo'` searches only the whole photo; `'off'` skips the search and uses the live quad.
 - On the web the photo is the camera frame on show, so `photoSize` is ignored.
 
+### A fallback model (optional)
+
+A detector can hold a second model that runs when the main one finds nothing. It is off unless the
+app sets it, and no model is a built-in fallback:
+
+```tsx
+// Stable across renders: a new object reloads both models.
+const fallback = useMemo(
+  () => ({ manifest: FALLBACK_MANIFEST, modelPath: fallbackPath, afterMisses: 5 }),
+  [fallbackPath],
+)
+return <DocumentScannerView manifest={MANIFEST} modelPath={modelPath} fallback={fallback} />
+```
+
+The same `fallback` goes in the options of `useDocumentDetector` and `loadDetector` (type
+`FallbackModel`).
+
+- **Camera frames.** After `afterMisses` frames in a row (default 5) on which the main model finds
+  nothing, the fallback runs on the same frame. If it finds the page, it keeps the next frames; the
+  main model gets one frame back every `afterMisses + 1`, and all of them again as soon as it finds
+  the page. When the fallback loses the page, the main model takes over.
+- **Still images** (`detectImage`, so also the capture's search on the photo and replay sources):
+  the fallback runs when the main model finds nothing.
+- **Which model answered:** `FrameResult.fallback` is true for the fallback's results, and a page
+  it found gets its `detectorId`. iOS, Android and the web follow the same rule (one state machine,
+  `src/logic/fallback.ts` and `cpp/FallbackPolicy.hpp`, tested on the same cases).
+
+What it costs:
+
+- **Memory:** both models are loaded when the detector is configured, as two ONNX Runtime sessions,
+  so the app holds the second model's weights and tensors for as long as the detector lives (the
+  model files are 4.8 MB to 13 MB). Not measured on a device with two models yet.
+- **Time:** with no page in view the fallback runs, after the main model, on one frame in
+  `afterMisses`, which then runs both models. While the fallback holds the page, one frame
+  in `afterMisses + 1` runs both models. A still image where the main model finds nothing runs both.
+  `timings` adds up both models' steps when both ran.
+
 ### Apple Vision (iOS, opt-in)
 
 On iOS the detector can be Apple's `VNDetectDocumentSegmentationRequest` instead of the model:

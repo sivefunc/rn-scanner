@@ -4,7 +4,7 @@ import { Platform } from 'react-native'
 import { type Image, Images } from 'react-native-nitro-image'
 import { type CameraPhotoOutput, CommonResolutions, type Photo } from 'react-native-vision-camera'
 import { DEFAULT_REDETECT_MARGIN, findPageQuad, frameQuadToPhoto, type Size } from './logic'
-import type { CaptureOptions, CaptureSettings, Page } from './page'
+import { type CaptureOptions, type CaptureSettings, type Page, pageDetectorId } from './page'
 import type { DocumentDetector } from './specs/DocumentDetector.nitro'
 
 /** What capture needs of a detector: still images and the warp (`DocumentDetector`, `AppleVisionDetector`). */
@@ -58,12 +58,15 @@ export async function pageFromImage(
 ): Promise<Page> {
   const size = { width: image.width, height: image.height }
   const live = options.live ? frameQuadToPhoto(options.live.quad, options.live.frame, size) : null
+  // Whether the detection that gave the quad came from the fallback model.
+  let byFallback = false
   const { quad, source } = await findPageQuad(
     options.redetect ?? 'around-live',
     options.margin ?? DEFAULT_REDETECT_MARGIN,
     live,
     async (crop) => {
       const r = await detector.detectImage(image, crop)
+      if (r.found) byFallback = r.fallback
       return r.found ? r.quad : null
     },
   )
@@ -84,7 +87,7 @@ export async function pageFromImage(
     croppedUri: `file://${croppedPath}`,
     quad,
     filter: options.filter,
-    detectorId: options.detectorId,
+    detectorId: pageDetectorId(options, source, byFallback),
     quadSource: source,
   }
 }

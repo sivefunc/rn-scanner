@@ -206,6 +206,84 @@ describe.skipIf(missing.length > 0)('web detector pipeline', async () => {
       expect(r.error).toBe("the model returned no output 'has_obj'")
       expect(r.found).toBe(false)
     })
+
+    // Two faked coordinate models: the main one never finds the page, the fallback always does.
+    // The switching rule itself is tested in logic/fallback.test.ts; this checks that the engine
+    // follows it and labels the results.
+    describe('fallback model', () => {
+      const counting = (presence: number) => {
+        const calls = { n: 0 }
+        const run: RunModel = async () => {
+          calls.n += 1
+          return { points, has_obj: new Float32Array([presence]) }
+        }
+        return { calls, run }
+      }
+      const visible = { x: 0, y: 0, w: 1, h: 1 }
+
+      test("without a fallback, results are the main model's", async () => {
+        const r = await createEngine(core, coords, fake(0.9)).detectImage(photo)
+        expect(r.fallback).toBe(false)
+      })
+
+      test('a still image tries the fallback only when the main model finds nothing', async () => {
+        const second = counting(0.9)
+        const found = await createEngine(core, coords, fake(0.9), {
+          model: coords,
+          run: second.run,
+          afterMisses: 5,
+        }).detectImage(photo)
+        expect(found.fallback).toBe(false)
+        expect(second.calls.n).toBe(0)
+
+        const main = counting(0.1)
+        const r = await createEngine(core, coords, main.run, {
+          model: coords,
+          run: second.run,
+          afterMisses: 5,
+        }).detectImage(photo)
+        expect([main.calls.n, second.calls.n]).toEqual([1, 1])
+        expect(r.found).toBe(true)
+        expect(r.fallback).toBe(true)
+        expect(r.confidence).toBeCloseTo(0.9, 6)
+      })
+
+      test('camera frames switch after afterMisses misses and give the main model a frame back', async () => {
+        const main = counting(0.1)
+        const second = counting(0.9)
+        const engine2 = createEngine(core, coords, main.run, {
+          model: coords,
+          run: second.run,
+          afterMisses: 2,
+        })
+        const labels: boolean[] = []
+        const runs: [number, number][] = []
+        for (let i = 0; i < 6; i++) {
+          labels.push((await engine2.detectFrame(photo, visible, i)).fallback)
+          runs.push([main.calls.n, second.calls.n])
+        }
+        // M, B, F, F, B, F (logic/fallback.test.ts: 'ffffff' with n = 2).
+        expect(labels).toEqual([false, true, true, true, true, true])
+        expect(runs).toEqual([
+          [1, 0],
+          [2, 1],
+          [2, 2],
+          [2, 3],
+          [3, 4],
+          [3, 5],
+        ])
+      })
+
+      test('an error of the fallback becomes an error result', async () => {
+        const r = await createEngine(core, coords, fake(0.1), {
+          model: coords,
+          run: () => Promise.reject(new Error('boom')),
+          afterMisses: 1,
+        }).detectImage(photo)
+        expect(r.error).toBe('ONNX Runtime: boom')
+        expect(r.fallback).toBe(false)
+      })
+    })
   })
 
   test('warpImage straightens the page into an opaque image', () => {

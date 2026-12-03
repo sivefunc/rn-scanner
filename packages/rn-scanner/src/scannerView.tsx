@@ -20,7 +20,7 @@ import {
   type ViewStyle,
 } from 'react-native'
 import { createCaptureRunner } from './captureRunner'
-import type { WebFiles } from './detectorModel'
+import type { FallbackModel, WebFiles } from './detectorModel'
 import type { Size } from './logic'
 import type { ModelManifest } from './manifest'
 import { Overlay, type OverlayStyle } from './Overlay'
@@ -57,6 +57,11 @@ export interface ModelDetectorProps {
   readonly manifest: ModelManifest
   /** Absolute path of the model file on the device, without a `file://` prefix; on the web, its URL. */
   readonly modelPath: string
+  /**
+   * A second model for when this one finds nothing; none by default (see `FallbackModel`). Keep
+   * its identity stable: a new object reloads both models. Pages it found get its `detectorId`.
+   */
+  readonly fallback?: FallbackModel
 }
 
 /**
@@ -70,6 +75,8 @@ export interface AppleVisionDetectorProps {
   readonly manifest?: ModelManifest
   /** Ignored, as `manifest`. */
   readonly modelPath?: string
+  /** Ignored, as `manifest`. */
+  readonly fallback?: FallbackModel
 }
 
 /**
@@ -178,6 +185,9 @@ export function useScannerCore<I>(
     props.provider === 'apple-vision'
       ? 'apple-vision'
       : `${props.manifest.id}@${props.manifest.version}`
+  const fallbackManifest = props.provider === 'apple-vision' ? undefined : props.fallback?.manifest
+  const fallbackDetectorId =
+    fallbackManifest && `${fallbackManifest.id}@${fallbackManifest.version}`
   const view = useMemo(() => ({ ...size, mode: 'cover' as const, preview }), [size, preview])
 
   // The latest props and live values, read by the stable `capture` and the scanner's callbacks.
@@ -189,6 +199,7 @@ export function useScannerCore<I>(
     onError,
     result,
     detectorId,
+    fallbackDetectorId,
     takePage,
   })
   latest.current = {
@@ -199,6 +210,7 @@ export function useScannerCore<I>(
     onError,
     result,
     detectorId,
+    fallbackDetectorId,
     takePage,
   }
   const stateRef = useRef<ScannerState | null>(null)
@@ -206,17 +218,23 @@ export function useScannerCore<I>(
   const runner = useMemo(
     () =>
       createCaptureRunner(() => {
-        const { filter, captureSettings, result, detectorId, takePage } = latest.current
+        const { filter, captureSettings, result, detectorId, fallbackDetectorId, takePage } =
+          latest.current
         const quad = stateRef.current?.quad ?? null
         const live =
           quad && result
-            ? { quad, frame: { width: result.frame.width, height: result.frame.height } }
+            ? {
+                quad,
+                frame: { width: result.frame.width, height: result.frame.height },
+                fallback: result.fallback,
+              }
             : null
         return takePage({
           redetect: captureSettings?.redetect,
           margin: captureSettings?.margin,
           filter,
           detectorId,
+          ...(fallbackDetectorId ? { fallbackDetectorId } : {}),
           live,
         })
       }),

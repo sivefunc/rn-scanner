@@ -1,5 +1,5 @@
 # Host tests of the native module's platform-free code (the frame adapter, the Apple Vision corner
-# conversion, the frame mailbox and load gate), against the C++ core.
+# conversion, the frame mailbox, load gate and fallback policy), against the C++ core.
 # Built on its own, like the core: cmake -S packages/rn-scanner/cpp/tests -B build-native.
 cmake_minimum_required(VERSION 3.21)
 project(rnscanner_native_tests LANGUAGES CXX)
@@ -24,6 +24,7 @@ FetchContent_MakeAvailable(doctest)
 add_executable(
   rnscanner_native_tests
   ../../../../cpp/core/tests/main.cpp frameAdapter_test.cpp visionQuad_test.cpp lifecycle_test.cpp
+  fallbackPolicy_test.cpp
   ../frameAdapter.cpp ../visionQuad.cpp ../FrameMailbox.cpp)
 target_include_directories(rnscanner_native_tests PRIVATE ..)
 target_include_directories(rnscanner_native_tests SYSTEM PRIVATE ${doctest_SOURCE_DIR})

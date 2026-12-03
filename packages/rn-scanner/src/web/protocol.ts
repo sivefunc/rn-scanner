@@ -3,7 +3,7 @@
 // pixels; the worker closes them.
 
 import type { WebFiles } from '../detectorModel'
-import type { DetectorModel, FrameResult, PageFilter, Quad, Rect } from '../types'
+import type { DetectorFallback, DetectorModel, FrameResult, PageFilter, Quad, Rect } from '../types'
 
 /** What the main thread asks of the worker. Requests with an `id` get one `Reply` each. */
 export type WorkerRequest =
@@ -14,6 +14,8 @@ export type WorkerRequest =
       /** Absolute URL of the `.onnx` file (the worker has no base URL); `files` are absolute too. */
       readonly modelUrl: string
       readonly files: WebFiles
+      /** The fallback model, its `modelPath` an absolute URL; none when unset. */
+      readonly fallback: DetectorFallback | undefined
     }
   | {
       /** A camera frame; answered with a `FrameMessage`, also when it fails. */
@@ -40,7 +42,7 @@ export type WorkerRequest =
 export interface Configured {
   /** Version of the C++ core in `core.wasm`. */
   readonly coreVersion: string
-  /** The ONNX Runtime execution provider the model runs on. */
+  /** The ONNX Runtime execution provider the model runs on (the main model, with a fallback). */
   readonly backend: 'webgpu' | 'wasm'
 }
 

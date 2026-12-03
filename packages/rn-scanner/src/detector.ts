@@ -1,7 +1,7 @@
 // Creating the native detector and loading a model into it (iOS and Android).
 
 import { NitroModules } from 'react-native-nitro-modules'
-import { type DetectorOptions, detectorModel } from './detectorModel'
+import { type DetectorOptions, detectorFallback, detectorModel } from './detectorModel'
 import type { ModelManifest } from './manifest'
 import type { DocumentDetector } from './specs/DocumentDetector.nitro'
 
@@ -16,7 +16,7 @@ export function createDocumentDetector(): DocumentDetector {
  *
  * @param manifest  The model's manifest; validated again with `parseManifest`.
  * @param modelPath Absolute path of the model file on the device, without a `file://` prefix.
- * @param options   Threads (see `DetectorOptions`).
+ * @param options   Threads and an optional fallback model (see `DetectorOptions`).
  * @throws ManifestError for an invalid manifest; rejects when the model cannot be loaded.
  */
 export async function loadDetector(
@@ -25,7 +25,8 @@ export async function loadDetector(
   options: DetectorOptions = {},
 ): Promise<DocumentDetector> {
   const model = detectorModel(manifest, options)
+  const fallback = detectorFallback(options.fallback, options)
   const detector = createDocumentDetector()
-  await detector.configure(model, modelPath)
+  await detector.configure(model, modelPath, fallback)
   return detector
 }

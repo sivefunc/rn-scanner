@@ -292,6 +292,10 @@ only to refer to them.
 - Default model from 2026-12-02: DocAligner LCNet-100 (maintainer decision, from the benchmark:
   level with FastViT-T8 on SmartDoc, more pages found on the synthetic set). FastViT-T8 stays an
   optional model package.
+- Optional fallback model (maintainer decision, 2026-12-02): an app may set a second model that runs
+  when the main one finds nothing (`fallback` of `DetectorOptions` and of the view), off by default;
+  no model, MakeACopy DocQuad included, is a built-in fallback. One switching rule on every
+  platform (`FallbackPolicy`); results say which model answered (`FrameResult.fallback`).
 - CPU preprocessing in C++ rather than VisionCamera's GPU resizer; the resizer can be an opt-in
   later.
 - Decision logic in TypeScript (not native): shared with Web, testable with `bun test`, cheap at

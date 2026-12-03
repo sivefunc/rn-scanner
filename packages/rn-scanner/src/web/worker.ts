@@ -8,7 +8,7 @@
 
 import * as ort from 'onnxruntime-web'
 import factory from '../../wasm/core.js'
-import type { DetectorModel, FrameResult } from '../types'
+import type { DetectorFallback, DetectorModel, FrameResult } from '../types'
 import { instantiateCore } from './core'
 import {
   checkModelShapes,
@@ -17,13 +17,15 @@ import {
   failure,
   outputNames,
   type Pixels,
+  type RunModel,
 } from './engine'
 import type { Configured, WorkerMessage, WorkerRequest } from './protocol'
 
 let engine: Engine | null = null
-// The ONNX Runtime session behind `engine`. Its WebAssembly memory and WebGPU buffers are not
-// garbage-collected: a session that a newer model replaces is released explicitly.
-let current: { release(): Promise<void> } | null = null
+// The ONNX Runtime sessions behind `engine`: the model's, and the fallback's if any. Their
+// WebAssembly memory and WebGPU buffers are not garbage-collected: sessions that newer models
+// replace are released explicitly.
+let current: { release(): Promise<void> }[] = []
 let queue: Promise<void> = Promise.resolve()
 // The id of the newest configure request that has arrived, set as it arrives (before the queue
 // reaches it): a configure that a newer one has superseded neither loads nor replaces `engine`,
@@ -71,6 +73,9 @@ async function fetchBytes(url: string): Promise<ArrayBuffer> {
  * An ONNX Runtime session for the model: WebGPU when the browser has it and the model runs on
  * it, else WebAssembly (SIMD). Both come from the same build of onnxruntime-web.
  */
+/** A loaded model and the execution provider it runs on. */
+type Session = Awaited<ReturnType<typeof createSession>>
+
 async function createSession(modelBytes: Uint8Array) {
   const backends = 'gpu' in navigator ? (['webgpu', 'wasm'] as const) : (['wasm'] as const)
   let lastError: unknown
@@ -88,45 +93,11 @@ async function createSession(modelBytes: Uint8Array) {
   throw lastError
 }
 
-async function configure(
-  id: number,
-  model: DetectorModel,
-  modelUrl: string,
-  files: { coreWasm: string; ortWasm: string },
-): Promise<Configured> {
-  if (id !== newestConfigure) throw new Error(SUPERSEDED)
-  // One thread: more need SharedArrayBuffer (a cross-origin isolated page) and start workers
-  // from ONNX Runtime's own script URL, which this worker (a `blob:` URL) does not have.
-  ort.env.wasm.numThreads = 1
-  // The build imported above inlines its JavaScript glue; its .wasm is fetched here and handed
-  // over, so ONNX Runtime never resolves a path of its own (against `import.meta.url`, a `blob:`
-  // URL here) and a server's MIME type for .wasm does not matter.
-  const [ortWasm, coreWasm, modelBytes] = await Promise.all([
-    fetchBytes(files.ortWasm),
-    fetchBytes(files.coreWasm),
-    fetchBytes(modelUrl),
-  ])
-  ort.env.wasm.wasmBinary = ortWasm
-  // Unused while `wasmBinary` is set; explicit so a path is never derived from this worker's own
-  // `blob:` location.
-  ort.env.wasm.wasmPaths = { wasm: files.ortWasm }
-  const [core, model$] = await Promise.all([
-    instantiateCore(factory, coreWasm),
-    createSession(new Uint8Array(modelBytes)),
-  ])
-  const { session, backend } = model$
-  try {
-    checkModelShapes(model, session.inputMetadata, session.outputMetadata)
-    if (id !== newestConfigure) throw new Error(SUPERSEDED)
-  } catch (e) {
-    await session.release()
-    throw e
-  }
+/** `RunModel` of the engine for `session`: feeds the input, reads the outputs `model` names. */
+function runOf(session: ort.InferenceSession, model: DetectorModel): RunModel {
   const { inputName } = model
   const names = outputNames(model)
-  const previous = current
-  current = session
-  engine = createEngine(core, model, async (input, dims) => {
+  return async (input, dims) => {
     const outputs = await session.run({ [inputName]: new ort.Tensor('float32', input, dims) })
     const result: Record<string, Float32Array> = {}
     for (const name of names) {
@@ -135,10 +106,79 @@ async function configure(
       result[name] = data
     }
     return result
-  })
-  // Requests run one at a time, so no detection is using the previous session now.
-  await previous?.release().catch(() => {})
-  return { coreVersion: core.version, backend }
+  }
+}
+
+async function configure(
+  id: number,
+  model: DetectorModel,
+  modelUrl: string,
+  files: { coreWasm: string; ortWasm: string },
+  fallback: DetectorFallback | undefined,
+): Promise<Configured> {
+  if (id !== newestConfigure) throw new Error(SUPERSEDED)
+  // One thread: more need SharedArrayBuffer (a cross-origin isolated page) and start workers
+  // from ONNX Runtime's own script URL, which this worker (a `blob:` URL) does not have.
+  ort.env.wasm.numThreads = 1
+  // The build imported above inlines its JavaScript glue; its .wasm is fetched here and handed
+  // over, so ONNX Runtime never resolves a path of its own (against `import.meta.url`, a `blob:`
+  // URL here) and a server's MIME type for .wasm does not matter.
+  const [ortWasm, coreWasm, modelBytes, fallbackBytes] = await Promise.all([
+    fetchBytes(files.ortWasm),
+    fetchBytes(files.coreWasm),
+    fetchBytes(modelUrl),
+    // The second model is fetched and loaded only when a fallback is set: it costs its memory.
+    fallback ? fetchBytes(fallback.modelPath) : null,
+  ])
+  ort.env.wasm.wasmBinary = ortWasm
+  // Unused while `wasmBinary` is set; explicit so a path is never derived from this worker's own
+  // `blob:` location.
+  ort.env.wasm.wasmPaths = { wasm: files.ortWasm }
+  const loading = [
+    createSession(new Uint8Array(modelBytes)),
+    fallbackBytes ? createSession(new Uint8Array(fallbackBytes)) : null,
+  ] as const
+  let loaded: [Awaited<ReturnType<typeof instantiateCore>>, Session, Session | null]
+  try {
+    loaded = await Promise.all([instantiateCore(factory, coreWasm), ...loading])
+  } catch (e) {
+    // A model that loaded while another load failed is released: its memory is not collected.
+    for (const l of loading)
+      l?.then(
+        (m) => m.session.release().catch(() => {}),
+        () => {},
+      )
+    throw e
+  }
+  const [core, main, second] = loaded
+  const sessions = second ? [main.session, second.session] : [main.session]
+  try {
+    checkModelShapes(model, main.session.inputMetadata, main.session.outputMetadata)
+    if (fallback && second) {
+      checkModelShapes(fallback.model, second.session.inputMetadata, second.session.outputMetadata)
+    }
+    if (id !== newestConfigure) throw new Error(SUPERSEDED)
+  } catch (e) {
+    await Promise.all(sessions.map((s) => s.release()))
+    throw e
+  }
+  const previous = current
+  current = sessions
+  engine = createEngine(
+    core,
+    model,
+    runOf(main.session, model),
+    fallback && second
+      ? {
+          model: fallback.model,
+          run: runOf(second.session, fallback.model),
+          afterMisses: fallback.afterMisses,
+        }
+      : undefined,
+  )
+  // Requests run one at a time, so no detection is using the previous sessions now.
+  await Promise.all(previous.map((s) => s.release().catch(() => {})))
+  return { coreVersion: core.version, backend: main.backend }
 }
 
 const post = (message: WorkerMessage, transfer: Transferable[] = []) =>
@@ -163,9 +203,9 @@ async function handle(request: WorkerRequest): Promise<void> {
       return
     }
     case 'configure': {
-      const { id, model, modelUrl, files } = request
+      const { id, model, modelUrl, files, fallback } = request
       try {
-        post({ type: 'reply', id, value: await configure(id, model, modelUrl, files) })
+        post({ type: 'reply', id, value: await configure(id, model, modelUrl, files, fallback) })
       } catch (e) {
         post({ type: 'reply', id, error: messageOf(e) })
       }
