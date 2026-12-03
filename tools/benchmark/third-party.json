@@ -1,6 +1,6 @@
 {
   "about": "Document scanners outside this repository, for docs/PROVIDERS.md (src/providers.ts). Facts from the sources listed, read on the date below; numbers are the vendors' or authors' own. Not ranked against the model packages, which this repository measures.",
-  "checked": "2026-12-02",
+  "checked": "2026-12-03",
   "providers": [
     {
       "name": "Google ML Kit Document Scanner",
@@ -8,7 +8,7 @@
       "platforms": "Android (API 21+, at least 1.7 GB of RAM)",
       "license": "Free, under the ML Kit terms; closed source, delivered by Google Play services",
       "link": "https://developers.google.com/ml-kit/vision/doc-scanner",
-      "howToPlugIn": "The app launches Google's full-screen scanner and gets JPEG or PDF files back; no camera permission needed. No corners per frame, no custom UI.",
+      "howToPlugIn": "The app starts Google's scanner activity and gets JPEG or PDF files back; no camera permission needed. Google's own UI: only gallery import, a page limit and one of three modes can be configured. The API returns the finished scan, not corners per frame.",
       "published": []
     },
     {
@@ -26,7 +26,7 @@
       "platforms": "iOS 15+",
       "license": "Part of Apple's SDK",
       "link": "https://developer.apple.com/documentation/vision/vndetectdocumentsegmentationrequest",
-      "howToPlugIn": "Built in: `provider=\"apple-vision\"` or `useAppleVisionDetector` (README, Apple Vision). One document per image: four corners and a mask.",
+      "howToPlugIn": "Built in: `provider=\"apple-vision\"` or `useAppleVisionDetector` (README, Apple Vision). Looks for one document per image and returns its four corner points and a mask.",
       "published": [
         {
           "what": "Runs in real time on a camera feed on devices with a Neural Engine; not fast enough for real time on the GPU or CPU (WWDC21)",
@@ -38,7 +38,7 @@
       "name": "FairScan",
       "kind": "Open-source app",
       "platforms": "Android",
-      "license": "GPL-3.0 (app and segmentation model); its training dataset is CC BY-NC-SA 4.0",
+      "license": "GPL-3.0 (app and segmentation model); its training dataset is CC BY-NC-SA 4.0 (https://github.com/pynicolas/fairscan-segmentation-dataset)",
       "link": "https://github.com/pynicolas/FairScan",
       "howToPlugIn": "An app, not a library. Its detector is a segmentation model (DeepLabV3+ with a MobileNetV2 encoder, TFLite), published in its own repository; a mask model would need the `mask` output kind, which rn-scanner does not have yet.",
       "published": [
@@ -52,7 +52,7 @@
       "name": "Scanbot SDK",
       "kind": "Commercial SDK",
       "platforms": "iOS, Android, web; React Native, Flutter and others",
-      "license": "Commercial, annual license; the trial stops scanning after one minute",
+      "license": "Commercial, annual license; without a license it runs for one minute per session, and a free 7-day trial license is available",
       "link": "https://scanbot.io/products/document-scanning/document-detection/",
       "howToPlugIn": "A ready-made scanner screen, or its own camera view whose React Native component reports the document's corners per frame.",
       "published": []
@@ -63,19 +63,19 @@
       "platforms": "Web, Android, iOS; React Native through Dynamsoft Capture Vision",
       "license": "Commercial, license key (trial key available)",
       "link": "https://www.dynamsoft.com/capture-vision/docs/core/introduction/ddn.html",
-      "howToPlugIn": "Detects the four corners of one or more documents with a confidence and returns straightened images; it runs with Dynamsoft's own camera components.",
+      "howToPlugIn": "Detects the four corners of one or more documents, each with a confidence, and returns straightened images; the official React Native samples use Dynamsoft's own camera components (CameraEnhancer, CameraView).",
       "published": []
     },
     {
       "name": "Genius Scan SDK",
       "kind": "Commercial SDK",
-      "platforms": "iOS, Android; React Native, Flutter and others",
+      "platforms": "iOS, Android; plugins including React Native, Flutter, Cordova, Ionic and .NET MAUI; web integration",
       "license": "Commercial, annual license per app; without a key the demo stops after 60 seconds",
       "link": "https://geniusscansdk.com/",
       "howToPlugIn": "The React Native plugin opens its full scanner and returns page images and a PDF; custom camera components exist only in the native SDKs.",
       "published": [
         {
-          "what": "Detection on 96x96 images with MobileNetV2, at least 25 frames per second; correct detection rate rose from 75 % to 85 % between 2021 and 2024 (their post, which does not define it)",
+          "what": "Their 2020 network: MobileNetV2 on 96x96 images, designed for at least 25 frames per second; a second, refining network was added in 2024. Correct detection rate rose from 75 % to 85 % compared to 2021 (their post, which does not define the rate or the test set)",
           "source": "https://blog.thegrizzlylabs.com/2024/10/document-detection.html"
         }
       ]
