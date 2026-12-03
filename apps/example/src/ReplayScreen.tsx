@@ -1,7 +1,15 @@
 // The scanner without a camera: still frames (synthetic renders of a page, and a CC0 photo) play
 // through the same detector, overlay and auto-capture as a live camera. Runs on the iOS simulator.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type Dispatch,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { Platform, Image as RNImage, Pressable, StyleSheet, Text, View } from 'react-native'
 import {
   DocumentScannerView,
@@ -42,18 +50,27 @@ const OVERLAY: OverlayStyle = {
 /** Apple Vision exists only on iOS: the detector switch is shown there only. */
 const CAN_USE_VISION = Platform.OS === 'ios'
 
+/** The frame on show and whether frames cycle: kept by `ReplayScreen` across model switches. */
+interface ReplayPosition {
+  index: number
+  setIndex: Dispatch<SetStateAction<number>>
+  cycle: boolean
+  setCycle: Dispatch<SetStateAction<boolean>>
+}
+
 interface ReplayProps {
   manifest: ModelManifest
   modelPath: string
   frames: StillImage[]
   /** Switches to the next of `MODELS`. */
   onNextModel: () => void
+  /** Kept across model switches, so two models can be compared on the same frame. */
+  position: ReplayPosition
 }
 
-function Replay({ manifest, modelPath, frames, onNextModel }: ReplayProps) {
-  const [index, setIndex] = useState(0)
+function Replay({ manifest, modelPath, frames, onNextModel, position }: ReplayProps) {
+  const { index, setIndex, cycle, setCycle } = position
   const [vision, setVision] = useState(false)
-  const [cycle, setCycle] = useState(true)
   const [page, setPage] = useState<Page | null>(null)
   const [error, setError] = useState<string | null>(null)
   const scanner = useRef<DocumentScannerViewRef>(null)
@@ -81,7 +98,7 @@ function Replay({ manifest, modelPath, frames, onNextModel }: ReplayProps) {
     if (!cycle || page || capturing) return
     const timer = setTimeout(() => setIndex((i) => (i + 1) % frames.length), DWELL_MS)
     return () => clearTimeout(timer)
-  }, [cycle, page, capturing, index, frames.length])
+  }, [cycle, page, capturing, index, frames.length, setIndex])
 
   return (
     <View style={styles.fill}>
@@ -158,11 +175,16 @@ export function ReplayScreen() {
   // The path with the index it belongs to, so a switch never pairs a manifest with another file.
   const [model, setModel] = useState<{ index: number; path: string } | null>(null)
   const [frames, setFrames] = useState<StillImage[] | null>(null)
+  // A model that does not load, and frames that do not load: only the first has a way out.
   const [error, setError] = useState<string | null>(null)
+  const [framesError, setFramesError] = useState<string | null>(null)
+  const [index, setIndex] = useState(0)
+  const [cycle, setCycle] = useState(true)
   const choice = MODELS[modelIndex] as ModelChoice
 
   useEffect(() => {
     let current = true
+    setError(null)
     assetPath(choice.model).then(
       (path) => current && setModel({ index: modelIndex, path }),
       (e: unknown) => current && setError(String(e)),
@@ -173,12 +195,25 @@ export function ReplayScreen() {
   }, [choice, modelIndex])
 
   useEffect(() => {
-    Promise.all(FRAMES.map(loadImage)).then(setFrames, (e: unknown) => setError(String(e)))
+    Promise.all(FRAMES.map(loadImage)).then(setFrames, (e: unknown) => setFramesError(String(e)))
   }, [])
 
   const onNextModel = useCallback(() => setModelIndex((i) => (i + 1) % MODELS.length), [])
 
-  if (error) return <Text style={[styles.message, styles.fail]}>{error}</Text>
+  if (framesError) return <Text style={[styles.message, styles.fail]}>{framesError}</Text>
+  if (error) {
+    // A model that does not load leaves the switch, so another one can be picked.
+    return (
+      <View>
+        <Text style={[styles.message, styles.fail]}>{error}</Text>
+        {MODELS.length < 2 ? null : (
+          <Pressable style={[styles.button, styles.spaced]} onPress={onNextModel}>
+            <Text style={styles.buttonText}>Next model</Text>
+          </Pressable>
+        )}
+      </View>
+    )
+  }
   if (model?.index !== modelIndex || !frames) return <Text style={styles.message}>Loading…</Text>
   return (
     <Replay
@@ -186,6 +221,7 @@ export function ReplayScreen() {
       modelPath={model.path}
       frames={frames}
       onNextModel={onNextModel}
+      position={{ index, setIndex, cycle, setCycle }}
     />
   )
 }
@@ -214,4 +250,5 @@ const styles = StyleSheet.create({
     backgroundColor: '#1b6ef3',
   },
   buttonText: { color: 'white', fontSize: 16 },
+  spaced: { marginTop: 24 },
 })
