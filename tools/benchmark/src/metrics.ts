@@ -130,10 +130,15 @@ export function jaccardSmartDoc(pred: Quad4 | null, gt: Quad4, docW: number, doc
     { x: docW, y: docH },
     { x: 0, y: docH },
   ]
-  const h = homography(gt, target)
-  const sign = Math.sign(divisor(h, gt[0]))
-  if (pred.some((p) => !(Math.sign(divisor(h, p)) === sign))) return 0
-  const mapped = pred.map((p) => applyH(h, p))
+  // Solved with the annotated TL at the origin: it maps to (0, 0), so h22 of that homography is
+  // never 0, which `homography` cannot represent. In the image's own coordinates it is 0 when the
+  // horizon passes through the image's (0, 0), for example for (8,8) (16,8) (16,16) (8,12).
+  const origin = gt[0]
+  const shift = (p: Pt): Pt => ({ x: p.x - origin.x, y: p.y - origin.y })
+  const h = homography(gt.map(shift) as unknown as Quad4, target)
+  const sign = Math.sign(divisor(h, shift(gt[0])))
+  if (pred.some((p) => !(Math.sign(divisor(h, shift(p))) === sign))) return 0
+  const mapped = pred.map((p) => applyH(h, shift(p)))
   const inter = polygonArea(clipConvex(mapped, target))
   const union = polygonArea(mapped) + docW * docH - inter
   return union > 0 ? inter / union : 0

@@ -43,6 +43,18 @@ describe('jaccardSmartDoc', () => {
     expect(jaccardSmartDoc(pred, gt, 100, 141)).toBeCloseTo(0.25, 9)
   })
 
+  // The homography of this annotation sends the image's (0, 0) to infinity (h22 = 0 in image
+  // coordinates), which a homography solved with h22 = 1 cannot represent.
+  test('an annotation whose horizon passes through the image origin: a perfect prediction gives 1', () => {
+    const gt: Quad4 = [
+      { x: 8, y: 8 },
+      { x: 16, y: 8 },
+      { x: 16, y: 16 },
+      { x: 8, y: 12 },
+    ]
+    expect(jaccardSmartDoc(gt, gt, 1, 1)).toBeCloseTo(1, 9)
+  })
+
   test('no prediction gives 0', () => {
     expect(jaccardSmartDoc(null, GT, 100, 141)).toBe(0)
   })
