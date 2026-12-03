@@ -23,15 +23,6 @@ export interface QualityThresholds {
 }
 
 /**
- * Thresholds per preset. Starting points, not yet calibrated on device data, except `minCoverage`
- * of `balanced` and `permissive`. The other values in tools/benchmark/results/calibration.json
- * (`maxCoverage`, `maxAngleDevDeg`, `minBrightness`, `minSharpness`) are not adopted: its synthetic
- * set has too few close or tilted pages for them. Glare is in neither of its datasets.
- *
- * `maxCoverage` is one limit for every preset and every model, `MAX_COVERAGE` (maintainer
- * decision, 2026-12-02).
- */
-/**
  * Largest `coverage` before guidance says `too-close` ("move back"), the same in every preset.
  * On a sweep of synthetic pages of growing size, every built-in model except MakeACopy DocQuad
  * starts losing the page above about 60 % coverage, so a page is asked to stay below that whatever
@@ -40,6 +31,15 @@ export interface QualityThresholds {
  */
 export const MAX_COVERAGE = 0.6
 
+/**
+ * Thresholds per preset. Starting points, not yet calibrated on device data, except `minCoverage`
+ * of `balanced` and `permissive`. The other values in tools/benchmark/results/calibration.json
+ * (`maxCoverage`, `maxAngleDevDeg`, `minBrightness`, `minSharpness`) are not adopted: its synthetic
+ * set has too few close or tilted pages for them. Glare is in neither of its datasets.
+ *
+ * `maxCoverage` is one limit for every preset and every model, `MAX_COVERAGE` (maintainer
+ * decision, 2026-12-02).
+ */
 export const QUALITY_PRESETS: Record<QualityPreset, QualityThresholds> = {
   balanced: {
     // tools/benchmark/results/calibration.json, presets.balanced.minCoverage (median JI >= 0.95).

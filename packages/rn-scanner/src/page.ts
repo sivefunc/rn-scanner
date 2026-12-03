@@ -43,7 +43,8 @@ export interface CaptureSettings {
   readonly redetect?: RedetectMode
   /**
    * For `'around-live'`: the margin added to the live quad's bounding box on each side, as a
-   * fraction of the box's width (left, right) and height (top, bottom). Default 0.15.
+   * fraction of the box's width (left, right) and height (top, bottom). Default 0.2
+   * (`DEFAULT_REDETECT_MARGIN`).
    */
   readonly margin?: number
   /**
@@ -66,8 +67,8 @@ export interface CaptureOptions extends CaptureSettings {
   readonly fallbackDetectorId?: string
   /**
    * The last quad found in the camera frames and the upright size of the frame it was found in,
-   * used when the photo yields none; null if there is none. `fallback`: the latest frame's result
-   * came from the fallback model.
+   * used when the photo yields none; null if there is none. `fallback`: the fallback model found
+   * that quad.
    */
   readonly live: {
     readonly quad: Quad

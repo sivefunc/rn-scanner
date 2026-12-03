@@ -69,13 +69,13 @@ async function fetchBytes(url: string): Promise<ArrayBuffer> {
   return response.arrayBuffer()
 }
 
+/** A loaded model and the execution provider it runs on. */
+type Session = Awaited<ReturnType<typeof createSession>>
+
 /**
  * An ONNX Runtime session for the model: WebGPU when the browser has it and the model runs on
  * it, else WebAssembly (SIMD). Both come from the same build of onnxruntime-web.
  */
-/** A loaded model and the execution provider it runs on. */
-type Session = Awaited<ReturnType<typeof createSession>>
-
 async function createSession(modelBytes: Uint8Array) {
   const backends = 'gpu' in navigator ? (['webgpu', 'wasm'] as const) : (['wasm'] as const)
   let lastError: unknown
