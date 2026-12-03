@@ -12,6 +12,7 @@ import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { cpus, platform, release } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { percentile } from './metrics'
 import { type BenchPipeline, createBenchPipeline, RUNTIME } from './pipeline'
@@ -41,7 +42,8 @@ if (!args.name || !/^[a-z0-9-]+$/.test(args.name)) {
 }
 const frameCount = Number(args.frames)
 
-const modelsDir = new URL('../../../packages/models/', import.meta.url).pathname
+// A path, not `URL.pathname`, which keeps escapes such as `%20` for a space.
+const modelsDir = fileURLToPath(new URL('../../../packages/models/', import.meta.url))
 const pipelines: { id: string; fileBytes: number; pipeline: BenchPipeline }[] = []
 for (const dir of readdirSync(modelsDir).sort()) {
   const manifestPath = join(modelsDir, dir, 'manifest.json')

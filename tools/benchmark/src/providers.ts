@@ -13,11 +13,13 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { BenchSummary } from './run'
 import type { SpeedSummary } from './speed'
 import { CUT_SHARES, SIZES } from './sweeps'
 
-const ROOT = new URL('../../../', import.meta.url).pathname
+// A path, not `URL.pathname`, which keeps escapes such as `%20` for a space.
+const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 
 /** One entry of tools/benchmark/models.json. */
 interface ModelFacts {
