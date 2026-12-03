@@ -187,8 +187,8 @@ a page does not scan the same on iOS as on Android and the web. It throws on And
 
 What differs in its results: `confidence` is Vision's single score for the page (`peaks` repeats
 it), a page counts as found from `minConfidence` (default 0.5, `DEFAULT_MIN_CONFIDENCE`, a value of
-ours: Apple documents no threshold), and the quad starts at the image's top-left corner rather
-than the page's own (Vision names corners by position). Metrics, photometrics, the warp and
+ours: Apple documents no threshold). Like the built-in model, Vision names corners by their place in
+the image, so a page upside down in the image comes out upside down. Metrics, photometrics, the warp and
 capture are the same code as the model's. Pages get the `detectorId` `'apple-vision'`.
 
 The iOS simulator cannot show it working: there Vision's document request runs on the CPU only and

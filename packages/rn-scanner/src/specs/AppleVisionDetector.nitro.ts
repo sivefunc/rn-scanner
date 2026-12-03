@@ -17,9 +17,9 @@ import type { FrameResult, PageFilter, Quad, Rect, WarpedImage } from '../types'
  *   repeats it four times: Vision gives no per-corner score.
  * - `found` is true when Vision's confidence reaches `minConfidence` and the corners form a valid
  *   quad (convex, clockwise on screen).
- * - `quad` starts at the corner at the top left of the image, not at the page's own top left:
- *   Vision names corners by position, so a page upside down in the image comes out straightened
- *   upside down (the model's quad follows the page).
+ * - `quad` starts at the corner at the top left of the image (Vision names corners by position,
+ *   as the built-in model does), so a page upside down in the image comes out straightened upside
+ *   down.
  * - `timings`: `preprocessMs` is copying a camera frame into Vision's buffer (0 for still
  *   images), `inferMs` is Vision's request, `decodeMs` checking its corners.
  * Metrics and photometrics are measured by the same code as `DocumentDetector`'s.

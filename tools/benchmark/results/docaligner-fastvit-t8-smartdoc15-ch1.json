@@ -1,0 +1,24 @@
+{
+  "provider": "docaligner-fastvit-t8",
+  "modelSha256": "950070fd4a46e25d46db7c35d0ed77612d9063f70d4543c7c504f0da6a943a89",
+  "dataset": "smartdoc15-ch1",
+  "every": 1,
+  "frames": 24889,
+  "found": 24887,
+  "meanJI": 0.979685,
+  "meanJIByBackground": {
+    "background01": 0.981093,
+    "background02": 0.977373,
+    "background03": 0.978182,
+    "background04": 0.982525,
+    "background05": 0.980573
+  },
+  "cornerErrPct": {
+    "p50": 0.208511,
+    "p95": 0.302511
+  },
+  "falsePositiveRate": null,
+  "trainingData": "SmartDoc 2015, MIDV-500/2019/2020, CORD, synthetic (per DocAligner docs; not covered by the weights license)",
+  "runtime": "onnxruntime-web 1.31.1, wasm backend, 1 thread; Bun 1.4.5",
+  "date": "2026-12-02"
+}

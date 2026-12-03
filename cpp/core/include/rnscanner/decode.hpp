@@ -48,7 +48,7 @@ struct Detection {
 ///                  the identity {1, 1, 0, 0} gives positions in the model input.
 /// @return A detection with `found == false` if `data` is null, `h` or `w` is not positive, a peak
 ///         is below `threshold` or the quad is not valid (a mirrored quad included: the channels
-///         are taken as the document's own TL, TR, BR, BL and never reordered).
+///         are taken as TL, TR, BR, BL as the model labels them and never reordered).
 Detection decodeHeatmaps(const float* data, int h, int w, float threshold,
                          const InputTransform& toImage);
 

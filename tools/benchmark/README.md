@@ -1,0 +1,137 @@
+# Benchmark
+
+Accuracy of a detector provider (a model package in `packages/models/`) on two datasets, measured
+with the library's own pipeline: the web detector's engine (`createEngine`), the C++ core built
+to WebAssembly, and the model in `onnxruntime-web` on its wasm backend with one thread. Native
+platforms run the same core and the same model, so the accuracy holds for them too; the timings
+in the per-frame CSV only describe the machine that ran it.
+
+Every number about accuracy in this repository comes from a summary JSON in `results/`, written
+by this tool.
+
+## Before running
+
+At the repository root:
+
+```sh
+bun install
+bun run wasm:build                                     # the core, packages/rn-scanner/wasm/core.wasm
+(cd packages/models/docaligner-fastvit-t8 && bun run fetch)   # the model, sha256 checked
+```
+
+## Commands
+
+```sh
+# SmartDoc 2015 Challenge 1: every frame, or one in N of each clip.
+bun run bench --provider packages/models/docaligner-fastvit-t8 --dataset smartdoc \
+  --smartdoc <dir> [--every N] --out <dir>
+
+# The synthetic set: 1000 scenes with a page and 200 with no document.
+bun run bench --provider packages/models/docaligner-fastvit-t8 --dataset synthetic \
+  [--every N] --out <dir>
+```
+
+- `--provider`: the model package's folder (its `manifest.json` and model file). The file's
+  sha256 must match the manifest.
+- `--smartdoc`: the extracted SmartDoc frames (see below).
+- `--every N`: keep one frame in N (SmartDoc: frames 1, 1+N, ... of each clip; synthetic: seeds
+  0, N, 2N, ...). Default 1, every frame.
+- `--out`: where the per-frame CSV goes. Keep it outside the repository.
+
+Outputs:
+
+- `<out>/<provider>-<dataset>.csv.gz`, one row per frame:
+  `id,background,found,confidence,ji,cornerErrPct,coverage,brightness,sharpness,glare,inferMs`.
+  Empty cells are values that do not apply (no quad, no document).
+- `results/<provider>-<dataset>.json`, the summary (committed): `frames`, `found`, `meanJI`,
+  `meanJIByBackground`, `cornerErrPct` (p50, p95), `falsePositiveRate`, the model's sha256 and
+  training data, the runtime and the date.
+
+The tests (`bun test tools/benchmark`) cover the metrics, the SmartDoc parser and the synthetic
+scenes; they need neither the dataset nor the model.
+
+## Metrics
+
+- **Jaccard index (JI)**, SmartDoc's official protocol: the predicted quad is mapped through the
+  homography that takes the annotated quad to the document's own rectangle (2100 x 2970 for
+  SmartDoc's A4 pages), and its intersection over union with that rectangle is taken there. A
+  frame where the detector reports no quad counts, with JI 0. `meanJI` is the mean over the
+  frames with a document; `meanJIByBackground` the same per background.
+- **Corner error**: the mean distance between each predicted corner and its annotated corner, as a
+  percentage of the image diagonal, over the frames with a quad. Corners are paired by place, not
+  by name: of the four ways to start the annotated quad, the closest is used. Detectors name
+  corners by their place in the image (TL is the corner at the image's top left), while the
+  annotations name the page's own corners; SmartDoc's `background04` clips show pages turned a
+  quarter turn, where pairing by name would count every corner as wrong.
+- **False-positive rate** (synthetic set): scenes with no document where a quad was reported,
+  over those scenes. `null` for SmartDoc, which has a page in every frame.
+
+## SmartDoc 2015 Challenge 1
+
+24,889 frames of 1920x1080 from 150 hand-held video clips: 30 printed A4 documents over 5
+backgrounds, each frame annotated with the page's four corners.
+
+- Get it from the dataset's GitHub copy, release v2.0.0:
+  <https://github.com/jchazalon/smartdoc15-ch1-dataset/releases/tag/v2.0.0>, file
+  `frames.tar.gz` (about 1 GB; its sha256 is in the release's `sha256.chksum`). Extract it and
+  pass the folder that holds `metadata.csv.gz` and `background01` ... `background05` as
+  `--smartdoc`. The original videos are at <https://zenodo.org/records/1230218>.
+- License: Creative Commons Attribution 4.0 International. Original images remain the property
+  of their respective authors. The dataset is never copied into this repository.
+- Citation, as the dataset asks: Jean-Christophe Burie, Joseph Chazalon, Mickaël Coustaty,
+  Sébastien Eskenazi, Muhammad Muzzamil Luqman, Maroua Mehri, Nibal Nayef, Jean-Marc Ogier,
+  Sophea Prum and Marçal Rusiñol: "ICDAR2015 Competition on Smartphone Document Capture and OCR
+  (SmartDoc)", 13th International Conference on Document Analysis and Recognition (ICDAR), 2015.
+
+**Training data.** DocAligner lists SmartDoc 2015 among its training data (see the model's
+manifest), so these frames may overlap the frames it learned from, and its SmartDoc score is not
+a measure on unseen data. The CLI prints this note for every model whose manifest names
+SmartDoc. The synthetic set below is the measure nobody trained on.
+
+**Against DocAligner's own numbers.** DocAligner publishes SmartDoc 2015 scores for its models in
+its README (<https://github.com/DocsaidLab/DocAligner>); those are its numbers, not ours, and it
+does not state which split it evaluated on. Two reasons a score here can differ: the library
+decodes each corner heatmap with an argmax (`decodeHeatmaps` in the C++ core), not with
+DocAligner's own post-processing, and the train/test overlap above.
+
+**Run time.** The full run (`--every 1`, 24,889 frames) of `docaligner-fastvit-t8` took
+62 minutes (3,740 s of wall time, 6.7 frames/s) on an Apple M1 Pro (on AC power), most of it in JPEG decoding
+(`jpeg-js`) and the model.
+
+## Synthetic set
+
+Procedural scenes (`src/synthetic.ts`, the page's paper and layout in `src/paper.ts`, shared
+drawing in `src/render.ts`, which the example app's replay frames also use): no photographs and no
+readable text, so nothing in them is, or comes from, a real document, and no model has trained on
+them. They are drawn to look like a phone photo of a printed page.
+
+- 1080 x 1440, the 3:4 portrait camera frame. Deterministic: a seed always gives the same pixels.
+- Seeds 0 to 999: one page with A4, US Letter, receipt (3:1) or ID-1 card proportions, covering
+  8 % to 92 % of the frame, turned 0 to 360 degrees, tilted 0 to 35 degrees, over one of four
+  backgrounds (`noise`, `wood`, `checker`, `gradient`; `gradient` has a faint surface texture,
+  like a plain table). A page that would leave the frame is drawn again.
+- The page: off-white paper whose tint varies by seed (a pastel ground for a card), with fine
+  grain, fibres, a faint cloudiness and a slight falloff toward its edges. On it, random strokes
+  grouped like words in lines of 10 to 12 pt text at A4 scale, headings, sometimes a table or a
+  logo-like block; a receipt has items, amounts, dashed rules and sometimes a barcode; a card has
+  a colored band and a plain picture block. No glyphs: the strokes are random.
+- Light: a soft drop shadow on the surface just outside the page, a light gradient across the
+  frame (up to 40 % darker on its far side), a vignette (corners up to 35 % darker), and in about
+  one scene in three a soft shadow cast over part of the page, as from a phone or a hand (20 % to
+  55 % darker).
+- Camera: a Gaussian blur of sigma 0 to 3 px, an exposure gain of 0.3 to 1.2, sensor noise of
+  1 to 5 levels (standard deviation, 8-bit), then a JPEG round trip at quality 70 to 90
+  (`jpeg-js`), as camera frames are JPEG.
+- Every scene's parameters are in `SceneParams`. The light, the shadows, the noise and the JPEG
+  quality come from a second generator of the seed, so the page's geometry, the background kind,
+  the gain and the blur of a seed are the same as in the flat scenes this set replaced.
+- Seeds 1000 to 1199: the background alone, with the same light, cast shadow and camera, for the
+  false-positive rate.
+- The JI reference of a page is its own rectangle at a height of 1000 (width 1000 / aspect).
+  `meanJIByBackground` groups by background kind.
+- Pages are turned all the way round. The corner error pairs corners by place (see Metrics), so
+  the turn itself does not count against a model.
+
+**Run time.** The full synthetic set (1200 scenes) of `docaligner-fastvit-t8` took 23 minutes
+(1,380 s of wall time, 0.87 scenes/s) on the same machine (on AC power); drawing a scene (1 to
+2 s) takes longer than the model.
