@@ -7,7 +7,9 @@
 //   1. manifest  the manifest parses (license, sha256 and url included)
 //   2. sha256    the model file is there and its sha256 is the manifest's
 //   3. model     ONNX Runtime Web loads it; tensor names and shapes match the manifest
-//   4. smoke     50 easy synthetic pages: median corner error at most 5 % of the diagonal
+//   4. smoke     50 easy synthetic pages: median corner error at most 5 % of the diagonal, each
+//                corner against the annotated corner at its place (`cornerErrorByPlacePct`), so
+//                corners read from another corner fail
 //   5. empty     50 synthetic scenes with no page: at most 20 % found
 //   6. smartdoc  with --smartdoc, the benchmark on SmartDoc and the synthetic set (summaries
 //                written to tools/benchmark/results/)
@@ -24,7 +26,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { type ModelManifest, parseManifest } from 'rn-scanner/src/manifest'
-import { cornerErrorPct, type Quad4 } from './metrics'
+import { cornerErrorByPlacePct, type Quad4 } from './metrics'
 import { type BenchPipeline, loadBenchPipeline } from './pipeline'
 import { drawScene, EMPTY_SEEDS, HEIGHT, renderScene, WIDTH } from './synthetic'
 
@@ -46,7 +48,7 @@ export const EMPTY_LIMIT = 0.2
 
 /** One page of the smoke: its corner error, or null when the detector found no quad. */
 export interface SmokeCase {
-  /** Corner error in % of the image diagonal (`cornerErrorPct`); null when nothing was found. */
+  /** Corner error in % of the image diagonal (`cornerErrorByPlacePct`); null when nothing was found. */
   readonly cornerErrPct: number | null
 }
 
@@ -238,7 +240,9 @@ export async function checkModelPackage(dir: string, options: CheckOptions = {})
     const gt = scene.quad as Quad4
     for (const [i, variant] of variants.entries()) {
       const pred = toPixels((await variant.detect(scene.pixels)).quad)
-      cases[i]?.push({ cornerErrPct: pred ? cornerErrorPct(pred, gt, WIDTH, HEIGHT) : null })
+      cases[i]?.push({
+        cornerErrPct: pred ? cornerErrorByPlacePct(pred, gt, WIDTH, HEIGHT) : null,
+      })
     }
   }
   const [smoke, withSwapped, withReversed] = cases.map((c) => checkSmoke(c)) as [

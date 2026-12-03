@@ -165,6 +165,39 @@ export function cornerErrorPct(pred: Quad4, gt: Quad4, imgW: number, imgH: numbe
   return (best / 4 / Math.hypot(imgW, imgH)) * 100
 }
 
+/**
+ * `quad`, clockwise on screen, started at its corner nearest the image's top left (smallest
+ * x + y): its corners named by place, TL, TR, BR, BL, as the built-in models name them. A page
+ * turned close to 45 degrees has two corners almost as near, and either may come first.
+ */
+export function byPlace(quad: Quad4): Quad4 {
+  const sums = quad.map((p) => p.x + p.y)
+  const tl = sums.indexOf(Math.min(...sums))
+  return [0, 1, 2, 3].map((i) => quad[(tl + i) % 4] as Pt) as unknown as Quad4
+}
+
+/**
+ * Mean distance between each predicted corner and the annotated corner at the same place
+ * (`byPlace`), as a percentage of the image diagonal. Unlike `cornerErrorPct`, a prediction whose
+ * corners are named from another corner counts as wrong: model:check's smoke uses it, so that a
+ * manifest that reads the model's corners in a turned order fails.
+ *
+ * @param pred The predicted quad in pixels, corners as the detector named them.
+ * @param gt The annotated quad in pixels, clockwise on screen, starting at any corner.
+ * @param imgW Image width in pixels.
+ * @param imgH Image height in pixels.
+ */
+export function cornerErrorByPlacePct(pred: Quad4, gt: Quad4, imgW: number, imgH: number): number {
+  const placed = byPlace(gt)
+  let sum = 0
+  for (let i = 0; i < 4; i++) {
+    const p = pred[i] as Pt
+    const g = placed[i] as Pt
+    sum += Math.hypot(p.x - g.x, p.y - g.y)
+  }
+  return (sum / 4 / Math.hypot(imgW, imgH)) * 100
+}
+
 /** The scores of one frame, as the aggregation reads them. */
 export interface FrameScore {
   /** Group the frame's JI is averaged in (SmartDoc's background, or the synthetic background). */
