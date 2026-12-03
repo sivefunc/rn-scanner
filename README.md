@@ -326,7 +326,8 @@ image ─▶ C++ preprocess ─▶ model (ONNX Runtime) ─▶ C++ decode ─▶
 - Corners are normalized to the upright image (0..1), ordered top-left, top-right, bottom-right,
   bottom-left.
 - Everything model-specific (input size, channel order, tensor names, threshold) is in the model's
-  `manifest.json`. A model with a new output kind needs a new decoder; nothing else changes.
+  `manifest.json`. A model with a new output kind needs a new decoder; nothing else changes. To add
+  a model, see [docs/ADDING-A-MODEL.md](docs/ADDING-A-MODEL.md).
 - On a phone the camera's frame worklet only hands each frame to the native detector, which copies
   it and returns; the model runs in a native worker thread, and only the result reaches JavaScript.
   Frames that arrive while the worker is busy are dropped.
@@ -438,8 +439,10 @@ packages/rn-scanner/     the library package
   android/, ios/         platform builds (Gradle with CMake; podspec, Apple Vision runner)
   wasm/                  build output: core.{js,wasm} and the worker script (`*.d.ts` are committed)
   fixtures/              test photos (CC0) and their annotations
-packages/models/*/       one package per model: manifest, license, fetch script (the .onnx is a release asset)
+packages/models/*/       one package per model: manifest and license (the .onnx is a release asset)
+tools/benchmark/         accuracy benchmark, `model:fetch` and `model:check`
 apps/example/            Expo example app (iOS, Android, Web)
+docs/ADDING-A-MODEL.md   how to add a model package
 docs/superpowers/        design (specs/) and implementation plans (plans/)
 ```
 
@@ -456,6 +459,7 @@ bun run native:test                                                   # native m
 bun run wasm:build && bun run wasm:test                               # C++ core as WebAssembly
 (cd packages/models/docaligner-fastvit-t8 && bun run fetch)          # model file, checked by sha256
 bun test packages/rn-scanner/src/e2e.test.ts                          # photo → corners with the model
+bun run model:check packages/models/docaligner-fastvit-t8             # a model package's checks
 bun run web:build                                                     # the web detector's worker
 ```
 

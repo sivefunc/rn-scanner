@@ -60,7 +60,8 @@ Bun 1.4.5 runs everything it can. Before pushing, run what CI runs:
 | `bun run native:test`                      | Native module's platform-free C++, host build + doctest; on macOS also the Apple Vision runner        |
 | `bun run wasm:build` / `wasm:test`         | Core with Emscripten 7.0.1 (same version as CI); C++ suite and wrapper tests on it                    |
 | `bun run web:build`                        | The web detector's worker as one script (`wasm/worker-source.js`); needs `wasm:build` first           |
-| `bun run fetch` (in a model package)       | Download the model from the GitHub release, check its sha256                                          |
+| `bun run model:fetch <model package>`      | Download the model from the manifest's `url`, check its sha256 (`bun run fetch` in a package does it) |
+| `bun run model:check <model package>`      | Whether a model package is ready for a PR: manifest, sha256, shapes, smoke and empty-scene checks     |
 | `bun run specs` (in `packages/rn-scanner`) | Regenerate Nitro's code in `nitrogen/generated` after a change to a `*.nitro.ts` spec                 |
 
 ### Example app and devices
@@ -106,6 +107,8 @@ Gotchas:
   `bun run native:test` (real Vision: stills, crops, frames in four orientations). Vision is
   called only from `packages/rn-scanner/ios/visionRunner.mm` (Objective-C++); the rest of that
   detector is C++ shared with the default one.
+- Adding a model: follow [docs/ADDING-A-MODEL.md](docs/ADDING-A-MODEL.md); `model:check` must
+  pass, and CI's `wasm` job runs it on every package in `packages/models/`.
 - Model files (`*.onnx`) are never committed. A model package's `manifest.json` pins the file's
   sha256, and the library refuses a manifest without license or sha256.
 - iOS build of the example: `cd apps/example && bunx expo prebuild --platform ios`, then

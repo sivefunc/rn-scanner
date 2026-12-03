@@ -28,6 +28,56 @@ export interface BenchPipeline {
   manifest: ModelManifest
 }
 
+/** Options of `loadBenchPipeline`. */
+export interface BenchPipelineOptions {
+  /**
+   * Reads the model's corners in the opposite order, TL, BL, BR, TR, before decoding (the
+   * heatmap channels 1 and 3 swapped). `model:check` uses it to tell a model whose corners wind
+   * the other way. Default false.
+   */
+  readonly reverseCorners?: boolean
+}
+
+/**
+ * Loads the core and the model file `model` with `manifest`, and checks the model's tensor names
+ * and shapes against the manifest (`checkModelShapes`). It does not check the sha256.
+ *
+ * @throws (rejects) when ONNX Runtime cannot load the model, a tensor's name or shape differs from
+ *   the manifest, or the core is not built (`bun run wasm:build`).
+ */
+export async function loadBenchPipeline(
+  manifest: ModelManifest,
+  model: Uint8Array,
+  options: BenchPipelineOptions = {},
+): Promise<BenchPipeline> {
+  const detector = detectorModel(manifest, { threads: 1 })
+  // Single-threaded wasm: the same backend on every machine, no worker threads.
+  ort.env.wasm.numThreads = 1
+  const [core, session] = await Promise.all([
+    loadCore(),
+    ort.InferenceSession.create(model, { executionProviders: ['wasm'] }),
+  ])
+  checkModelShapes(detector, session.inputMetadata, session.outputMetadata)
+  const engine = createEngine(core, detector, async (input, dims) => {
+    const outputs = await session.run({
+      [detector.inputName]: new ort.Tensor('float32', input, dims),
+    })
+    const data = outputs[detector.outputName]?.data
+    if (!(data instanceof Float32Array)) throw new Error(`no float output '${detector.outputName}'`)
+    return options.reverseCorners ? reverseHeatmaps(data) : data
+  })
+  return { detect: (img, crop) => engine.detectImage(img, crop), manifest }
+}
+
+/** The four heatmaps (TL, TR, BR, BL planes) read as TL, BL, BR, TR: planes 1 and 3 swapped. */
+function reverseHeatmaps(data: Float32Array): Float32Array {
+  const plane = data.length / 4
+  const out = data.slice()
+  out.set(data.subarray(3 * plane, 4 * plane), plane)
+  out.set(data.subarray(plane, 2 * plane), 3 * plane)
+  return out
+}
+
 /**
  * Loads the core and the model of `manifestPath` and checks the model file against the
  * manifest's sha256 and tensor shapes.
@@ -47,21 +97,5 @@ export async function createBenchPipeline(
   if (sha256 !== manifest.sha256) {
     throw new Error(`${modelPath}: sha256 ${sha256}, the manifest gives ${manifest.sha256}`)
   }
-  const model = detectorModel(manifest, { threads: 1 })
-  // Single-threaded wasm: the same backend on every machine, no worker threads.
-  ort.env.wasm.numThreads = 1
-  const [core, session] = await Promise.all([
-    loadCore(),
-    ort.InferenceSession.create(new Uint8Array(bytes), { executionProviders: ['wasm'] }),
-  ])
-  checkModelShapes(model, session.inputMetadata, session.outputMetadata)
-  const engine = createEngine(core, model, async (input, dims) => {
-    const outputs = await session.run({
-      [model.inputName]: new ort.Tensor('float32', input, dims),
-    })
-    const data = outputs[model.outputName]?.data
-    if (!(data instanceof Float32Array)) throw new Error(`no float output '${model.outputName}'`)
-    return data
-  })
-  return { detect: (img, crop) => engine.detectImage(img, crop), manifest }
+  return loadBenchPipeline(manifest, new Uint8Array(bytes))
 }

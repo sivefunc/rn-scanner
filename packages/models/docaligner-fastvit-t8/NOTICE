@@ -12,5 +12,5 @@ from the download link in docaligner/heatmap_reg/infer.py of the DocAligner repo
 The training datasets listed in manifest.json (trainingData) are named as published by the
 DocAligner authors. Their own terms are not covered by the license of the weights.
 
-manifest.json, README.md and scripts/ are part of rn-scanner and licensed under the MIT License
+manifest.json, README.md and package.json are part of rn-scanner and licensed under the MIT License
 (see the LICENSE file at the root of the rn-scanner repository).

@@ -47,8 +47,13 @@ Outputs:
   `meanJIByBackground`, `cornerErrPct` (p50, p95), `falsePositiveRate`, the model's sha256 and
   training data, the runtime and the date.
 
-The tests (`bun test tools/benchmark`) cover the metrics, the SmartDoc parser and the synthetic
-scenes; they need neither the dataset nor the model.
+The tests (`bun test tools/benchmark`) cover the metrics, the SmartDoc parser, the synthetic
+scenes and `model:check`'s verdicts; they do not need the dataset. One `model:check` test runs T8
+and is skipped without the model file and `bun run wasm:build`.
+
+`bun run model:fetch <model package>` and `bun run model:check <model package>` (`src/fetch.ts`,
+`src/check.ts`) download a model and check a model package; see
+[docs/ADDING-A-MODEL.md](../../docs/ADDING-A-MODEL.md).
 
 ## Metrics
 
