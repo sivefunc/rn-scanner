@@ -108,7 +108,8 @@ Gotchas:
   called only from `packages/rn-scanner/ios/visionRunner.mm` (Objective-C++); the rest of that
   detector is C++ shared with the default one.
 - Adding a model: follow [docs/ADDING-A-MODEL.md](docs/ADDING-A-MODEL.md); `model:check` must
-  pass, and CI's `wasm` job runs it on every package in `packages/models/`.
+  pass, and CI's `wasm` job runs it on every package in `packages/models/` except
+  `docaligner-fastvit-sa24` (an 83 MB optional model; check it by hand when its manifest changes).
 - Model files (`*.onnx`) are never committed. A model package's `manifest.json` pins the file's
   sha256, and the library refuses a manifest without license or sha256.
 - iOS build of the example: `cd apps/example && bunx expo prebuild --platform ios`, then
