@@ -152,30 +152,34 @@ async function configure(
   }
   const [core, main, second] = loaded
   const sessions = second ? [main.session, second.session] : [main.session]
+  let next: Engine
   try {
     checkModelShapes(model, main.session.inputMetadata, main.session.outputMetadata)
     if (fallback && second) {
       checkModelShapes(fallback.model, second.session.inputMetadata, second.session.outputMetadata)
     }
     if (id !== newestConfigure) throw new Error(SUPERSEDED)
+    // Built before anything is replaced: when it throws, the new sessions are released and the
+    // previous engine keeps running.
+    next = createEngine(
+      core,
+      model,
+      runOf(main.session, model),
+      fallback && second
+        ? {
+            model: fallback.model,
+            run: runOf(second.session, fallback.model),
+            afterMisses: fallback.afterMisses,
+          }
+        : undefined,
+    )
   } catch (e) {
     await Promise.all(sessions.map((s) => s.release()))
     throw e
   }
   const previous = current
   current = sessions
-  engine = createEngine(
-    core,
-    model,
-    runOf(main.session, model),
-    fallback && second
-      ? {
-          model: fallback.model,
-          run: runOf(second.session, fallback.model),
-          afterMisses: fallback.afterMisses,
-        }
-      : undefined,
-  )
+  engine = next
   // Requests run one at a time, so no detection is using the previous sessions now.
   await Promise.all(previous.map((s) => s.release().catch(() => {})))
   return { coreVersion: core.version, backend: main.backend }
