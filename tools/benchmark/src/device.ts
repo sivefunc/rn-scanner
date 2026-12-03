@@ -103,9 +103,15 @@ const seen: { bench: Record<string, unknown> | null; crash: string | null } = {
   crash: null,
 }
 
+/**
+ * The app's id as a whole name: not part of a longer one such as `<appId>.test` (an app id is
+ * letters, digits, `_` and `.`).
+ */
+const appIdName = new RegExp(`(?<![\\w.])${appId.replaceAll('.', '\\.')}(?![\\w.])`)
+
 /** Whether a crash report names the app: its id, or `pid N` / `PID: N` of one of its PIDs. */
 function namesApp(text: string): boolean {
-  if (text.includes(appId)) return true
+  if (appIdName.test(text)) return true
   return [...pids].some((p) => new RegExp(`\\b(pid|PID:) ${p}\\b`).test(text))
 }
 
