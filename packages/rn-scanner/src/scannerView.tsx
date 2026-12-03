@@ -214,6 +214,10 @@ export function useScannerCore<I>(
     takePage,
   }
   const stateRef = useRef<ScannerState | null>(null)
+  // Whether the fallback model found the quad the scanner holds. On a frame where nothing is found
+  // the scanner keeps the last quad, so the latest result's `fallback` may name the other model.
+  const quadByFallback = useRef(false)
+  if (result?.found) quadByFallback.current = result.fallback
   // One capture at a time, manual or automatic; made once, it reads the latest values.
   const runner = useMemo(
     () =>
@@ -226,7 +230,7 @@ export function useScannerCore<I>(
             ? {
                 quad,
                 frame: { width: result.frame.width, height: result.frame.height },
-                fallback: result.fallback,
+                fallback: quadByFallback.current,
               }
             : null
         return takePage({
