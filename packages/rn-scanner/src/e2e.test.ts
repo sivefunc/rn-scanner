@@ -1,9 +1,6 @@
 // End to end on real photos: JPEG -> core preprocess (as the manifest says) -> ONNX model in
 // onnxruntime-web -> core heatmap decode -> corners in the photo, compared with annotations.
 //
-// Runs DocAligner FastViT-T8, not the default model (LCNet-100), which finds no page in the
-// notebook photo: this checks the pipeline (see fixtures/README.md).
-//
 // Needs `bun run wasm:build` and the model file (`bun run fetch` in
 // packages/models/docaligner-fastvit-t8). Without either the suite is skipped, unless
 // REQUIRE_MODEL is set (as in CI), which turns the missing file into a failure.

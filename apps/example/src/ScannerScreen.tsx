@@ -12,9 +12,8 @@ import {
 import { assetPath } from './assets'
 import { useCameraPermission, WEB_FILES } from './platform'
 
-// The default model.
-const MODEL = require('rn-scanner-model-docaligner-lcnet100/lcnet100_h_e_bifpn_256_fp32.onnx')
-const MANIFEST = require('rn-scanner-model-docaligner-lcnet100/manifest.json')
+const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp32.onnx')
+const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
 
 /** The app's words for each guidance; the library has none of its own. */
 const OVERLAY: OverlayStyle = {

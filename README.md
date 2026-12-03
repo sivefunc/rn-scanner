@@ -45,8 +45,7 @@ photo and compares its corners with the ones the web pipeline gives on desktop (
 
 Nothing is on npm yet: use the packages from this repository (the example app links them as Bun
 workspaces). The library is `packages/rn-scanner`; a model comes in its own package. The default
-model is DocAligner LCNet-100, `packages/models/docaligner-lcnet100` (see
-[Models](#models)).
+model is DocAligner FastViT-T8, `packages/models/docaligner-fastvit-t8` (see [Models](#models)).
 
 1. The library's peer dependencies (versions the example app uses):
 
@@ -62,7 +61,7 @@ model is DocAligner LCNet-100, `packages/models/docaligner-lcnet100` (see
    release and checks its sha256:
 
    ```sh
-   (cd packages/models/docaligner-lcnet100 && bun run fetch)
+   (cd packages/models/docaligner-fastvit-t8 && bun run fetch)
    ```
 
 3. Metro bundles the model as an asset; on the web also the WebAssembly files:
@@ -103,8 +102,8 @@ import { Asset } from 'expo-asset'
 import { useEffect, useState } from 'react'
 import { DocumentScannerView, type Page } from 'rn-scanner'
 
-const MANIFEST = require('rn-scanner-model-docaligner-lcnet100/manifest.json')
-const MODEL = require('rn-scanner-model-docaligner-lcnet100/lcnet100_h_e_bifpn_256_fp32.onnx')
+const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
+const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp32.onnx')
 
 /** The bundled model as a file; the detector wants a path without `file://`. */
 async function modelFile(): Promise<string> {
@@ -252,7 +251,7 @@ import {
   useDocumentScanner,
 } from 'rn-scanner'
 
-const MANIFEST = require('rn-scanner-model-docaligner-lcnet100/manifest.json')
+const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
 
 export function MyScanner({ modelPath, onPage }: { modelPath: string; onPage: (p: Page) => void }) {
   const { detector, frameOutput, result, error } = useDocumentDetector({
@@ -309,7 +308,7 @@ export function MyScanner({ modelPath, onPage }: { modelPath: string; onPage: (p
 import { Images } from 'react-native-nitro-image'
 import { loadDetector } from 'rn-scanner'
 
-const MANIFEST = require('rn-scanner-model-docaligner-lcnet100/manifest.json')
+const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
 
 export async function findPage(modelPath: string, photoPath: string) {
   const detector = await loadDetector(MANIFEST, modelPath)
@@ -353,28 +352,24 @@ The API is the one of iOS and Android, with these differences:
 
 ## Models
 
-A model is a package with its manifest; the `.onnx` file is downloaded from this repository's
-GitHub release and checked by sha256. The detector takes any of them, and every one runs the same
-way on iOS, Android and the web. Accuracy comes from `tools/benchmark` (see its README); the
-results are in `tools/benchmark/results/`.
+A model is a package with its manifest; the `.onnx` file is downloaded from the manifest's `url` and
+checked by sha256. The detector takes any of them, and every one runs the same way on iOS, Android
+and the web. Accuracy comes from `tools/benchmark` (see its README); the results are in
+`tools/benchmark/results/`.
 
-| Package                                                          | Output    | Role                                                |
-| ---------------------------------------------------------------- | --------- | --------------------------------------------------- |
-| [`docaligner-lcnet100`](packages/models/docaligner-lcnet100)     | `heatmap` | Default (since 2026-12-02)                          |
-| [`docaligner-fastvit-t8`](packages/models/docaligner-fastvit-t8) | `heatmap` | Optional; the default until 2026-12-02, photo tests |
-| [`docaligner-lcnet050`](packages/models/docaligner-lcnet050)     | `coords`  | Optional                                            |
-| [`makeacopy-docquad`](packages/models/makeacopy-docquad)         | `heatmap` | Optional                                            |
+| Package                                                          | Output    | Role     |
+| ---------------------------------------------------------------- | --------- | -------- |
+| [`docaligner-fastvit-t8`](packages/models/docaligner-fastvit-t8) | `heatmap` | Default  |
+| [`docaligner-lcnet100`](packages/models/docaligner-lcnet100)     | `heatmap` | Optional |
+| [`docaligner-lcnet050`](packages/models/docaligner-lcnet050)     | `coords`  | Optional |
+| [`makeacopy-docquad`](packages/models/makeacopy-docquad)         | `heatmap` | Optional |
 
-LCNet-100 replaced FastViT-T8 as the default (maintainer decision, 2026-12-02). From the committed
-results: on SmartDoc 2015 the two are level (mean Jaccard index 0.9794 on one frame in ten, against
-0.9797 on every frame; SmartDoc is in both models' training data). On the synthetic set, which
-neither was trained on, LCNet-100 finds more pages (934 of 1000 against 851; mean Jaccard index
-0.899 against 0.809), with no false positive on the 200 scenes without a page, as FastViT-T8. On
-the budget Android phone of `results/device/`, its inference takes 120 ms (median) against 111 ms,
-and the app's memory (PSS) is about 40 MB larger. In the one real photo of the tests
-(`packages/rn-scanner/fixtures/notebook-on-desk.jpg`, an open notebook) FastViT-T8 finds the page
-and LCNet-100 does not, so the photo tests and the example's Self-test tab run FastViT-T8: they
-check the pipeline, not the model.
+On 2026-12-02 DocAligner LCNet-100 was the default for part of a day, then FastViT-T8 again
+(maintainer decisions). FastViT-T8 finds the page in the one real photo of the tests
+(`packages/rn-scanner/fixtures/notebook-on-desk.jpg`, an open notebook) and LCNet-100 does not;
+and on the budget Android phone of `tools/benchmark/results/device/`, LCNet-100's inference is
+slower (median 120 ms against 111 ms) and the app's memory (PSS) larger. On the synthetic set
+LCNet-100 finds more pages (934 of 1000 against 851), and on SmartDoc 2015 the two are level.
 
 ## How detection works
 
@@ -386,7 +381,7 @@ image ─▶ C++ preprocess ─▶ model (ONNX Runtime) ─▶ C++ decode ─▶
                                    ─▶ TypeScript: stabilizer ─▶ quality ─▶ guidance ─▶ auto-capture
 ```
 
-The default model, DocAligner LCNet-100, outputs heatmaps (output kind `heatmap`). The core also decodes models that
+The default model outputs heatmaps (output kind `heatmap`). The core also decodes models that
 output the four corners as numbers with a presence score (`coords`, for example
 `packages/models/docaligner-lcnet050`).
 
@@ -479,8 +474,7 @@ a button switches it to Apple Vision). Its `android/` and `ios/` folders are gen
 `expo prebuild` and not in git.
 
 First, from the repository root: `bun install`, then
-`bun run fetch` in each model package the app uses (`packages/models/*`; the Self-test tab runs
-`docaligner-fastvit-t8`, the other tabs start with `docaligner-lcnet100`).
+`(cd packages/models/docaligner-fastvit-t8 && bun run fetch)`.
 
 | Platform                      | Run (from `apps/example`)                                                                                                                                      | Needs                                                                |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
@@ -525,10 +519,9 @@ bun run fmt:check && bun run lint && bun run check && bun run test   # what CI's
 bun run cpp:test                                                      # C++ core, native
 bun run native:test                                                   # native module's portable C++ (+ Apple Vision on macOS)
 bun run wasm:build && bun run wasm:test                               # C++ core as WebAssembly
-(cd packages/models/docaligner-lcnet100 && bun run fetch)            # model file, checked by sha256
-(cd packages/models/docaligner-fastvit-t8 && bun run fetch)          # the photo tests' model
+(cd packages/models/docaligner-fastvit-t8 && bun run fetch)          # model file, checked by sha256
 bun test packages/rn-scanner/src/e2e.test.ts                          # photo → corners with the model
-bun run model:check packages/models/docaligner-lcnet100               # a model package's checks
+bun run model:check packages/models/docaligner-fastvit-t8             # a model package's checks
 bun run web:build                                                     # the web detector's worker
 ```
 

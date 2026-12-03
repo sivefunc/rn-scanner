@@ -18,8 +18,7 @@ export type QuadSource = 'around-live' | 'whole-photo' | 'live' | 'none'
 
 /**
  * Default margin of `around-live`: 20 % of the live quad's box per side. Calibrated on SmartDoc
- * 2015 with DocAligner FastViT-T8 (the default model until 2026-12-02):
- * tools/benchmark/results/calibration.json, `redetectMargin`.
+ * 2015 with the default model: tools/benchmark/results/calibration.json, `redetectMargin`.
  */
 export const DEFAULT_REDETECT_MARGIN = 0.2
 

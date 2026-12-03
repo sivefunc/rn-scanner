@@ -2,7 +2,7 @@
 
 MakeACopy's DocQuadNet-256 document corner model for rn-scanner, converted from NCNN to ONNX: an
 ONNX file (13 MB) and its manifest. An optional provider: the default model is DocAligner
-LCNet-100 (`rn-scanner-model-docaligner-lcnet100`).
+FastViT-T8 (`rn-scanner-model-docaligner-fastvit-t8`).
 
 |                   |                                                                                                                       |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------- |

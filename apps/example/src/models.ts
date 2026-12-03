@@ -14,16 +14,16 @@ export interface ModelChoice {
  */
 export const MODELS: readonly ModelChoice[] = [
   {
-    manifest: require('rn-scanner-model-docaligner-lcnet100/manifest.json'),
-    model: require('rn-scanner-model-docaligner-lcnet100/lcnet100_h_e_bifpn_256_fp32.onnx'),
-  },
-  {
     manifest: require('rn-scanner-model-docaligner-fastvit-t8/manifest.json'),
     model: require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp32.onnx'),
   },
   {
     manifest: require('rn-scanner-model-docaligner-lcnet050/manifest.json'),
     model: require('rn-scanner-model-docaligner-lcnet050/lcnet050_p_multi_decoder_l3_d64_256_fp32.onnx'),
+  },
+  {
+    manifest: require('rn-scanner-model-docaligner-lcnet100/manifest.json'),
+    model: require('rn-scanner-model-docaligner-lcnet100/lcnet100_h_e_bifpn_256_fp32.onnx'),
   },
   {
     manifest: require('rn-scanner-model-makeacopy-docquad/manifest.json'),

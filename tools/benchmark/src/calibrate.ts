@@ -1,6 +1,6 @@
-// Calibrates the library's thresholds from the benchmark's per-frame data of
-// docaligner-fastvit-t8 (the default model until 2026-12-02) and writes
-// `tools/benchmark/results/calibration.json`, with the rule and the bins behind every value. See "Calibration" in tools/benchmark/README.md.
+// Calibrates the library's thresholds from the benchmark's per-frame data of the default model
+// (docaligner-fastvit-t8) and writes `tools/benchmark/results/calibration.json`, with the rule and
+// the bins behind every value. See "Calibration" in tools/benchmark/README.md.
 //
 //   bun tools/benchmark/src/calibrate.ts --smartdoc <dir> --smartdoc-csv <file> \
 //     --synthetic-csv <file> --margins <file> [--margins <file> ...] --vision <file> [--vision ...]
