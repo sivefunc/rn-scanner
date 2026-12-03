@@ -274,6 +274,30 @@ describe.skipIf(missing.length > 0)('web detector pipeline', async () => {
         ])
       })
 
+      test('after a failed run of the fallback, the next camera frame goes to the main model', async () => {
+        const main = counting(0.1)
+        let secondCalls = 0
+        // Finds the page once, then fails on every run.
+        const failing: RunModel = async () => {
+          secondCalls += 1
+          if (secondCalls > 1) throw new Error('boom')
+          return { points, has_obj: new Float32Array([0.9]) }
+        }
+        const engine2 = createEngine(core, coords, main.run, {
+          model: coords,
+          run: failing,
+          afterMisses: 1,
+        })
+        // Frame 0: the main model misses, the fallback finds the page; frame 1 goes to it.
+        expect((await engine2.detectFrame(photo, visible, 0)).fallback).toBe(true)
+        const failed = await engine2.detectFrame(photo, visible, 1)
+        expect(failed.error).toBe('ONNX Runtime: boom')
+        expect([main.calls.n, secondCalls]).toEqual([1, 2])
+        // Frame 2: the main model again, not the failing fallback.
+        await engine2.detectFrame(photo, visible, 2)
+        expect(main.calls.n).toBe(2)
+      })
+
       test('an error of the fallback becomes an error result', async () => {
         const r = await createEngine(core, coords, fake(0.1), {
           model: coords,

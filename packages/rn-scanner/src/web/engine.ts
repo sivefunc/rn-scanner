@@ -301,10 +301,15 @@ export function createEngine(
     const { data, width, height } = image
     const timings: Timings = { preprocessMs: 0, inferMs: 0, decodeMs: 0 }
     // Camera frames go where the policy says; a still image starts with the main model. A failed
-    // run leaves the policy as it was.
+    // run of the main model leaves the policy as it was; a failed run of the fallback counts as a
+    // miss, so the next frame goes back to the main model instead of to a fallback that may fail
+    // on every frame. The native detector does the same (HybridDocumentDetector.cpp `analyze`).
     let byFallback = second !== null && policy !== null && cameraFrame && policy.onFallback
     let d = await detectWith(byFallback && second ? second : main, image, bounds, crop, timings)
-    if (typeof d === 'string') return failure(d, frame, timings)
+    if (typeof d === 'string') {
+      if (byFallback) policy?.fallback(false)
+      return failure(d, frame, timings)
+    }
     if (byFallback) {
       policy?.fallback(d.found)
     } else if (second && policy && (cameraFrame ? policy.main(d.found) : !d.found)) {

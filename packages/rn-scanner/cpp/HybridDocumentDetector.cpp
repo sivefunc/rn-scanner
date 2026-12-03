@@ -295,9 +295,12 @@ void HybridDocumentDetector::analyze(const Input& in, FrameResult& out, bool cam
     if (!model_) return setFailure(out, "no model is loaded: call configure() first");
 
     // Camera frames go where the policy says; a still image starts with the main model. A failed
-    // run leaves the policy as it was.
+    // run of the main model leaves the policy as it was; a failed run of the fallback counts as a
+    // miss, so the next frame goes back to the main model instead of to a fallback that may fail
+    // on every frame. The web detector does the same (src/web/engine.ts `analyze`).
     byFallback = fallback_ && cameraFrame && policy_.onFallback();
     if (auto error = run(byFallback ? *fallback_ : *model_, in, d, out.timings)) {
+      if (byFallback) policy_.fallback(false);
       return setFailure(out, std::move(*error));
     }
     if (byFallback) {
