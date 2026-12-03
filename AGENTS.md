@@ -44,6 +44,12 @@ changing it.
   PRs that only format or edit docs merge on green CI.
 - Stacked PRs merge bottom-up with merge commits (not squash or rebase, which would duplicate the
   lower commits in the PRs above). Merged branches are deleted, so the next PR retargets to `main`.
+- A release: bump the version in `packages/rn-scanner/package.json` and
+  `cpp/core/include/rnscanner/version.hpp` (the same number), add its section to `CHANGELOG.md`, run
+  the 30-minute soak on a budget Android phone (`tools/benchmark/README.md`, "Device speed and
+  memory") with the release's code, merge, then tag `v<version>` on `main`. The tag starts CI's
+  `android` and `ios` jobs; the GitHub release, with the changelog section, is created only when
+  both pass. Nothing is published to npm yet (the packages are `private`).
 - `.coderabbit.yaml` holds the review rules per path; keep it in sync with this file.
 
 ## Commands

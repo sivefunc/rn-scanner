@@ -3,4 +3,4 @@
 
 /// Version of the C++ core as a semantic-versioning string literal ("major.minor.patch"). Defined
 /// only here; the native module reports it to JavaScript as `DocumentDetector.coreVersion`.
-#define RNSCANNER_CORE_VERSION "0.0.0"
+#define RNSCANNER_CORE_VERSION "0.1.0"

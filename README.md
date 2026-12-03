@@ -7,7 +7,7 @@ the camera preview with a swappable detector, applies one shared decision layer 
 checks, auto-capture) and provides image functions for cropping and enhancing the result. The
 detection core is C++, shared across platforms and compiled to WebAssembly for the web.
 
-**Status: under construction. Nothing is published yet.** The design is in
+**Status: version 0.1.0, not on npm.** Changes are in [CHANGELOG.md](CHANGELOG.md). The design is in
 [docs/superpowers/specs/2026-11-28-document-scanner-library-design.md](docs/superpowers/specs/2026-11-28-document-scanner-library-design.md).
 
 ## What works today
@@ -39,12 +39,12 @@ photo and compares its corners with the ones the web pipeline gives on desktop (
 | Replay source (no camera)                                | `packages/rn-scanner/src/useReplaySource.ts`                    | `useReplaySource`, `source={{ replay }}`: still images through the same steps |
 | Web                                                      | `packages/rn-scanner/src/*.web.ts(x)`, `src/web`                | Detector in a Web Worker (core in WebAssembly, ONNX Runtime Web), webcam view |
 | Apple Vision provider (iOS, opt-in)                      | `packages/rn-scanner/ios`, `src/providers/appleVision.ts`       | `useAppleVisionDetector`, `provider="apple-vision"`                           |
-| Benchmark, providers list (`docs/PROVIDERS.md`), release |                                                                 | Benchmark and providers page done; first release: plan 3                      |
+| Benchmark, providers list (`docs/PROVIDERS.md`), release |                                                                 | Benchmark and providers page done; version 0.1.0 (git tag, not on npm)        |
 
 ## Install
 
-Nothing is on npm yet: use the packages from this repository (the example app links them as Bun
-workspaces). The library is `packages/rn-scanner`; a model comes in its own package. The default
+Nothing is on npm yet: use the packages from this repository at a release tag (`v0.1.0`; the
+example app links them as Bun workspaces). The library is `packages/rn-scanner`; a model comes in its own package. The default
 model is DocAligner FastViT-T8, `packages/models/docaligner-fastvit-t8` (see [Models](#models)).
 
 1. The library's peer dependencies (versions the example app uses):
