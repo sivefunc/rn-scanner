@@ -1,0 +1,23 @@
+{
+  "provider": "docaligner-fastvit-sa24",
+  "modelSha256": "7f9f5a8935b2eb22b3ee0245d34996063f54562df390d34714af2d76928695bc",
+  "dataset": "synthetic",
+  "every": 1,
+  "frames": 1000,
+  "found": 917,
+  "meanJI": 0.890275,
+  "meanJIByBackground": {
+    "checker": 0.835078,
+    "gradient": 0.881728,
+    "noise": 0.916285,
+    "wood": 0.935291
+  },
+  "cornerErrPct": {
+    "p50": 0.284545,
+    "p95": 0.906944
+  },
+  "falsePositiveRate": 0.02,
+  "trainingData": "SmartDoc 2015, MIDV-500/2019/2020, CORD, synthetic (per DocAligner docs; not covered by the weights license)",
+  "runtime": "onnxruntime-web 1.31.1, wasm backend, 1 thread; Bun 1.4.5",
+  "date": "2026-12-03"
+}
