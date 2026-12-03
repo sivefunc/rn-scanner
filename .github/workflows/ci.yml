@@ -25,6 +25,8 @@ jobs:
       - run: bun run lint
       - run: bun run check
       - run: bun run test
+      # docs/PROVIDERS.md and its charts against the committed benchmark results.
+      - run: bun run providers:report --check
   cpp:
     runs-on: ubuntu-latest
     steps:

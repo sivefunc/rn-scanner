@@ -26,20 +26,20 @@ detection. Each platform runs the same C++ core and the same model by default.
 photo and compares its corners with the ones the web pipeline gives on desktop (largest difference
 1.2e-7 on Android and iOS, 8.9e-8 in Chromium).
 
-| Part                                   | Where                                                           | State                                                                         |
-| -------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| C++ core: preprocess, decode, geometry | `cpp/core`                                                      | Done. Host tests, sanitizers in CI                                            |
-| C++ core: photometrics, warp, enhance  | `cpp/core`                                                      | Done                                                                          |
-| The same core as WebAssembly           | `cpp/core/wasm`, `packages/rn-scanner/src/web`                  | Done. Same results as the native build (parity test)                          |
-| Model manifest and model packages      | `packages/rn-scanner/src/manifest.ts`, `packages/models/*`      | Done. End-to-end test on a real photo                                         |
-| Decision layer (TypeScript)            | `packages/rn-scanner/src/logic`                                 | Done: stabilizer, quality, guidance, auto-capture, coordinates                |
-| Native module (Nitro, iOS and Android) | `packages/rn-scanner/cpp`, `android`, `ios`                     | `detectImage`, `warpImage`, live frames (`useDocumentDetector`)               |
-| Scanner hook (headless)                | `packages/rn-scanner/src/useDocumentScanner.ts`                 | `useDocumentScanner`: quad in view pixels, guidance, auto-capture             |
-| Scanner view and capture               | `packages/rn-scanner/src/DocumentScannerView.tsx`, `capture.ts` | `<DocumentScannerView>`: camera, overlay, auto-capture, straightened page     |
-| Replay source (no camera)              | `packages/rn-scanner/src/useReplaySource.ts`                    | `useReplaySource`, `source={{ replay }}`: still images through the same steps |
-| Web                                    | `packages/rn-scanner/src/*.web.ts(x)`, `src/web`                | Detector in a Web Worker (core in WebAssembly, ONNX Runtime Web), webcam view |
-| Apple Vision provider (iOS, opt-in)    | `packages/rn-scanner/ios`, `src/providers/appleVision.ts`       | `useAppleVisionDetector`, `provider="apple-vision"`                           |
-| Benchmark, providers list, release     |                                                                 | Plan 3                                                                        |
+| Part                                                     | Where                                                           | State                                                                         |
+| -------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| C++ core: preprocess, decode, geometry                   | `cpp/core`                                                      | Done. Host tests, sanitizers in CI                                            |
+| C++ core: photometrics, warp, enhance                    | `cpp/core`                                                      | Done                                                                          |
+| The same core as WebAssembly                             | `cpp/core/wasm`, `packages/rn-scanner/src/web`                  | Done. Same results as the native build (parity test)                          |
+| Model manifest and model packages                        | `packages/rn-scanner/src/manifest.ts`, `packages/models/*`      | Done. End-to-end test on a real photo                                         |
+| Decision layer (TypeScript)                              | `packages/rn-scanner/src/logic`                                 | Done: stabilizer, quality, guidance, auto-capture, coordinates                |
+| Native module (Nitro, iOS and Android)                   | `packages/rn-scanner/cpp`, `android`, `ios`                     | `detectImage`, `warpImage`, live frames (`useDocumentDetector`)               |
+| Scanner hook (headless)                                  | `packages/rn-scanner/src/useDocumentScanner.ts`                 | `useDocumentScanner`: quad in view pixels, guidance, auto-capture             |
+| Scanner view and capture                                 | `packages/rn-scanner/src/DocumentScannerView.tsx`, `capture.ts` | `<DocumentScannerView>`: camera, overlay, auto-capture, straightened page     |
+| Replay source (no camera)                                | `packages/rn-scanner/src/useReplaySource.ts`                    | `useReplaySource`, `source={{ replay }}`: still images through the same steps |
+| Web                                                      | `packages/rn-scanner/src/*.web.ts(x)`, `src/web`                | Detector in a Web Worker (core in WebAssembly, ONNX Runtime Web), webcam view |
+| Apple Vision provider (iOS, opt-in)                      | `packages/rn-scanner/ios`, `src/providers/appleVision.ts`       | `useAppleVisionDetector`, `provider="apple-vision"`                           |
+| Benchmark, providers list (`docs/PROVIDERS.md`), release |                                                                 | Benchmark and providers page done; first release: plan 3                      |
 
 ## Install
 
@@ -354,15 +354,18 @@ The API is the one of iOS and Android, with these differences:
 
 A model is a package with its manifest; the `.onnx` file is downloaded from the manifest's `url` and
 checked by sha256. The detector takes any of them, and every one runs the same way on iOS, Android
-and the web. Accuracy comes from `tools/benchmark` (see its README); the results are in
-`tools/benchmark/results/`.
+and the web. [docs/PROVIDERS.md](docs/PROVIDERS.md) compares them: accuracy on SmartDoc 2015 and
+synthetic scenes (also with large pages and pages cut by the frame), speed and memory on a budget
+Android phone, licenses and training data. It is generated from `tools/benchmark/results/` (see
+`tools/benchmark/README.md`).
 
-| Package                                                          | Output    | Role     |
-| ---------------------------------------------------------------- | --------- | -------- |
-| [`docaligner-fastvit-t8`](packages/models/docaligner-fastvit-t8) | `heatmap` | Default  |
-| [`docaligner-lcnet100`](packages/models/docaligner-lcnet100)     | `heatmap` | Optional |
-| [`docaligner-lcnet050`](packages/models/docaligner-lcnet050)     | `coords`  | Optional |
-| [`makeacopy-docquad`](packages/models/makeacopy-docquad)         | `heatmap` | Optional |
+| Package                                                              | Output    | Role                           |
+| -------------------------------------------------------------------- | --------- | ------------------------------ |
+| [`docaligner-fastvit-t8`](packages/models/docaligner-fastvit-t8)     | `heatmap` | Default                        |
+| [`docaligner-lcnet100`](packages/models/docaligner-lcnet100)         | `heatmap` | Optional                       |
+| [`docaligner-fastvit-sa24`](packages/models/docaligner-fastvit-sa24) | `heatmap` | Optional; still images (heavy) |
+| [`docaligner-lcnet050`](packages/models/docaligner-lcnet050)         | `coords`  | Optional                       |
+| [`makeacopy-docquad`](packages/models/makeacopy-docquad)             | `heatmap` | Optional                       |
 
 On 2026-12-02 DocAligner LCNet-100 was the default for part of a day, then FastViT-T8 again
 (maintainer decisions). FastViT-T8 finds the page in the one real photo of the tests

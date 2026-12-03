@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="330" viewBox="0 0 900 330" role="img" aria-label="Share of pages found when part of the page is outside the frame, for each model">
+<style>svg{--bg:#ffffff;--ink:#1f2328;--muted:#59636e;--grid:#d8dee4;--s0:#257de0;--s1:#f47230;--s2:#00b894;--s3:#f2a600;--s4:#ee7fac}@media (prefers-color-scheme:dark){svg{--bg:#0d1117;--ink:#e6edf3;--muted:#9198a1;--grid:#30363d;--s0:#338ced;--s1:#e76624;--s2:#00a888;--s3:#d28e05;--s4:#e24d8b}}text{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#1f2328;fill:var(--ink)}text.m{fill:#59636e;fill:var(--muted)}.t{font-weight:600}</style>
+<rect width="900" height="330" style="fill:#ffffff;fill:var(--bg)"/>
+<text x="24" y="28" font-size="15" class="t">Pages found when part of the page is outside the frame (synthetic "cut" set)</text>
+<text x="24" y="48" font-size="12" class="m">Solid: 15 % of the page beyond one side. Hatched: 30 %.</text>
+<line x1="64" y1="270" x2="860" y2="270" stroke-width="1" style="stroke:#d8dee4;stroke:var(--grid)"/>
+<text x="56" y="274" font-size="11" text-anchor="end" class="m">0 %</text>
+<line x1="64" y1="220" x2="860" y2="220" stroke-width="1" style="stroke:#d8dee4;stroke:var(--grid)"/>
+<text x="56" y="224" font-size="11" text-anchor="end" class="m">25 %</text>
+<line x1="64" y1="170" x2="860" y2="170" stroke-width="1" style="stroke:#d8dee4;stroke:var(--grid)"/>
+<text x="56" y="174" font-size="11" text-anchor="end" class="m">50 %</text>
+<line x1="64" y1="120" x2="860" y2="120" stroke-width="1" style="stroke:#d8dee4;stroke:var(--grid)"/>
+<text x="56" y="124" font-size="11" text-anchor="end" class="m">75 %</text>
+<line x1="64" y1="70" x2="860" y2="70" stroke-width="1" style="stroke:#d8dee4;stroke:var(--grid)"/>
+<text x="56" y="74" font-size="11" text-anchor="end" class="m">100 %</text>
+<pattern id="h0" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" style="fill:#ffffff;fill:var(--bg)"/><rect width="3" height="6" style="fill:#257de0;fill:var(--s0)"/></pattern>
+<rect x="108.6" y="245.4" width="34" height="24.6" stroke-width="1.5" style="fill:#257de0;fill:var(--s0);stroke:#257de0;stroke:var(--s0)"/>
+<text x="125.6" y="239.4" font-size="11" text-anchor="middle">7/57</text>
+<rect x="144.6" y="241.9" width="34" height="28.1" fill="url(#h0)" stroke-width="1.5" style="stroke:#257de0;stroke:var(--s0)"/>
+<text x="161.6" y="235.9" font-size="11" text-anchor="middle">8/57</text>
+<text x="143.6" y="290" font-size="12" text-anchor="middle" class="t">docaligner-fastvit-t8</text>
+<text x="143.6" y="306" font-size="11" text-anchor="middle" class="m">(default)</text>
+<pattern id="h1" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" style="fill:#ffffff;fill:var(--bg)"/><rect width="3" height="6" style="fill:#f47230;fill:var(--s1)"/></pattern>
+<rect x="267.8" y="157.7" width="34" height="112.3" stroke-width="1.5" style="fill:#f47230;fill:var(--s1);stroke:#f47230;stroke:var(--s1)"/>
+<text x="284.8" y="151.7" font-size="11" text-anchor="middle">32/57</text>
+<rect x="303.8" y="171.8" width="34" height="98.2" fill="url(#h1)" stroke-width="1.5" style="stroke:#f47230;stroke:var(--s1)"/>
+<text x="320.8" y="165.8" font-size="11" text-anchor="middle">28/57</text>
+<text x="302.8" y="290" font-size="12" text-anchor="middle">docaligner-lcnet100</text>
+
+<pattern id="h2" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" style="fill:#ffffff;fill:var(--bg)"/><rect width="3" height="6" style="fill:#00b894;fill:var(--s2)"/></pattern>
+<rect x="427" y="238.4" width="34" height="31.6" stroke-width="1.5" style="fill:#00b894;fill:var(--s2);stroke:#00b894;stroke:var(--s2)"/>
+<text x="444" y="232.4" font-size="11" text-anchor="middle">9/57</text>
+<rect x="463" y="245.4" width="34" height="24.6" fill="url(#h2)" stroke-width="1.5" style="stroke:#00b894;stroke:var(--s2)"/>
+<text x="480" y="239.4" font-size="11" text-anchor="middle">7/57</text>
+<text x="462" y="290" font-size="12" text-anchor="middle">docaligner-fastvit-sa24</text>
+
+<pattern id="h3" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" style="fill:#ffffff;fill:var(--bg)"/><rect width="3" height="6" style="fill:#f2a600;fill:var(--s3)"/></pattern>
+<rect x="586.2" y="80.5" width="34" height="189.5" stroke-width="1.5" style="fill:#f2a600;fill:var(--s3);stroke:#f2a600;stroke:var(--s3)"/>
+<text x="603.2" y="74.5" font-size="11" text-anchor="middle">54/57</text>
+<rect x="622.2" y="98.1" width="34" height="171.9" fill="url(#h3)" stroke-width="1.5" style="stroke:#f2a600;stroke:var(--s3)"/>
+<text x="639.2" y="92.1" font-size="11" text-anchor="middle">49/57</text>
+<text x="621.2" y="290" font-size="12" text-anchor="middle">makeacopy-docquad</text>
+
+<pattern id="h4" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" style="fill:#ffffff;fill:var(--bg)"/><rect width="3" height="6" style="fill:#ee7fac;fill:var(--s4)"/></pattern>
+<rect x="745.4" y="203.3" width="34" height="66.7" stroke-width="1.5" style="fill:#ee7fac;fill:var(--s4);stroke:#ee7fac;stroke:var(--s4)"/>
+<text x="762.4" y="197.3" font-size="11" text-anchor="middle">19/57</text>
+<rect x="781.4" y="203.3" width="34" height="66.7" fill="url(#h4)" stroke-width="1.5" style="stroke:#ee7fac;stroke:var(--s4)"/>
+<text x="798.4" y="197.3" font-size="11" text-anchor="middle">19/57</text>
+<text x="780.4" y="290" font-size="12" text-anchor="middle">docaligner-lcnet050</text>
+
+</svg>

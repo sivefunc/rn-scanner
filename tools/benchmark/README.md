@@ -29,6 +29,10 @@ bun run bench --provider packages/models/docaligner-fastvit-t8 --dataset smartdo
 # The synthetic set: 1000 scenes with a page and 200 with no document.
 bun run bench --provider packages/models/docaligner-fastvit-t8 --dataset synthetic \
   [--every N] --out <dir>
+
+# Large pages (375 scenes) and pages cut by the frame (114 scenes); see "Sizes and cut" below.
+bun run bench --provider packages/models/docaligner-fastvit-t8 --dataset sizes --out <dir>
+bun run bench --provider packages/models/docaligner-fastvit-t8 --dataset cut --out <dir>
 ```
 
 - `--provider`: the model package's folder (its `manifest.json` and model file). The file's
@@ -45,10 +49,13 @@ Outputs:
   Empty cells are values that do not apply (no quad, no document).
 - `results/<provider>-<dataset>.json`, the summary (committed): `frames`, `found`, `meanJI`,
   `meanJIByBackground`, `cornerErrPct` (p50, p95), `falsePositiveRate`, the model's sha256 and
-  training data, the runtime and the date.
+  training data, the runtime and the date. `sizes` and `cut` add `groups`: per page size and pose
+  (or cut share), `frames`, `found` and `meanJI`, and for `cut` `meanVisibleShare`, the mean share
+  of the page's area inside the frame.
 
 The tests (`bun test tools/benchmark`) cover the metrics, the SmartDoc parser, the synthetic
-scenes and `model:check`'s verdicts; they do not need the dataset. One `model:check` test runs T8
+scenes, the `sizes` and `cut` scenes, `model:check`'s verdicts and that `docs/PROVIDERS.md` is up to
+date; they do not need the dataset. One `model:check` test runs T8
 and is skipped without the model file and `bun run wasm:build`.
 
 `bun run model:fetch <model package>` and `bun run model:check <model package>` (`src/fetch.ts`,
@@ -103,8 +110,8 @@ DocAligner's own post-processing, and the train/test overlap above.
 62 minutes (3,740 s of wall time, 6.7 frames/s) on an Apple M1 Pro (on AC power), most of it in JPEG decoding
 (`jpeg-js`) and the model.
 
-**Subsampled runs.** The committed SmartDoc summaries of `makeacopy-docquad` and
-`docaligner-lcnet100` come from `--every 10` (2,555 frames: frames 1, 11, 21, ... of each clip);
+**Subsampled runs.** The committed SmartDoc summaries of `makeacopy-docquad`,
+`docaligner-lcnet100`, `docaligner-lcnet050` and `docaligner-fastvit-sa24` come from `--every 10` (2,555 frames: frames 1, 11, 21, ... of each clip);
 `docaligner-fastvit-t8`'s from `--every 1`. Each summary records its `every`.
 
 ## Synthetic set
@@ -145,6 +152,42 @@ them. They are drawn to look like a phone photo of a printed page.
 (1,380 s of wall time, 0.87 scenes/s) on the same machine (on AC power); drawing a scene (1 to
 2 s) takes longer than the model.
 
+## Sizes and cut
+
+Two datasets made of the synthetic scenes with the page's geometry fixed (`src/sweeps.ts`,
+`Placement` in `src/synthetic.ts`). A seed keeps its page proportions, background, paper, light and
+camera at every placement, so within a dataset only the page's size or position changes.
+
+- `sizes`: seeds 0 to 79, the page centered at 0.2, 0.35, 0.5, 0.6, 0.7 and 0.8 of the frame's
+  area. Seeds 0 to 59 are upright (turned 3 degrees, or 183 for seeds 30 to 59, and tilted 5);
+  seeds 60 to 79 are tilted 20 degrees (turned 3). A page whose bounding box is larger than the
+  frame at a size (the 3:1 receipt from 0.5 up) is left out there: 375 scenes, from 80 at 0.2 to 35
+  at 0.8. SmartDoc has few close frames, and the synthetic set
+  spreads its sizes over 0.08 to 0.92 with everything else changing too, so neither isolates the
+  page's size.
+- `cut`: seeds 80 to 99, upright, the page at 0.2, 0.35 and 0.5 of the frame with 15 % or 30 % of its
+  bounding box's width or height beyond one side of the frame (left, top, right, bottom by seed):
+  114 scenes. JI is taken against the whole page, so it stays below the share in view.
+
+## Speed on a computer
+
+`src/speed.ts` times the inference of every model package on the same 40 synthetic scenes, the
+models taking turns on each one, and writes `results/speed-<name>.json` (the CPU, the power source
+on macOS, the file sizes, p50 and p95 of inference). These are computer timings; the providers page
+shows them only as a ratio to the default model, for models with no phone run.
+
+```sh
+bun tools/benchmark/src/speed.ts --name mac
+```
+
+## Providers page
+
+`bun run providers:report` writes `docs/PROVIDERS.md` and its charts (`docs/providers-sizes.svg`,
+`docs/providers-cut.svg`) from `results/`, the model manifests, `models.json` (names, file source,
+training-data notes and the authors' published numbers) and `third-party.json` (scanners outside
+the repository, with sources). `--check` exits 1 when a committed file differs; CI runs it. After a
+new result, run it and commit the page with the result.
+
 ## Calibration
 
 The quality presets (`QUALITY_PRESETS`), the margin of the `around-live` redetection
@@ -152,8 +195,8 @@ The quality presets (`QUALITY_PRESETS`), the margin of the `around-live` redetec
 from `results/calibration.json`, which `src/calibrate.ts` writes from the default model's runs.
 The JSON keeps, for every value, its rule, the bin it comes from and the full bin tables. Not every
 calibrated value is adopted (see `QUALITY_PRESETS`); `maxCoverage` is not calibrated here but set
-to 0.6 in every preset (`MAX_COVERAGE`, maintainer decision of 2026-12-02), until the sweep of
-large pages it rests on is committed as a benchmark dataset.
+to 0.6 in every preset (`MAX_COVERAGE`, maintainer decision of 2026-12-02), from the sweep of
+large pages that is now the `sizes` dataset (`results/*-sizes.json`).
 
 ```sh
 # 1. The per-frame CSVs of the default model, as above (SmartDoc with --every 1).

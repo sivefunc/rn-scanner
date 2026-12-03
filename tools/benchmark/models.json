@@ -1,0 +1,44 @@
+{
+  "about": "Facts about the model packages that are not in their manifests, for docs/PROVIDERS.md (src/providers.ts). Order: the default first, then the order of the charts. Published numbers are their authors', with the source.",
+  "checked": "2026-12-02",
+  "default": "docaligner-fastvit-t8",
+  "models": [
+    {
+      "id": "docaligner-fastvit-t8",
+      "name": "DocAligner FastViT-T8",
+      "fileFrom": "rn-scanner's GitHub release",
+      "smartdocInTraining": "Yes (DocAligner lists SmartDoc 2015 among its training and test data, without a split)",
+      "published": { "name": "FastViT_T8", "smartdocJI": 0.9906, "gflops": 1.7 }
+    },
+    {
+      "id": "docaligner-lcnet100",
+      "name": "DocAligner LC100",
+      "fileFrom": "rn-scanner's GitHub release",
+      "smartdocInTraining": "Yes (as FastViT-T8)",
+      "published": { "name": "LC100", "smartdocJI": 0.9892, "gflops": 1.6 }
+    },
+    {
+      "id": "docaligner-fastvit-sa24",
+      "name": "DocAligner FastViT-SA24",
+      "fileFrom": "DocAligner's own download (docsaid.org)",
+      "smartdocInTraining": "Yes (as FastViT-T8)",
+      "published": { "name": "FastViT_SA24", "smartdocJI": 0.9937, "gflops": 8.5 }
+    },
+    {
+      "id": "makeacopy-docquad",
+      "name": "MakeACopy DocQuadNet-256",
+      "fileFrom": "rn-scanner's GitHub release (converted from NCNN)",
+      "smartdocInTraining": "Yes (MakeACopy trains on a sequence-disjoint split of SmartDoc 2015; this benchmark uses every clip, so part of it was seen in training)",
+      "published": null
+    },
+    {
+      "id": "docaligner-lcnet050",
+      "name": "DocAligner PReg-LC050-XAtt",
+      "fileFrom": "rn-scanner's GitHub release",
+      "smartdocInTraining": "Yes (as FastViT-T8)",
+      "published": { "name": "PReg-LC050-XAtt", "smartdocJI": 0.9596, "gflops": 0.22 }
+    }
+  ],
+  "docalignerSource": "https://docsaid.org/en/docs/docaligner/benchmark",
+  "docalignerTrainingSource": "https://docsaid.org/en/docs/docaligner/dataset"
+}

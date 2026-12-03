@@ -20,7 +20,8 @@
     "wasm:test": "bun packages/rn-scanner/wasm/core_tests.js && REQUIRE_WASM=1 bun test packages/rn-scanner/src/web",
     "bench": "bun tools/benchmark/src/run.ts",
     "model:fetch": "bun tools/benchmark/src/fetch.ts",
-    "model:check": "bun tools/benchmark/src/check.ts"
+    "model:check": "bun tools/benchmark/src/check.ts",
+    "providers:report": "bun tools/benchmark/src/providers.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
