@@ -150,7 +150,10 @@ them. They are drawn to look like a phone photo of a printed page.
 The quality presets (`QUALITY_PRESETS`), the margin of the `around-live` redetection
 (`DEFAULT_REDETECT_MARGIN`) and Apple Vision's default confidence (`DEFAULT_MIN_CONFIDENCE`) come
 from `results/calibration.json`, which `src/calibrate.ts` writes from the default model's runs.
-The JSON keeps, for every value, its rule, the bin it comes from and the full bin tables.
+The JSON keeps, for every value, its rule, the bin it comes from and the full bin tables. Not every
+calibrated value is adopted (see `QUALITY_PRESETS`); `maxCoverage` is not calibrated here but set
+to 0.6 in every preset (`MAX_COVERAGE`, maintainer decision of 2026-12-02), until the sweep of
+large pages it rests on is committed as a benchmark dataset.
 
 ```sh
 # 1. The per-frame CSVs of the default model, as above (SmartDoc with --every 1).

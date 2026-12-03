@@ -28,7 +28,15 @@ describe('checkQuality', () => {
     }
     expect(checkQuality({ ...good, coverage: 0.95 }, clean, t).coverage).toBeLessThan(1)
     expect(checkQuality({ ...good, coverage: 1.2 }, clean, t).coverage).toBe(0)
-    expect(checkQuality({ ...good, coverage: 0.9 }, clean, t).coverage).toBe(1)
+    expect(checkQuality({ ...good, coverage: 0.6 }, clean, t).coverage).toBe(1)
+  })
+
+  test('every preset asks to move back above 60 % coverage', () => {
+    for (const preset of Object.values(QUALITY_PRESETS)) {
+      expect(preset.maxCoverage).toBe(0.6)
+      expect(checkQuality({ ...good, coverage: 0.6 }, clean, preset).coverage).toBe(1)
+      expect(checkQuality({ ...good, coverage: 0.61 }, clean, preset).coverage).toBeLessThan(1)
+    }
   })
 
   test('a NaN measurement scores 0', () => {
