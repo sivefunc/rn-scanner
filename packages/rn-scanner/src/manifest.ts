@@ -110,6 +110,9 @@ export class ManifestError extends Error {
   }
 }
 
+/** `https://`, a host (with an optional port), then an optional path, query or fragment; no spaces. */
+const HTTPS_URL = /^https:\/\/[^\s/?#]+(?:[/?#]\S*)?$/
+
 /**
  * Validates parsed manifest JSON and returns it typed. Unknown fields are dropped.
  *
@@ -129,7 +132,9 @@ export function parseManifest(json: unknown): ModelManifest {
   if (std.some((v) => v === 0)) throw new ManifestError('input.std', 'must not contain 0')
 
   const url = string(root.url, 'url')
-  if (!URL.canParse(url) || new URL(url).protocol !== 'https:') {
+  // A pattern, not the URL class: React Native's global URL (Libraries/Blob/URL.js, 0.88.1) has no
+  // `canParse` and does not validate, and this runs in every app that loads a model.
+  if (!HTTPS_URL.test(url)) {
     throw new ManifestError('url', 'must be an https: URL')
   }
 

@@ -52,10 +52,30 @@ describe('parseManifest', () => {
     expect(fieldOf(() => parseManifest(without('url')))).toBe('url')
   })
 
+  // React Native's global URL (Libraries/Blob/URL.js) has no static `canParse` and accepts any
+  // string; the parser must not depend on either.
+  test("parses with React Native's URL class, and still refuses a URL that is not https", () => {
+    const original = globalThis.URL
+    class ReactNativeUrl {
+      constructor(readonly href: string) {}
+    }
+    globalThis.URL = ReactNativeUrl as unknown as typeof URL
+    try {
+      expect(parseManifest(docaligner)).toEqual(docaligner as never)
+      expect(fieldOf(() => parseManifest(withField('url', 'http://example.com/m.onnx')))).toBe(
+        'url',
+      )
+    } finally {
+      globalThis.URL = original
+    }
+  })
+
   test('refuses values the pipeline would misread', () => {
     const bad: [string, unknown][] = [
       ['url', 'http://example.com/model.onnx'],
       ['url', 'model.onnx'],
+      ['url', 'https://'],
+      ['url', 'https://example.com/a model.onnx'],
       ['file', '../model.onnx'],
       ['file', 'models/model.onnx'],
       ['file', '..'],
