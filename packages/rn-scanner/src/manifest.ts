@@ -2,7 +2,7 @@
 // normalization, output layout, thresholds), with its license and checksum. Model-specific
 // constants live only here, so adding a model is a new manifest and file, not new code.
 
-import type { InputSpec } from './types'
+import type { Corner, InputSpec } from './types'
 
 /** What a model expects as input: the preprocessing spec plus where the tensor goes. */
 export interface ModelInput extends InputSpec {
@@ -16,8 +16,8 @@ export interface ModelInput extends InputSpec {
   readonly crop: 'full' | 'visible-preview'
 }
 
-/** Where a model writes its result. */
-export interface ModelOutput {
+/** A model that outputs one heatmap per corner. */
+export interface HeatmapOutput {
   /** `heatmap`: one channel per corner, TL, TR, BR, BL, values 0..1. */
   readonly kind: 'heatmap'
   /** Name of the output tensor in the model. */
@@ -25,6 +25,34 @@ export interface ModelOutput {
   /** Shape without the batch dimension: 4 channels of height x width. */
   readonly shape: readonly [4, number, number]
 }
+
+/** A model that outputs the four corners as numbers. */
+export interface CoordsOutput {
+  /** `coords`: the corners, normalized to the model input (0..1 across its width and height). */
+  readonly kind: 'coords'
+  /** Name of the output tensor with the 8 values, shape `[1, 8]` or `[1, 4, 2]`. */
+  readonly name: string
+  /** Order of the two values of each corner: `xy` (x first) or `yx`. */
+  readonly layout: 'xy' | 'yx'
+  /**
+   * The place of each corner in the model's order, a permutation of TL, TR, BR, BL: for a model
+   * that gives the top left corner, then the bottom left one, `['TL', 'BL', ...]`.
+   */
+  readonly order: readonly [Corner, Corner, Corner, Corner]
+  /**
+   * The model's output saying whether a page is present: one value, already a probability (0..1),
+   * shape `[1, 1]` or `[1]`. Without it every valid quad counts as found.
+   */
+  readonly presence?: {
+    /** Name of the output tensor. */
+    readonly name: string
+    /** Lowest value, 0..1, for a page to count as found. */
+    readonly threshold: number
+  }
+}
+
+/** Where a model writes its result, by output kind. */
+export type ModelOutput = HeatmapOutput | CoordsOutput
 
 /** Licensing of a model. Required: a manifest without it is refused. */
 export interface ModelLicense {
@@ -61,12 +89,14 @@ export interface ModelManifest {
   readonly input: ModelInput
   /** Output tensor and how to read it. */
   readonly output: ModelOutput
-  /** Decoder parameters. */
-  readonly decoder: {
+  /** Decoder parameters of a `heatmap` model, required there; absent for `coords`. */
+  readonly decoder?: {
     /** Minimum heatmap peak, 0..1, for a corner to count as found. */
     readonly threshold: number
   }
 }
+
+const CORNERS: readonly Corner[] = ['TL', 'TR', 'BR', 'BL']
 
 /** A manifest that does not match the format; `field` is the dotted path of the problem. */
 export class ManifestError extends Error {
@@ -90,7 +120,6 @@ export function parseManifest(json: unknown): ModelManifest {
   const license = object(root.license, 'license')
   const input = object(root.input, 'input')
   const output = object(root.output, 'output')
-  const decoder = object(root.decoder, 'decoder')
 
   const sha256 = string(root.sha256, 'sha256')
   if (!/^[0-9a-f]{64}$/.test(sha256)) {
@@ -98,11 +127,6 @@ export function parseManifest(json: unknown): ModelManifest {
   }
   const std = triple(input.std, 'input.std')
   if (std.some((v) => v === 0)) throw new ManifestError('input.std', 'must not contain 0')
-
-  const shape = output.shape
-  if (!Array.isArray(shape) || shape.length !== 3 || shape[0] !== 4) {
-    throw new ManifestError('output.shape', 'must be [4, height, width]')
-  }
 
   const url = string(root.url, 'url')
   if (!URL.canParse(url) || new URL(url).protocol !== 'https:') {
@@ -121,10 +145,16 @@ export function parseManifest(json: unknown): ModelManifest {
     throw new ManifestError('input.pad', 'must be an integer from 0 to 255')
   }
 
-  const threshold = number(decoder.threshold, 'decoder.threshold')
-  if (threshold < 0 || threshold > 1) {
-    throw new ManifestError('decoder.threshold', 'must be between 0 and 1')
-  }
+  const kind = oneOf(output.kind, 'output.kind', ['heatmap', 'coords'])
+  const parsedOutput = kind === 'heatmap' ? heatmapOutput(output) : coordsOutput(output)
+  const decoder =
+    kind === 'heatmap'
+      ? {
+          decoder: {
+            threshold: unit(object(root.decoder, 'decoder').threshold, 'decoder.threshold'),
+          },
+        }
+      : {}
 
   return {
     id: string(root.id, 'id'),
@@ -152,12 +182,42 @@ export function parseManifest(json: unknown): ModelManifest {
       pad,
       crop: oneOf(input.crop, 'input.crop', ['full', 'visible-preview']),
     },
-    output: {
-      kind: oneOf(output.kind, 'output.kind', ['heatmap']),
-      name: string(output.name, 'output.name'),
-      shape: [4, size(shape[1], 'output.shape[1]'), size(shape[2], 'output.shape[2]')],
+    output: parsedOutput,
+    ...decoder,
+  }
+}
+
+function heatmapOutput(output: Record<string, unknown>): HeatmapOutput {
+  const shape = output.shape
+  if (!Array.isArray(shape) || shape.length !== 3 || shape[0] !== 4) {
+    throw new ManifestError('output.shape', 'must be [4, height, width]')
+  }
+  return {
+    kind: 'heatmap',
+    name: string(output.name, 'output.name'),
+    shape: [4, size(shape[1], 'output.shape[1]'), size(shape[2], 'output.shape[2]')],
+  }
+}
+
+function coordsOutput(output: Record<string, unknown>): CoordsOutput {
+  const order = output.order
+  if (!Array.isArray(order) || order.length !== 4 || !CORNERS.every((c) => order.includes(c))) {
+    throw new ManifestError('output.order', `must name each of ${CORNERS.join(', ')} once`)
+  }
+  const parsed: CoordsOutput = {
+    kind: 'coords',
+    name: string(output.name, 'output.name'),
+    layout: oneOf(output.layout, 'output.layout', ['xy', 'yx']),
+    order: [...order] as [Corner, Corner, Corner, Corner],
+  }
+  if (output.presence === undefined) return parsed
+  const presence = object(output.presence, 'output.presence')
+  return {
+    ...parsed,
+    presence: {
+      name: string(presence.name, 'output.presence.name'),
+      threshold: unit(presence.threshold, 'output.presence.threshold'),
     },
-    decoder: { threshold },
   }
 }
 
@@ -183,6 +243,12 @@ function number(value: unknown, field: string): number {
     throw new ManifestError(field, value === undefined ? 'is missing' : 'must be a finite number')
   }
   return value
+}
+
+function unit(value: unknown, field: string): number {
+  const n = number(value, field)
+  if (n < 0 || n > 1) throw new ManifestError(field, 'must be between 0 and 1')
+  return n
 }
 
 function size(value: unknown, field: string): number {

@@ -59,4 +59,36 @@ Detection decodeHeatmaps(const float* data, int h, int w, float threshold,
   return det;
 }
 
+Detection decodeCoords(const float* points, const float* presence, float threshold,
+                       const CornerOrder& order, bool yx, const InputTransform& toImage) {
+  Detection det{};  // found == false, everything zero
+  if (points == nullptr) return det;
+
+  // Each place named once: a bit per place, all four set.
+  unsigned places = 0;
+  for (Corner c : order) {
+    const auto i = static_cast<unsigned>(c);
+    if (i < 4) places |= 1u << i;
+  }
+  if (places != 0xFu) return det;
+
+  det.confidence = presence != nullptr ? *presence : 1.f;
+  det.peaks.fill(det.confidence);
+
+  bool inside = true;
+  for (int i = 0; i < 4; ++i) {
+    const float a = points[2 * i];
+    const float b = points[2 * i + 1];
+    const Point p = yx ? Point{b, a} : Point{a, b};
+    // False for NaN too.
+    if (!(p.x >= 0.f && p.x <= 1.f && p.y >= 0.f && p.y <= 1.f)) inside = false;
+    det.quad.p[static_cast<size_t>(order[static_cast<size_t>(i)])] = p;
+  }
+
+  const bool present = presence == nullptr || *presence >= threshold;  // false for NaN
+  det.found = present && inside && isValidQuad(det.quad, 1.f);
+  for (Point& p : det.quad.p) p = toImage.toSource(p);
+  return det;
+}
+
 }  // namespace rnscanner

@@ -20,8 +20,10 @@ and by drawing the quad back onto the photo; they are accurate to a few pixels.
 
 `expected-notebook.json` holds the corners (TL, TR, BR, BL, normalized) and peaks that the web
 pipeline of the end-to-end test finds on `notebook-on-desk.jpg`: jpeg-js decoding, the core's
-preprocess and decode in WebAssembly, and onnxruntime-web. `notebook-on-desk.png` is that photo as
-jpeg-js decodes it, stored losslessly (derived from the JPEG above, same license).
+preprocess and decode in WebAssembly, and onnxruntime-web. `notebook-on-desk-decoded.png` is that
+photo as jpeg-js decodes it, stored losslessly (derived from the JPEG above, same license). Its name
+differs from the JPEG's by more than the extension because an Android release build turns bundled
+images into resources named without it, and two files with one name fail the build.
 
 The example app's self-test runs the native `detectImage` on the PNG and passes when every
 coordinate is within 1e-3 of the expected values; the end-to-end test checks that the web pipeline

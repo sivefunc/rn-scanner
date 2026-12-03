@@ -1,0 +1,24 @@
+{
+  "provider": "docaligner-lcnet050",
+  "modelSha256": "32d186080ce16442674d4c0eaaaaac878eea289b56a8d1284f05fff1ff42e220",
+  "dataset": "smartdoc15-ch1",
+  "every": 10,
+  "frames": 2555,
+  "found": 2555,
+  "meanJI": 0.95973,
+  "meanJIByBackground": {
+    "background01": 0.966602,
+    "background02": 0.960567,
+    "background03": 0.966864,
+    "background04": 0.963699,
+    "background05": 0.919311
+  },
+  "cornerErrPct": {
+    "p50": 0.376595,
+    "p95": 1.06937
+  },
+  "falsePositiveRate": null,
+  "trainingData": "SmartDoc 2015, MIDV-500/2019/2020, CORD, synthetic (per DocAligner docs; not covered by the weights license)",
+  "runtime": "onnxruntime-web 1.31.1, wasm backend, 1 thread; Bun 1.4.5",
+  "date": "2026-12-02"
+}

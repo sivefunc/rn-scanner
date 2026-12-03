@@ -131,6 +131,78 @@ describe.skipIf(!built)('WebAssembly core', async () => {
     expect(d.confidence).toBeCloseTo(0.6, 6)
   })
 
+  // The cases of decode_test.cpp's decodeCoords tests, through the wrapper: the C++ suite already
+  // runs on this build (core_tests.js), so this checks the marshalling of every argument.
+  describe('decodeCoords', () => {
+    const square = new Float32Array([0.1, 0.1, 0.9, 0.1, 0.9, 0.9, 0.1, 0.9])
+    const inOrder = ['TL', 'TR', 'BR', 'BL'] as const
+    const identity = { sx: 1, sy: 1, tx: 0, ty: 0 }
+    const expectQuad = (q: Quad, xy: ArrayLike<number>, t: InputTransform = identity) => {
+      const got = q.flatMap((p) => [p.x, p.y])
+      const want = Array.from(xy, (v, i) => (i % 2 === 0 ? t.sx * v + t.tx : t.sy * v + t.ty))
+      expect(maxAbsDiff(got, want)).toBeLessThanOrEqual(1e-6)
+    }
+
+    test('keeps the corners and the presence of a found page', () => {
+      const d = core.decodeCoords(square, 0.9, 0.5, inOrder, false, identity)
+      expect(d.found).toBe(true)
+      expect(d.confidence).toBeCloseTo(0.9, 6)
+      expect(Array.from(d.peaks)).toEqual([0.9, 0.9, 0.9, 0.9].map(Math.fround))
+      expectQuad(d.quad, square)
+    })
+
+    test('without a presence output, confidence is 1', () => {
+      const d = core.decodeCoords(square, null, 0.5, inOrder, false, identity)
+      expect([d.found, d.confidence]).toEqual([true, 1])
+    })
+
+    test('a presence below the threshold is not found', () => {
+      const d = core.decodeCoords(square, 0.4, 0.5, inOrder, false, identity)
+      expect(d.found).toBe(false)
+      expect(d.confidence).toBeCloseTo(0.4, 6)
+    })
+
+    test('maps the model order to TL, TR, BR, BL', () => {
+      const ccw = new Float32Array([0.1, 0.1, 0.1, 0.9, 0.9, 0.9, 0.9, 0.1])
+      const d = core.decodeCoords(ccw, null, 0.5, ['TL', 'BL', 'BR', 'TR'], false, identity)
+      expect(d.found).toBe(true)
+      expectQuad(d.quad, square)
+      expect(core.decodeCoords(ccw, null, 0.5, inOrder, false, identity).found).toBe(false)
+      expect(
+        core.decodeCoords(square, null, 0.5, ['TL', 'TR', 'BR', 'TR'], false, identity).found,
+      ).toBe(false)
+    })
+
+    test('reads y, x pairs', () => {
+      const yx = new Float32Array([0.1, 0.2, 0.1, 0.4, 0.9, 0.4, 0.9, 0.2])
+      const d = core.decodeCoords(yx, null, 0.5, inOrder, true, identity)
+      expect(d.found).toBe(true)
+      expectQuad(d.quad, [0.2, 0.1, 0.4, 0.1, 0.4, 0.9, 0.2, 0.9])
+      expect(core.decodeCoords(yx, null, 0.5, inOrder, false, identity).found).toBe(false)
+    })
+
+    test('a mirrored quad or a corner outside the input is not found', () => {
+      const mirrored = new Float32Array([0.9, 0.1, 0.1, 0.1, 0.1, 0.9, 0.9, 0.9])
+      expect(core.decodeCoords(mirrored, 0.99, 0.5, inOrder, false, identity).found).toBe(false)
+      const outside = square.slice()
+      outside[0] = -0.01
+      expect(core.decodeCoords(outside, null, 0.5, inOrder, false, identity).found).toBe(false)
+    })
+
+    test('maps the corners to the image with the transform', () => {
+      const t = { sx: 0.8, sy: 1.4, tx: 0.1, ty: -0.2 }
+      const d = core.decodeCoords(square, null, 0.5, inOrder, false, t)
+      expect(d.found).toBe(true)
+      expectQuad(d.quad, square, t)
+    })
+
+    test('refuses a wrong number of values', () => {
+      expect(() =>
+        core.decodeCoords(new Float32Array(6), null, 0.5, inOrder, false, identity),
+      ).toThrow(RangeError)
+    })
+  })
+
   test('measureQuad passes the quad and reports the edge flag', () => {
     const quad: Quad = [
       { x: 0.1, y: 0.2 },

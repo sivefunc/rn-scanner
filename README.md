@@ -323,6 +323,10 @@ image ─▶ C++ preprocess ─▶ model (ONNX Runtime) ─▶ C++ decode ─▶
                                    ─▶ TypeScript: stabilizer ─▶ quality ─▶ guidance ─▶ auto-capture
 ```
 
+The default model outputs heatmaps (output kind `heatmap`). The core also decodes models that
+output the four corners as numbers with a presence score (`coords`, for example
+`packages/models/docaligner-lcnet050`).
+
 - Corners are normalized to the upright image (0..1), ordered top-left, top-right, bottom-right,
   bottom-left.
 - Everything model-specific (input size, channel order, tensor names, threshold) is in the model's

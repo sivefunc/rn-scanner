@@ -80,6 +80,10 @@ not from the paper. The core computes each input value as
 | `name`            | The input tensor's name in the ONNX file                                                                                                                          | `img`                                           |
 | `crop`            | Not upstream: `visible-preview` (only what the camera preview shows) unless the model needs the whole frame                                                       | `visible-preview`                               |
 
+The same fields for DocAligner's point-regression LC050 (`packages/models/docaligner-lcnet050`,
+upstream `docaligner/point_reg/infer.py`) are identical: 256x256, `stretch`, BGR, 1/255, no mean or
+std, NCHW, input `img`.
+
 Common values: ImageNet normalization is `mean [0.485, 0.456, 0.406]`, `std [0.229, 0.224,
 0.225]` in RGB order (reverse both for BGR), with `scale` 1/255.
 
@@ -93,18 +97,33 @@ Expected: every input field filled, each with its upstream line cited in the pac
 
 ## 4. Pick the output kind and write the manifest
 
-Today the core decodes one output kind:
+Today the core decodes two output kinds. Either way the quad comes out as TL, TR, BR, BL, each
+corner named by its place in the image (TL is the one nearest the image's top left).
 
-- **`heatmap`**: one channel per corner, in the order TL, TR, BR, BL, each corner named by its
-  place in the image (TL is the one nearest the image's top left), values 0..1. The peak of each
-  channel is the corner. `output.shape` is `[4, height, width]` without the batch dimension.
+- **`heatmap`**: one channel per corner, in the order TL, TR, BR, BL, values 0..1. The peak of each
+  channel is the corner. `output.shape` is `[4, height, width]` without the batch dimension. If
+  the model's channels come in another corner order, reorder the output in the ONNX graph: no
+  manifest field sets the order of a `heatmap`. `model:check` may point at it (step 5).
+- **`coords`**: the four corners as 8 numbers (shape `[1, 8]` or `[1, 4, 2]`), each normalized to
+  the model input (0..1 across its width and height), optionally with a second output saying
+  whether a page is present (shape `[1, 1]` or `[1]`, already a probability 0..1). `output.order`
+  says which corner the model gives first, second, and so on; `output.layout` whether each corner
+  is x, y or y, x. A page is found when the presence reaches `output.presence.threshold`, every
+  corner lies inside the model input and the corners form a convex, clockwise quad. Example:
+  `packages/models/docaligner-lcnet050`.
 
-A model whose output is something else (the four corners as numbers, a document mask) needs a
-decoder in the C++ core (`cpp/core/src/decode.cpp`), its WebAssembly export and the manifest type
-before its package can work. Open an issue first; that is code, not a model package.
+  Read the corner order from the upstream postprocessing or training code. When it does not say,
+  run the model on a few synthetic pages and compare (the LC050 package's `README.md` shows how it
+  was read). Read from the ONNX graph whether the presence output ends in a `Sigmoid`; if it
+  gives logits, append one, as for heatmaps (step 2).
 
-If the model's channels come in another corner order, reorder the output in the ONNX graph: no
-manifest field sets the order of a `heatmap`. `model:check` may point at it (step 5).
+A model whose output is something else (a document mask) needs a decoder in the C++ core
+(`cpp/core/src/decode.cpp`), its WebAssembly export, the manifest type and the native detector
+before its package can work. Open an issue first; that is code, not a model package. The commit
+`feat: coords output kind, DocAligner LC050 provider` is the worked example of adding a kind:
+`decodeCoords` in the core and its tests, the export in `cpp/core/wasm/exports.cpp`,
+`Core.decodeCoords`, `parseManifest`, the web engine and the native detector
+(`HybridDocumentDetector.cpp`, `OrtSession.cpp`).
 
 Every field of `manifest.json` (validated by `parseManifest` in
 `packages/rn-scanner/src/manifest.ts`, which refuses a manifest with a missing or invalid field):
@@ -122,10 +141,13 @@ Every field of `manifest.json` (validated by `parseManifest` in
 | `license.source`    | URL where the weights license is stated                                                                                                                 |
 | `trainingData`      | Datasets the weights were trained on, as published by the authors                                                                                       |
 | `input.*`           | Step 3                                                                                                                                                  |
-| `output.kind`       | `heatmap`                                                                                                                                               |
-| `output.name`       | The output tensor's name in the ONNX file                                                                                                               |
-| `output.shape`      | `[4, height, width]`                                                                                                                                    |
-| `decoder.threshold` | Lowest heatmap peak, 0..1, for a corner to count as found: upstream's value if its postprocessing has one (T8 uses 0.15)                                |
+| `output.kind`       | `heatmap` or `coords`                                                                                                                                   |
+| `output.name`       | The output tensor's name in the ONNX file (`coords`: the one with the 8 corner values)                                                                  |
+| `output.shape`      | `heatmap` only: `[4, height, width]`                                                                                                                    |
+| `decoder.threshold` | `heatmap` only, required there: lowest heatmap peak, 0..1, for a corner to count as found: upstream's value if its postprocessing has one (T8: 0.15)    |
+| `output.layout`     | `coords` only: `xy` or `yx`, the order of each corner's two values                                                                                      |
+| `output.order`      | `coords` only: the place of each corner in the model's order, each of `TL`, `TR`, `BR`, `BL` once; for example `["TL", "BL", "BR", "TR"]`               |
+| `output.presence`   | `coords` only, optional: `name` of the presence output and `threshold`, its lowest value (0..1) for a page to count as found (LC050: `has_obj`, 0.5)    |
 
 The other files, copied from the T8 package and edited:
 
@@ -188,7 +210,7 @@ error); otherwise it says it could not tell and lists the input fields to compar
 (step 3). A model that fails the smoke with a correct manifest is not ready for this repository.
 
 Then the benchmark, which writes the summaries a PR commits
-(`tools/benchmark/results/<id>-smartdoc.json` and `<id>-synthetic.json`):
+(`tools/benchmark/results/<id>-smartdoc15-ch1.json` and `<id>-synthetic.json`):
 
 ```sh
 bun run model:check packages/models/<id> --smartdoc <SmartDoc frames dir> --every 10
