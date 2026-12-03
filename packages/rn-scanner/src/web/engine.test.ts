@@ -343,10 +343,20 @@ describe('checkModelShapes', () => {
     expect([model.outputHeight, model.outputWidth]).toEqual([128, 128])
   })
 
-  test('accepts equal, dynamic and unstated dimensions', () => {
+  test('accepts equal and dynamic dimensions, and an input that does not state its shape', () => {
     expect(() => checkModelShapes(model, ...meta(input, output))).not.toThrow()
-    expect(() => checkModelShapes(model, ...meta(['batch', 3, -1, 256], []))).not.toThrow()
-    expect(() => checkModelShapes(model, ...meta(undefined, undefined))).not.toThrow()
+    expect(() => checkModelShapes(model, ...meta(['batch', 3, -1, 256], output))).not.toThrow()
+    expect(() => checkModelShapes(model, ...meta(undefined, output))).not.toThrow()
+    expect(() => checkModelShapes(model, ...meta([], output))).not.toThrow()
+  })
+
+  // The native detector binds the output to one shape before the run, and ONNX Runtime fails a
+  // run whose output has another; such a model is refused on every platform.
+  test('refuses an output that does not state its shape', () => {
+    expect(() => checkModelShapes(model, ...meta(input, []))).toThrow(
+      "the model's output 'heatmap' does not state its shape; the manifest gives [1, 4, 128, 128]",
+    )
+    expect(() => checkModelShapes(model, ...meta(input, undefined))).toThrow(/does not state/)
   })
 
   test('rejects a fixed dimension that differs, another rank, or a missing tensor', () => {

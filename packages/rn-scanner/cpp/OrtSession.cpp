@@ -58,9 +58,13 @@ std::string shapeText(const std::vector<int64_t>& shape) {
 
 // Returns the first of `expected` that the model's input (or output) `name` matches: same rank,
 // same size in every dimension the model fixes. ONNX Runtime reports a dynamic or symbolic
-// dimension as -1, and a tensor of unknown rank with an empty shape, which matches the first.
-// Throws std::invalid_argument when the tensor is missing or matches none. The web detector checks
-// the same (checkModelShapes in src/web/engine.ts).
+// dimension as -1, and a tensor of unknown rank with an empty shape. An input of unknown rank
+// matches the first shape. An output of unknown rank is refused: its buffer is bound to one shape
+// before `Run`, and ONNX Runtime fails a run whose output has another ("OrtValue shape
+// verification failed", seen with [1, 8] bound and [1, 4, 2] produced), so such a model would
+// fail on every frame. Throws std::invalid_argument when the tensor is missing, is an output of
+// unknown rank, or matches none. The web detector checks the same (checkModelShapes in
+// src/web/engine.ts).
 const std::vector<int64_t>& checkTensor(Ort::Session& session, bool input, const std::string& name,
                                         const std::vector<std::vector<int64_t>>& expected) {
   const char* kind = input ? "input" : "output";
@@ -74,7 +78,12 @@ const std::vector<int64_t>& checkTensor(Ort::Session& session, bool input, const
     if (name != n.get()) continue;
     const Ort::TypeInfo type = input ? session.GetInputTypeInfo(i) : session.GetOutputTypeInfo(i);
     const std::vector<int64_t> shape = type.GetTensorTypeAndShapeInfo().GetShape();
-    if (shape.empty()) return expected.front();
+    if (shape.empty()) {
+      if (input) return expected.front();
+      throw std::invalid_argument("the model's output '" + name +
+                                  "' does not state its shape; the manifest gives " +
+                                  shapeText(expected.front()));
+    }
     for (const std::vector<int64_t>& want : expected) {
       bool same = shape.size() == want.size();
       for (size_t d = 0; same && d < shape.size(); ++d) {

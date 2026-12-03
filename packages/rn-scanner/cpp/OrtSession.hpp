@@ -46,7 +46,7 @@ class OrtSession {
   /// @throws Ort::Exception if ONNX Runtime cannot load the model; std::invalid_argument for no
   ///         output, an empty or non-positive shape, fewer than 1 thread, or a model without a
   ///         tensor of the spec's names and shapes (a dimension the model leaves dynamic matches
-  ///         any size).
+  ///         any size; an output whose rank the model does not state matches none).
   OrtSession(const std::string& modelPath, Spec spec);
 
   OrtSession(const OrtSession&) = delete;
