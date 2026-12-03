@@ -276,17 +276,27 @@ export async function checkModelPackage(dir: string, options: CheckOptions = {})
   }
   line(smoke.pass, 4, 'smoke', smokeDetail + diagnosis)
 
-  // 5. Scenes with no page.
+  // 5. Scenes with no page. A failed run finds nothing, but it is not a correct "no page".
   let falsePositives = 0
+  let failed = 0
+  let firstError = ''
   for (let seed = EMPTY_SEEDS.first; seed < EMPTY_SEEDS.first + SCENES; seed++) {
-    if ((await pipeline.detect(renderScene(seed, 'empty').pixels)).found) falsePositives++
+    const r = await pipeline.detect(renderScene(seed, 'empty').pixels)
+    if (r.error) {
+      failed++
+      firstError ||= r.error
+    } else if (r.found) {
+      falsePositives++
+    }
   }
-  const emptyPass = falsePositives / SCENES <= EMPTY_LIMIT
+  const emptyPass = failed === 0 && falsePositives / SCENES <= EMPTY_LIMIT
   line(
     emptyPass,
     5,
     'empty',
-    `${falsePositives} of ${SCENES} scenes with no page found (limit ${EMPTY_LIMIT * 100} %)`,
+    `${falsePositives} of ${SCENES} scenes with no page found (limit ${EMPTY_LIMIT * 100} %)${
+      failed > 0 ? `; ${failed} runs failed, the first with: ${firstError}` : ''
+    }`,
   )
 
   // 6. The benchmark, in its own process (run.ts is a CLI).
@@ -305,7 +315,8 @@ export async function checkModelPackage(dir: string, options: CheckOptions = {})
       const proc = Bun.spawn(
         [
           process.execPath,
-          new URL('run.ts', import.meta.url).pathname,
+          // A path, not a URL's pathname: that keeps escapes such as %20 for a space.
+          join(import.meta.dir, 'run.ts'),
           '--provider',
           dir,
           ...run,
