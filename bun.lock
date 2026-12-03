@@ -31,6 +31,8 @@
         "rn-scanner": "workspace:*",
         "rn-scanner-model-docaligner-fastvit-t8": "workspace:*",
         "rn-scanner-model-docaligner-lcnet050": "workspace:*",
+        "rn-scanner-model-docaligner-lcnet100": "workspace:*",
+        "rn-scanner-model-makeacopy-docquad": "workspace:*",
       },
       "devDependencies": {
         "@types/react": "19.3.3",
@@ -43,6 +45,14 @@
     },
     "packages/models/docaligner-lcnet050": {
       "name": "rn-scanner-model-docaligner-lcnet050",
+      "version": "1.0.0",
+    },
+    "packages/models/docaligner-lcnet100": {
+      "name": "rn-scanner-model-docaligner-lcnet100",
+      "version": "1.0.0",
+    },
+    "packages/models/makeacopy-docquad": {
+      "name": "rn-scanner-model-makeacopy-docquad",
       "version": "1.0.0",
     },
     "packages/rn-scanner": {
@@ -960,6 +970,10 @@
     "rn-scanner-model-docaligner-fastvit-t8": ["rn-scanner-model-docaligner-fastvit-t8@workspace:packages/models/docaligner-fastvit-t8"],
 
     "rn-scanner-model-docaligner-lcnet050": ["rn-scanner-model-docaligner-lcnet050@workspace:packages/models/docaligner-lcnet050"],
+
+    "rn-scanner-model-docaligner-lcnet100": ["rn-scanner-model-docaligner-lcnet100@workspace:packages/models/docaligner-lcnet100"],
+
+    "rn-scanner-model-makeacopy-docquad": ["rn-scanner-model-makeacopy-docquad@workspace:packages/models/makeacopy-docquad"],
 
     "safe-buffer": ["safe-buffer@5.2.1", "", {}, "sha512-rp3So07KcdmmKbGvgaNxQSJr7bGVSVk5S9Eq1F+ppbRo70+YeaDxkw5Dd8NPN+GD6bjnYm2VuPuCXmpuYvmCXQ=="],
 

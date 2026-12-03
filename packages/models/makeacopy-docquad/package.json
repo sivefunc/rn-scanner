@@ -1,0 +1,23 @@
+{
+  "name": "rn-scanner-model-makeacopy-docquad",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MakeACopy DocQuadNet-256 document corner model (converted to ONNX) and its manifest, for rn-scanner.",
+  "license": "(MIT AND Apache-2.0)",
+  "type": "module",
+  "files": [
+    "manifest.json",
+    "docquadnet256.onnx",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "exports": {
+    "./manifest.json": "./manifest.json",
+    "./docquadnet256.onnx": "./docquadnet256.onnx"
+  },
+  "scripts": {
+    "fetch": "bun ../../../tools/benchmark/src/fetch.ts .",
+    "prepack": "bun ../../../tools/benchmark/src/fetch.ts ."
+  }
+}

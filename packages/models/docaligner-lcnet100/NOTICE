@@ -1,0 +1,16 @@
+rn-scanner-model-docaligner-lcnet100
+
+This package redistributes the model file lcnet100_h_e_bifpn_256_fp32.onnx from DocAligner
+by DocsaidLab (https://github.com/DocsaidLab/DocAligner), licensed under the Apache License,
+Version 2.0 (see LICENSE). The licensing of the weights is stated at
+https://docsaid.org/en/licensing.
+
+The file is redistributed unmodified. Its SHA-256 is recorded in manifest.json. It was obtained
+from the download link in docaligner/heatmap_reg/infer.py of the DocAligner repository at commit
+3275b0f07f8e99d8c01cb0774dea2549be1416b6.
+
+The training datasets listed in manifest.json (trainingData) are named as published by the
+DocAligner authors. Their own terms are not covered by the license of the weights.
+
+manifest.json, README.md and package.json are part of rn-scanner and licensed under the MIT License
+(see the LICENSE file at the root of the rn-scanner repository).

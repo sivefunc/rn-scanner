@@ -1,0 +1,35 @@
+{
+  "id": "makeacopy-docquad",
+  "version": "1.0.0",
+  "file": "docquadnet256.onnx",
+  "sha256": "f9c02f8f7950e22c4ef36836739ac4e38bb3284225ddb3f44b192eaed058d94c",
+  "url": "https://github.com/sivefunc/rn-scanner/releases/download/models-makeacopy-docquad-v1/docquadnet256.onnx",
+  "format": "onnx",
+  "license": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "source": "https://github.com/egdels/makeacopy/blob/961d5c94519551e635be9471cef8adf643745136/NOTICE"
+  },
+  "trainingData": "UVDoc, SmartDoc 2015 (sequence-disjoint split), CORD, DTD textures (research-use statement), per MakeACopy's training README and NOTICE (not covered by the weights license)",
+  "input": {
+    "name": "in0",
+    "width": 256,
+    "height": 256,
+    "layout": "NCHW",
+    "channels": "RGB",
+    "scale": 0.00392156862745098,
+    "mean": [0, 0, 0],
+    "std": [1, 1, 1],
+    "resize": "letterbox",
+    "pad": 0,
+    "crop": "visible-preview"
+  },
+  "output": {
+    "kind": "heatmap",
+    "name": "heatmap",
+    "shape": [4, 64, 64]
+  },
+  "decoder": {
+    "threshold": 0.1
+  }
+}

@@ -103,6 +103,10 @@ DocAligner's own post-processing, and the train/test overlap above.
 62 minutes (3,740 s of wall time, 6.7 frames/s) on an Apple M1 Pro (on AC power), most of it in JPEG decoding
 (`jpeg-js`) and the model.
 
+**Subsampled runs.** The committed SmartDoc summaries of `makeacopy-docquad` and
+`docaligner-lcnet100` come from `--every 10` (2,555 frames: frames 1, 11, 21, ... of each clip);
+`docaligner-fastvit-t8`'s from `--every 1`. Each summary records its `every`.
+
 ## Synthetic set
 
 Procedural scenes (`src/synthetic.ts`, the page's paper and layout in `src/paper.ts`, shared

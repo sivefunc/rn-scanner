@@ -83,10 +83,11 @@ jobs:
             bun run model:check "$dir"
           done
       # End to end with the DocAligner model through the web detector's code (engine.ts), on the
-      # fixture photo; and model:check's own test, which must fail a wrong manifest on that model.
+      # fixture photo; model:check's own test, which must fail a wrong manifest on that model; and
+      # the DocQuad model converted from NCNN, on a synthetic page.
       - run: >-
           bun test packages/rn-scanner/src/e2e.test.ts packages/rn-scanner/src/web/engine.test.ts
-          tools/benchmark/src/check.test.ts
+          tools/benchmark/src/check.test.ts tools/benchmark/src/docquad.test.ts
         env:
           REQUIRE_MODEL: '1'
       # The web detector's worker (one script with the core and ONNX Runtime Web), then the example
