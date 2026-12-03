@@ -110,8 +110,11 @@ export class ManifestError extends Error {
   }
 }
 
-/** `https://`, a host (with an optional port), then an optional path, query or fragment; no spaces. */
-const HTTPS_URL = /^https:\/\/[^\s/?#]+(?:[/?#]\S*)?$/
+/**
+ * `https://` (any case), an optional `user@`, a host that starts with a letter or digit (with an
+ * optional port), then an optional path, query or fragment; no spaces.
+ */
+const HTTPS_URL = /^https:\/\/(?:[^\s/?#@]+@)?[A-Za-z0-9][^\s/?#@]*(?:[/?#]\S*)?$/i
 
 /**
  * Validates parsed manifest JSON and returns it typed. Unknown fields are dropped.

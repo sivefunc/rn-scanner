@@ -75,6 +75,8 @@ describe('parseManifest', () => {
       ['url', 'http://example.com/model.onnx'],
       ['url', 'model.onnx'],
       ['url', 'https://'],
+      ['url', 'https://@'],
+      ['url', 'https://:443/model.onnx'],
       ['url', 'https://example.com/a model.onnx'],
       ['file', '../model.onnx'],
       ['file', 'models/model.onnx'],
