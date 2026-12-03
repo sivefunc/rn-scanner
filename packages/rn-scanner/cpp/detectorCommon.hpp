@@ -38,7 +38,7 @@ constexpr ::rnscanner::Rect kWholeImage{0.f, 0.f, 1.f, 1.f};
 /// Milliseconds since `start`, steady clock.
 double msSince(Clock::time_point start);
 
-/// Turns `out` into an error result in place; keeps its timings and frame.
+/// Turns `out` into an error result in place (`fallback` false); keeps its timings and frame.
 void setFailure(FrameResult& out, std::string message);
 
 /// A new error result for `frame` (by default a still image's: zeros).
@@ -98,7 +98,8 @@ FrameInfo frameInfoOf(const ::rnscanner::FrameMailbox::Slot& slot);
 /// size is `width` by `height`, turned upright by `rotation`. `quad` (TL, TR, BR, BL, normalized
 /// in the upright image) is reported only when `found`; metrics are measured against `bounds`
 /// (the visible region), photometrics on `luma` (stored orientation, same size, code range
-/// `range`) inside the quad's bounding box when found, else inside `bounds`. Clears `error`.
+/// `range`) inside the quad's bounding box when found, else inside `bounds`. Clears `error` and
+/// `fallback`.
 /// Allocation-free.
 void measureDetection(bool found, const ::rnscanner::Quad& quad, int width, int height,
                       ::rnscanner::Rotation rotation, const ::rnscanner::Rect& bounds,

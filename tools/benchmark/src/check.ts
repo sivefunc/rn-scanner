@@ -34,12 +34,12 @@ export const SCENES = 50
  * Highest median corner error of the smoke, in % of the image diagonal. The smoke catches a wrongly
  * filled manifest, not a less precise model: a swapped channel order or corner order gives about
  * 10 % or no page found, while a correctly set up model that is less precise than the default
- * (DocAligner LC050, 4.4 %) passes. Accuracy is compared on SmartDoc, in the providers matrix.
+ * (DocAligner PReg-LC050-XAtt, 4.4 %) passes. Accuracy is compared on SmartDoc, in the providers matrix.
  */
 export const SMOKE_LIMIT_PCT = 5
 /**
  * Highest share of the empty scenes where a quad may be found. Like the smoke, it catches a broken
- * setup rather than ranking models: DocAligner LC050, set up as its authors do, finds one in 12 %.
+ * setup rather than ranking models: DocAligner PReg-LC050-XAtt, set up as its authors do, finds one in 12 %.
  * The false-positive rate of each model is compared in the providers matrix.
  */
 export const EMPTY_LIMIT = 0.2

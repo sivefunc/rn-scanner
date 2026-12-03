@@ -1,0 +1,45 @@
+{
+  "machine": "Apple M1 Pro",
+  "os": "darwin 25.6.0",
+  "power": "Battery Power",
+  "runtime": "onnxruntime-web 1.31.1, wasm backend, 1 thread; Bun 1.4.5",
+  "frames": 40,
+  "models": {
+    "docaligner-fastvit-sa24": {
+      "fileBytes": 83084930,
+      "inferMs": {
+        "p50": 350.06,
+        "p95": 354.06
+      }
+    },
+    "docaligner-fastvit-t8": {
+      "fileBytes": 13167814,
+      "inferMs": {
+        "p50": 90.82,
+        "p95": 91.43
+      }
+    },
+    "docaligner-lcnet050": {
+      "fileBytes": 4911217,
+      "inferMs": {
+        "p50": 9.52,
+        "p95": 9.82
+      }
+    },
+    "docaligner-lcnet100": {
+      "fileBytes": 4767987,
+      "inferMs": {
+        "p50": 77.47,
+        "p95": 78.38
+      }
+    },
+    "makeacopy-docquad": {
+      "fileBytes": 12959073,
+      "inferMs": {
+        "p50": 70.83,
+        "p95": 71.22
+      }
+    }
+  },
+  "date": "2026-12-03"
+}

@@ -1,6 +1,6 @@
 export { createDocumentDetector, loadDetector } from './detector'
 export type { WebDocumentDetector, WebImage } from './detector.web'
-export type { DetectorOptions, WebFiles } from './detectorModel'
+export type { DetectorOptions, FallbackModel, WebFiles } from './detectorModel'
 export { ManifestError, type ModelManifest, parseManifest } from './manifest'
 export type { CaptureOptions, CaptureSettings, Page } from './capture'
 export { capturePage, pageFromImage, photoResolution } from './capture'

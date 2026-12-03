@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createDocumentDetector, type WebDocumentDetector } from './detector.web'
-import { type DetectorOptions, detectorModel } from './detectorModel'
+import { type DetectorOptions, detectorFallback, detectorModel } from './detectorModel'
 import type { ModelManifest } from './manifest'
 import { subscribeToResults } from './resultListeners'
 import type { FrameResult } from './types'
@@ -75,6 +75,7 @@ export function useDocumentDetector({
   modelPath,
   threads,
   web,
+  fallback,
 }: UseDocumentDetectorOptions): DocumentDetectorState {
   const detector = useMemo(() => createDocumentDetector(), [])
   const [result, setResult] = useState<FrameResult | null>(null)
@@ -86,11 +87,16 @@ export function useDocumentDetector({
     // Inside then(), so an invalid manifest becomes a rejection like a failed load.
     Promise.resolve()
       // Not after cleanup: `release` has run by then, and configuring would start a new worker.
-      .then(() =>
-        active
-          ? detector.configure(detectorModel(manifest, threads ? { threads } : {}), modelPath, web)
-          : undefined,
-      )
+      .then(() => {
+        if (!active) return undefined
+        const options = threads ? { threads } : {}
+        return detector.configure(
+          detectorModel(manifest, options),
+          modelPath,
+          web,
+          detectorFallback(fallback, options),
+        )
+      })
       .then(
         () => active && setError(null),
         (e: unknown) => active && setError(e instanceof Error ? e.message : String(e)),
@@ -100,7 +106,7 @@ export function useDocumentDetector({
       unsubscribe()
       detector.release()
     }
-  }, [detector, manifest, modelPath, threads, web])
+  }, [detector, manifest, modelPath, threads, web, fallback])
 
   // A ref callback with a cleanup (React 19): the feeding stops when the video goes away.
   const frameOutput = useCallback(

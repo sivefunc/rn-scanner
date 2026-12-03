@@ -25,6 +25,8 @@ jobs:
       - run: bun run lint
       - run: bun run check
       - run: bun run test
+      # docs/PROVIDERS.md and its charts against the committed benchmark results.
+      - run: bun run providers:report --check
   cpp:
     runs-on: ubuntu-latest
     steps:
@@ -76,9 +78,13 @@ jobs:
         with:
           path: packages/models/*/*.onnx
           key: models-${{ hashFiles('packages/models/*/manifest.json') }}
+      # FastViT-SA24 is skipped here: an 83 MB download for an optional model too slow for live
+      # preview on a budget phone. Check it by hand when its manifest changes
+      # (`bun run model:fetch packages/models/docaligner-fastvit-sa24` then `model:check`).
       - name: Fetch and check every model package
         run: |
           for dir in packages/models/*/; do
+            case "$dir" in *docaligner-fastvit-sa24/) continue ;; esac
             bun run model:fetch "$dir"
             bun run model:check "$dir"
           done

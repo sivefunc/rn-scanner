@@ -9,7 +9,7 @@ import {
   useFrameOutput,
 } from 'react-native-vision-camera'
 import { createDocumentDetector } from './detector'
-import { type DetectorOptions, detectorModel } from './detectorModel'
+import { type DetectorOptions, detectorFallback, detectorModel } from './detectorModel'
 import type { ModelManifest } from './manifest'
 import { subscribeToResults } from './resultListeners'
 import type { DocumentDetector, FrameResult } from './specs/DocumentDetector.nitro'
@@ -60,12 +60,17 @@ export function useDocumentDetector({
   manifest,
   modelPath,
   threads,
+  fallback,
 }: UseDocumentDetectorOptions): DocumentDetectorState {
   const detector = useMemo(() => createDocumentDetector(), [])
-  const start = useCallback(
-    () => detector.configure(detectorModel(manifest, threads ? { threads } : {}), modelPath),
-    [detector, manifest, modelPath, threads],
-  )
+  const start = useCallback(() => {
+    const options = threads ? { threads } : {}
+    return detector.configure(
+      detectorModel(manifest, options),
+      modelPath,
+      detectorFallback(fallback, options),
+    )
+  }, [detector, manifest, modelPath, threads, fallback])
   return { detector, ...useFrameDetector(detector, start) }
 }
 

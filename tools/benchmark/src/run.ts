@@ -6,15 +6,25 @@
 //     --smartdoc <dir> [--every N] --out <dir>
 //   bun run bench --provider packages/models/docaligner-fastvit-t8 --dataset synthetic \
 //     [--every N] --out <dir>
+//   bun run bench --provider packages/models/docaligner-fastvit-t8 --dataset sizes|cut --out <dir>
 
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { gzipSync } from 'node:zlib'
 import jpeg from 'jpeg-js'
-import { aggregate, cornerErrorPct, type FrameScore, jaccardSmartDoc, type Quad4 } from './metrics'
+import {
+  aggregate,
+  aggregateGroups,
+  cornerErrorPct,
+  type FrameScore,
+  type GroupAggregate,
+  jaccardSmartDoc,
+  type Quad4,
+} from './metrics'
 import { createBenchPipeline, type Pixels, RUNTIME } from './pipeline'
 import { loadSmartDoc } from './smartdoc'
+import { cutFrames, renderSweepFrame, sizesFrames, visibleShare } from './sweeps'
 import { drawScene, EMPTY_SEEDS, PAGE_SEEDS, renderScene } from './synthetic'
 
 /** One frame to measure: its pixels, and its document when it has one. */
@@ -26,6 +36,10 @@ interface BenchFrame {
   /** Size of the page in its own units, for the Jaccard index. */
   readonly docW: number
   readonly docH: number
+  /** Group of the `sizes` and `cut` datasets (see sweeps.ts); empty for the others. */
+  readonly group: string
+  /** Share of the page's area inside the frame (the `cut` dataset); null for the others. */
+  readonly visible: number | null
   pixels(): Promise<Pixels>
 }
 
@@ -33,7 +47,7 @@ interface BenchFrame {
 export interface BenchSummary {
   provider: string
   modelSha256: string
-  dataset: 'smartdoc15-ch1' | 'synthetic'
+  dataset: 'smartdoc15-ch1' | 'synthetic' | 'sizes' | 'cut'
   every: number
   frames: number
   found: number
@@ -41,6 +55,11 @@ export interface BenchSummary {
   meanJIByBackground: Record<string, number>
   cornerErrPct: { p50: number; p95: number }
   falsePositiveRate: number | null
+  /**
+   * `sizes` and `cut` only: per group (`<pose> <size>` or `<cut share> <size>`), its frames, how
+   * many were found and their mean JI; for `cut` also the mean share of the page inside the frame.
+   */
+  groups?: Record<string, GroupAggregate & { meanVisibleShare?: number }>
   trainingData: string
   runtime: string
   date: string
@@ -48,7 +67,8 @@ export interface BenchSummary {
 
 const USAGE = `Usage:
   bun run bench --provider <model package dir> --dataset smartdoc --smartdoc <dir> [--every N] --out <dir>
-  bun run bench --provider <model package dir> --dataset synthetic [--every N] --out <dir>`
+  bun run bench --provider <model package dir> --dataset synthetic [--every N] --out <dir>
+  bun run bench --provider <model package dir> --dataset sizes|cut --out <dir>`
 
 const { values: args } = parseArgs({
   options: {
@@ -94,7 +114,7 @@ switch (args.dataset) {
     if (!args.smartdoc) fail('--dataset smartdoc needs --smartdoc <dir>')
     dataset = 'smartdoc15-ch1'
     for await (const f of loadSmartDoc(resolve(args.smartdoc), every)) {
-      frames.push({ ...f, pixels: () => readJpeg(f.path) })
+      frames.push({ ...f, group: '', visible: null, pixels: () => readJpeg(f.path) })
     }
     break
   }
@@ -111,12 +131,34 @@ switch (args.dataset) {
           // The JI reference: the page's own rectangle at a height of 1000.
           docW: quad ? 1000 / params.aspect : 0,
           docH: 1000,
+          group: '',
+          visible: null,
           pixels: async () => renderScene(seed, kind).pixels,
         })
       }
     }
     add(PAGE_SEEDS.first, PAGE_SEEDS.count, 'page')
     add(EMPTY_SEEDS.first, EMPTY_SEEDS.count, 'empty')
+    break
+  }
+  case 'sizes':
+  case 'cut': {
+    if (every !== 1) fail(`--dataset ${args.dataset} has no --every`)
+    dataset = args.dataset
+    for (const f of dataset === 'sizes' ? sizesFrames() : cutFrames()) {
+      frames.push({
+        id: f.id,
+        background: f.params.background,
+        gt: f.quad,
+        // The JI reference: the whole page's rectangle at a height of 1000, also when part of it
+        // is outside the frame.
+        docW: 1000 / f.params.aspect,
+        docH: 1000,
+        group: f.group,
+        visible: dataset === 'cut' ? visibleShare(f.quad) : null,
+        pixels: async () => renderSweepFrame(f),
+      })
+    }
     break
   }
   default:
@@ -137,7 +179,7 @@ const fmt = (v: number | null | undefined, digits = 4) =>
 const rows: string[] = [
   'id,background,found,confidence,ji,cornerErrPct,coverage,brightness,sharpness,glare,inferMs',
 ]
-const scores: FrameScore[] = []
+const scores: (FrameScore & { group: string })[] = []
 const started = performance.now()
 let errors = 0
 for (const frame of frames) {
@@ -158,6 +200,7 @@ for (const frame of frames) {
     found: r.found,
     ji,
     cornerErrPct: err,
+    group: frame.group,
   })
   rows.push(
     [
@@ -190,6 +233,20 @@ const csvPath = join(outDir, `${manifest.id}-${dataset}.csv.gz`)
 writeFileSync(csvPath, gzipSync(`${rows.join('\n')}\n`))
 
 const round = (v: number) => (Number.isFinite(v) ? Number(v.toFixed(6)) : Number.NaN)
+
+/** The `groups` of the summary, rounded; with the mean visible share for `cut`. */
+function summarizeGroups(): NonNullable<BenchSummary['groups']> {
+  const out: NonNullable<BenchSummary['groups']> = {}
+  for (const [k, g] of Object.entries(aggregateGroups(scores))) {
+    const visible = frames.filter((f) => f.group === k && f.visible !== null)
+    out[k] = { frames: g.frames, found: g.found, meanJI: round(g.meanJI) }
+    if (visible.length > 0) {
+      const mean = visible.reduce((s, f) => s + (f.visible ?? 0), 0) / visible.length
+      out[k].meanVisibleShare = round(mean)
+    }
+  }
+  return out
+}
 const a = aggregate(scores)
 const summary: BenchSummary = {
   provider: manifest.id,
@@ -204,6 +261,7 @@ const summary: BenchSummary = {
   ),
   cornerErrPct: { p50: round(a.cornerErrPct.p50), p95: round(a.cornerErrPct.p95) },
   falsePositiveRate: a.falsePositiveRate === null ? null : round(a.falsePositiveRate),
+  ...(dataset === 'sizes' || dataset === 'cut' ? { groups: summarizeGroups() } : {}),
   trainingData: manifest.trainingData,
   runtime: RUNTIME,
   date: new Date().toISOString().slice(0, 10),

@@ -3,7 +3,7 @@
 
 import type { WebDocumentDetector, WebImage } from './detector.web'
 import { DEFAULT_REDETECT_MARGIN, findPageQuad, frameQuadToPhoto, type Size } from './logic'
-import type { CaptureOptions, CaptureSettings, Page } from './page'
+import { type CaptureOptions, type CaptureSettings, type Page, pageDetectorId } from './page'
 
 export type { CaptureOptions, CaptureSettings, Page } from './page'
 
@@ -50,12 +50,15 @@ export async function pageFromImage(
       ? { width: image.width, height: image.height }
       : { width: image.naturalWidth, height: image.naturalHeight }
   const live = options.live ? frameQuadToPhoto(options.live.quad, options.live.frame, size) : null
+  // Whether the detection that gave the quad came from the fallback model.
+  let byFallback = false
   const { quad, source } = await findPageQuad(
     options.redetect ?? 'around-live',
     options.margin ?? DEFAULT_REDETECT_MARGIN,
     live,
     async (crop) => {
       const r = await detector.detectImage(image, crop)
+      if (r.found) byFallback = r.fallback
       return r.found ? r.quad : null
     },
   )
@@ -73,7 +76,7 @@ export async function pageFromImage(
     croppedUri: URL.createObjectURL(cropped),
     quad,
     filter: options.filter,
-    detectorId: options.detectorId,
+    detectorId: pageDetectorId(options, source, byFallback),
     quadSource: source,
   }
 }

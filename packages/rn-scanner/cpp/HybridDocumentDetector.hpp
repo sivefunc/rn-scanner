@@ -12,6 +12,7 @@
 #include <string>
 #include <thread>
 
+#include "FallbackPolicy.hpp"
 #include "FrameMailbox.hpp"
 #include "HybridDocumentDetectorSpec.hpp"
 #include "LoadGate.hpp"
@@ -26,7 +27,9 @@ namespace margelo::nitro::rnscanner {
 /// Threading: every member may be called from any thread. `configure`, `detectImage` and
 /// `warpImage` run on Nitro's thread pool. Camera frames go from `enqueue` (camera thread) through
 /// a one-slot mailbox to a worker `std::thread`, started by `configure` and joined by `release` and
-/// the destructor. Detections hold a mutex, so they run one at a time over the model's tensors.
+/// the destructor. Detections hold a mutex, so they run one at a time over the models' tensors.
+/// With a fallback model, camera frames choose the model by a `FallbackPolicy` (under the same
+/// mutex); still images try the fallback when the main model finds nothing.
 /// Model loads are ordered by a `LoadGate`: only the newest `configure` commits, none after a
 /// `release`, and each commit or release swaps the model and starts or stops the worker as one
 /// step.
@@ -41,17 +44,20 @@ class HybridDocumentDetector : public HybridDocumentDetectorSpec {
   /// Version of the C++ core compiled into this module (`RNSCANNER_CORE_VERSION`).
   std::string getCoreVersion() override;
 
-  /// Loads `modelPath` with the tensors `model` describes, off the calling thread; replaces the
-  /// model loaded before, then starts the frame worker if it is not running. The promise rejects
-  /// with the reason when the model cannot be loaded (its tensors' fixed sizes must match
-  /// `model`), and without loading anything when a later `configure` or a `release` came first:
-  /// a model that finishes loading late never replaces a newer one. On a rejection the model
-  /// loaded before stays.
-  std::shared_ptr<Promise<void>> configure(const DetectorModel& model,
-                                           const std::string& modelPath) override;
+  /// Loads `modelPath` with the tensors `model` describes, and the fallback model when one is
+  /// given, off the calling thread; replaces the models loaded before, then starts the frame worker
+  /// if it is not running. The promise rejects with the reason when a model cannot be loaded (its
+  /// tensors' fixed sizes must match its description) or `afterMisses` is not a whole number from
+  /// 1, and without loading anything when a later `configure` or a `release` came first: models
+  /// that finish loading late never replace newer ones. On a rejection the models loaded before
+  /// stay.
+  std::shared_ptr<Promise<void>> configure(
+      const DetectorModel& model, const std::string& modelPath,
+      const std::optional<DetectorFallback>& fallback) override;
 
   /// Detects the document in an upright image, off the calling thread, feeding the model `crop`
-  /// (normalized, clamped to the image) or the whole image. Never rejects.
+  /// (normalized, clamped to the image) or the whole image; then the fallback model, if there is
+  /// one and the main model found nothing. Never rejects.
   std::shared_ptr<Promise<FrameResult>> detectImage(
       const std::shared_ptr<margelo::nitro::image::HybridImageSpec>& image,
       const std::optional<Rect>& crop) override;
@@ -75,8 +81,8 @@ class HybridDocumentDetector : public HybridDocumentDetectorSpec {
   /// non-finite value or a non-positive size (also once converted to float).
   void setVisibleRegion(const Rect& region) override;
 
-  /// Stops and joins the frame worker, then frees the model and its tensors. A `configure` still
-  /// loading then commits nothing.
+  /// Stops and joins the frame worker, then frees the models and their tensors. A `configure`
+  /// still loading then commits nothing.
   void release() override;
 
  private:
@@ -111,12 +117,21 @@ class HybridDocumentDetector : public HybridDocumentDetectorSpec {
     std::optional<::rnscanner::Rect> crop = std::nullopt;
   };
 
+  /// Loads one model (session and tensors) as `model` describes it. Throws when it cannot.
+  static std::unique_ptr<Model> load(const DetectorModel& model, const std::string& modelPath);
+
   FrameResult detect(margelo::nitro::image::HybridImageSpec& image,
                      const std::optional<Rect>& crop);
-  /// Runs the model and the measurements on `in`, writing every field of `out` but `frame`.
-  /// Locks `mutex_`. Allocation-free once `out.peaks` has a capacity of 4 (error results
-  /// allocate).
-  void analyze(const Input& in, FrameResult& out);
+  /// Runs the model or models and the measurements on `in`, writing every field of `out` but
+  /// `frame`. A camera frame (`cameraFrame`) picks the models by `policy_` and updates it; a still
+  /// image runs the fallback only when the main model finds nothing. Locks `mutex_`.
+  /// Allocation-free once `out.peaks` has a capacity of 4 (error results allocate).
+  void analyze(const Input& in, FrameResult& out, bool cameraFrame);
+  /// Preprocesses `in` for `model`, runs it and decodes its output into `d`, adding the time of
+  /// each step to `timings`. Under `mutex_`. Returns the error message when the run fails;
+  /// allocation-free otherwise.
+  static std::optional<std::string> run(Model& model, const Input& in, ::rnscanner::Detection& d,
+                                        DetectionTimings& timings);
   /// Under `loads_`: opens the mailbox and starts the worker unless it runs; on failure leaves
   /// both closed and throws.
   void startWorker();
@@ -124,8 +139,10 @@ class HybridDocumentDetector : public HybridDocumentDetectorSpec {
   void stopWorker();
   void runWorker();
 
-  std::mutex mutex_;  // guards model_ and the use of its tensors
+  std::mutex mutex_;  // guards model_, fallback_, policy_ and the use of the models' tensors
   std::unique_ptr<Model> model_;
+  std::unique_ptr<Model> fallback_;  // null without a fallback model
+  ::rnscanner::FallbackPolicy policy_;
 
   std::mutex settingsMutex_;  // guards onResult_ and visibleRegion_
   // A shared_ptr, so the worker takes a reference per frame without copying the function.

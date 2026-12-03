@@ -1,0 +1,85 @@
+{
+  "provider": "makeacopy-docquad",
+  "modelSha256": "f9c02f8f7950e22c4ef36836739ac4e38bb3284225ddb3f44b192eaed058d94c",
+  "dataset": "sizes",
+  "every": 1,
+  "frames": 375,
+  "found": 372,
+  "meanJI": 0.955937,
+  "meanJIByBackground": {
+    "checker": 0.947669,
+    "gradient": 0.956665,
+    "noise": 0.931801,
+    "wood": 0.974491
+  },
+  "cornerErrPct": {
+    "p50": 0.481847,
+    "p95": 3.670296
+  },
+  "falsePositiveRate": null,
+  "groups": {
+    "upright 0.2": {
+      "frames": 60,
+      "found": 60,
+      "meanJI": 0.9624
+    },
+    "upright 0.35": {
+      "frames": 60,
+      "found": 60,
+      "meanJI": 0.968733
+    },
+    "upright 0.5": {
+      "frames": 43,
+      "found": 43,
+      "meanJI": 0.97007
+    },
+    "upright 0.6": {
+      "frames": 43,
+      "found": 43,
+      "meanJI": 0.969021
+    },
+    "upright 0.7": {
+      "frames": 43,
+      "found": 43,
+      "meanJI": 0.930427
+    },
+    "upright 0.8": {
+      "frames": 28,
+      "found": 27,
+      "meanJI": 0.946165
+    },
+    "tilted 0.2": {
+      "frames": 20,
+      "found": 20,
+      "meanJI": 0.963789
+    },
+    "tilted 0.35": {
+      "frames": 20,
+      "found": 20,
+      "meanJI": 0.976319
+    },
+    "tilted 0.5": {
+      "frames": 17,
+      "found": 17,
+      "meanJI": 0.965181
+    },
+    "tilted 0.6": {
+      "frames": 17,
+      "found": 17,
+      "meanJI": 0.965403
+    },
+    "tilted 0.7": {
+      "frames": 17,
+      "found": 17,
+      "meanJI": 0.956103
+    },
+    "tilted 0.8": {
+      "frames": 7,
+      "found": 5,
+      "meanJI": 0.692937
+    }
+  },
+  "trainingData": "UVDoc, SmartDoc 2015 (sequence-disjoint split), CORD, DTD textures (research-use statement), per MakeACopy's training README and NOTICE (not covered by the weights license)",
+  "runtime": "onnxruntime-web 1.31.1, wasm backend, 1 thread; Bun 1.4.5",
+  "date": "2026-12-03"
+}

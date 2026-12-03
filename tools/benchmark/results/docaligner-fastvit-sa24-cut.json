@@ -1,0 +1,61 @@
+{
+  "provider": "docaligner-fastvit-sa24",
+  "modelSha256": "7f9f5a8935b2eb22b3ee0245d34996063f54562df390d34714af2d76928695bc",
+  "dataset": "cut",
+  "every": 1,
+  "frames": 114,
+  "found": 16,
+  "meanJI": 0.089128,
+  "meanJIByBackground": {
+    "checker": 0.085129,
+    "gradient": 0.194959,
+    "noise": 0,
+    "wood": 0.043397
+  },
+  "cornerErrPct": {
+    "p50": 5.790289,
+    "p95": 15.811827
+  },
+  "falsePositiveRate": null,
+  "groups": {
+    "0.15 0.2": {
+      "frames": 20,
+      "found": 1,
+      "meanJI": 0.040969,
+      "meanVisibleShare": 0.872733
+    },
+    "0.15 0.35": {
+      "frames": 20,
+      "found": 4,
+      "meanJI": 0.162556,
+      "meanVisibleShare": 0.872733
+    },
+    "0.15 0.5": {
+      "frames": 17,
+      "found": 4,
+      "meanJI": 0.186332,
+      "meanVisibleShare": 0.870262
+    },
+    "0.3 0.2": {
+      "frames": 20,
+      "found": 2,
+      "meanJI": 0.049742,
+      "meanVisibleShare": 0.712962
+    },
+    "0.3 0.35": {
+      "frames": 20,
+      "found": 4,
+      "meanJI": 0.071864,
+      "meanVisibleShare": 0.712962
+    },
+    "0.3 0.5": {
+      "frames": 17,
+      "found": 1,
+      "meanJI": 0.02884,
+      "meanVisibleShare": 0.711779
+    }
+  },
+  "trainingData": "SmartDoc 2015, MIDV-500/2019/2020, CORD, synthetic (per DocAligner docs; not covered by the weights license)",
+  "runtime": "onnxruntime-web 1.31.1, wasm backend, 1 thread; Bun 1.4.5",
+  "date": "2026-12-03"
+}

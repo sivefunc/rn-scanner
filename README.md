@@ -26,26 +26,26 @@ detection. Each platform runs the same C++ core and the same model by default.
 photo and compares its corners with the ones the web pipeline gives on desktop (largest difference
 1.2e-7 on Android and iOS, 8.9e-8 in Chromium).
 
-| Part                                   | Where                                                                          | State                                                                         |
-| -------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| C++ core: preprocess, decode, geometry | `cpp/core`                                                                     | Done. Host tests, sanitizers in CI                                            |
-| C++ core: photometrics, warp, enhance  | `cpp/core`                                                                     | Done                                                                          |
-| The same core as WebAssembly           | `cpp/core/wasm`, `packages/rn-scanner/src/web`                                 | Done. Same results as the native build (parity test)                          |
-| Model manifest and DocAligner package  | `packages/rn-scanner/src/manifest.ts`, `packages/models/docaligner-fastvit-t8` | Done. End-to-end test on a real photo                                         |
-| Decision layer (TypeScript)            | `packages/rn-scanner/src/logic`                                                | Done: stabilizer, quality, guidance, auto-capture, coordinates                |
-| Native module (Nitro, iOS and Android) | `packages/rn-scanner/cpp`, `android`, `ios`                                    | `detectImage`, `warpImage`, live frames (`useDocumentDetector`)               |
-| Scanner hook (headless)                | `packages/rn-scanner/src/useDocumentScanner.ts`                                | `useDocumentScanner`: quad in view pixels, guidance, auto-capture             |
-| Scanner view and capture               | `packages/rn-scanner/src/DocumentScannerView.tsx`, `capture.ts`                | `<DocumentScannerView>`: camera, overlay, auto-capture, straightened page     |
-| Replay source (no camera)              | `packages/rn-scanner/src/useReplaySource.ts`                                   | `useReplaySource`, `source={{ replay }}`: still images through the same steps |
-| Web                                    | `packages/rn-scanner/src/*.web.ts(x)`, `src/web`                               | Detector in a Web Worker (core in WebAssembly, ONNX Runtime Web), webcam view |
-| Apple Vision provider (iOS, opt-in)    | `packages/rn-scanner/ios`, `src/providers/appleVision.ts`                      | `useAppleVisionDetector`, `provider="apple-vision"`                           |
-| Benchmark, providers list, release     |                                                                                | Plan 3                                                                        |
+| Part                                                     | Where                                                           | State                                                                         |
+| -------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| C++ core: preprocess, decode, geometry                   | `cpp/core`                                                      | Done. Host tests, sanitizers in CI                                            |
+| C++ core: photometrics, warp, enhance                    | `cpp/core`                                                      | Done                                                                          |
+| The same core as WebAssembly                             | `cpp/core/wasm`, `packages/rn-scanner/src/web`                  | Done. Same results as the native build (parity test)                          |
+| Model manifest and model packages                        | `packages/rn-scanner/src/manifest.ts`, `packages/models/*`      | Done. End-to-end test on a real photo                                         |
+| Decision layer (TypeScript)                              | `packages/rn-scanner/src/logic`                                 | Done: stabilizer, quality, guidance, auto-capture, coordinates                |
+| Native module (Nitro, iOS and Android)                   | `packages/rn-scanner/cpp`, `android`, `ios`                     | `detectImage`, `warpImage`, live frames (`useDocumentDetector`)               |
+| Scanner hook (headless)                                  | `packages/rn-scanner/src/useDocumentScanner.ts`                 | `useDocumentScanner`: quad in view pixels, guidance, auto-capture             |
+| Scanner view and capture                                 | `packages/rn-scanner/src/DocumentScannerView.tsx`, `capture.ts` | `<DocumentScannerView>`: camera, overlay, auto-capture, straightened page     |
+| Replay source (no camera)                                | `packages/rn-scanner/src/useReplaySource.ts`                    | `useReplaySource`, `source={{ replay }}`: still images through the same steps |
+| Web                                                      | `packages/rn-scanner/src/*.web.ts(x)`, `src/web`                | Detector in a Web Worker (core in WebAssembly, ONNX Runtime Web), webcam view |
+| Apple Vision provider (iOS, opt-in)                      | `packages/rn-scanner/ios`, `src/providers/appleVision.ts`       | `useAppleVisionDetector`, `provider="apple-vision"`                           |
+| Benchmark, providers list (`docs/PROVIDERS.md`), release |                                                                 | Benchmark and providers page done; first release: plan 3                      |
 
 ## Install
 
 Nothing is on npm yet: use the packages from this repository (the example app links them as Bun
-workspaces). The library is `packages/rn-scanner`; a model comes in its own package, today
-`packages/models/docaligner-fastvit-t8`.
+workspaces). The library is `packages/rn-scanner`; a model comes in its own package. The default
+model is DocAligner FastViT-T8, `packages/models/docaligner-fastvit-t8` (see [Models](#models)).
 
 1. The library's peer dependencies (versions the example app uses):
 
@@ -138,19 +138,19 @@ itself that long after each capture. An automatic capture that fails is reported
 and re-arms by itself. `capture()` works while paused. Without the view, `useDocumentScanner`
 returns `pause()` for a page the app takes itself, and `reset()` to re-arm.
 
-| Prop                                  | Default                                                            | What it does                                                                                                |
-| ------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| `manifest`, `modelPath`               | required for the model                                             | The model's `manifest.json` and the path of its `.onnx` file (on the web, its URL)                          |
-| `provider`                            | `'model'`                                                          | `'apple-vision'`: Apple Vision instead of the model, iOS only; see [Apple Vision](#apple-vision-ios-opt-in) |
-| `source`                              | `'camera'`                                                         | `{ replay: images }`: still images instead of the camera, no permission (simulator, tests, demos)           |
-| `autoCapture`                         | `{ enabled: true, sensitivity: 0.7 }`                              | Sensitivity 0..1: the page must be held 2000 ms at 0, 600 ms at 1; `rearmAfterMs`: see above                |
-| `quality`                             | `'balanced'`                                                       | `'strict'`, `'permissive'`, or your own limits (`QualityThresholds`)                                        |
-| `filter`                              | `'color'`                                                          | The look of the page: `'color'`, `'gray'`, `'bw'`                                                           |
-| `capture`                             | `{ redetect: 'around-live', margin: 0.15, photoSize: 'document' }` | How a capture finds the page on the photo; see below                                                        |
-| `overlay`, `renderOverlay`            | the built-in overlay                                               | Colors and guidance texts of the built-in overlay, or a function that draws your own                        |
-| `onDetection`, `onCapture`, `onError` |                                                                    | Every scanner state; every auto-captured page; model, camera and capture errors                             |
-| `isActive`                            | `true`                                                             | `false` stops the camera, for example while the app shows a page                                            |
-| `web`                                 |                                                                    | Web only, required there: the WebAssembly files' URLs                                                       |
+| Prop                                  | Default                                                           | What it does                                                                                                |
+| ------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `manifest`, `modelPath`               | required for the model                                            | The model's `manifest.json` and the path of its `.onnx` file (on the web, its URL)                          |
+| `provider`                            | `'model'`                                                         | `'apple-vision'`: Apple Vision instead of the model, iOS only; see [Apple Vision](#apple-vision-ios-opt-in) |
+| `source`                              | `'camera'`                                                        | `{ replay: images }`: still images instead of the camera, no permission (simulator, tests, demos)           |
+| `autoCapture`                         | `{ enabled: true, sensitivity: 0.7 }`                             | Sensitivity 0..1: the page must be held 2000 ms at 0, 600 ms at 1; `rearmAfterMs`: see above                |
+| `quality`                             | `'balanced'`                                                      | `'strict'`, `'permissive'`, or your own limits (`QualityThresholds`)                                        |
+| `filter`                              | `'color'`                                                         | The look of the page: `'color'`, `'gray'`, `'bw'`                                                           |
+| `capture`                             | `{ redetect: 'around-live', margin: 0.2, photoSize: 'document' }` | How a capture finds the page on the photo; see below                                                        |
+| `overlay`, `renderOverlay`            | the built-in overlay                                              | Colors and guidance texts of the built-in overlay, or a function that draws your own                        |
+| `onDetection`, `onCapture`, `onError` |                                                                   | Every scanner state; every auto-captured page; model, camera and capture errors                             |
+| `isActive`                            | `true`                                                            | `false` stops the camera, for example while the app shows a page                                            |
+| `web`                                 |                                                                   | Web only, required there: the WebAssembly files' URLs                                                       |
 
 The library has no texts of its own: `overlay.guidance` maps each guidance (`'partial'`,
 `'too-dark'`, `'hold-still'`, ...) to the app's words, as `apps/example/src/ScannerScreen.tsx`
@@ -164,7 +164,7 @@ A capture takes a photo, finds the page on it again, straightens it and saves bo
 | Field       | Values                                                     | Default         |
 | ----------- | ---------------------------------------------------------- | --------------- |
 | `redetect`  | `'around-live'`, `'whole-photo'`, `'off'`                  | `'around-live'` |
-| `margin`    | fraction of the live quad's box added on each side         | 0.15            |
+| `margin`    | fraction of the live quad's box added on each side         | 0.2             |
 | `photoSize` | `'document'` (about 5 MP), `'max'`, or `{ width, height }` | `'document'`    |
 
 - `'around-live'` runs the model on the live quad's bounding box plus the margin, cut from the
@@ -177,6 +177,43 @@ A capture takes a photo, finds the page on it again, straightens it and saves bo
 - `'whole-photo'` searches only the whole photo; `'off'` skips the search and uses the live quad.
 - On the web the photo is the camera frame on show, so `photoSize` is ignored.
 
+### A fallback model (optional)
+
+A detector can hold a second model that runs when the main one finds nothing. It is off unless the
+app sets it, and no model is a built-in fallback:
+
+```tsx
+// Stable across renders: a new object reloads both models.
+const fallback = useMemo(
+  () => ({ manifest: FALLBACK_MANIFEST, modelPath: fallbackPath, afterMisses: 5 }),
+  [fallbackPath],
+)
+return <DocumentScannerView manifest={MANIFEST} modelPath={modelPath} fallback={fallback} />
+```
+
+The same `fallback` goes in the options of `useDocumentDetector` and `loadDetector` (type
+`FallbackModel`).
+
+- **Camera frames.** After `afterMisses` frames in a row (default 5) on which the main model finds
+  nothing, the fallback runs on the same frame. If it finds the page, it keeps the next frames; the
+  main model gets one frame back every `afterMisses + 1`, and all of them again as soon as it finds
+  the page. When the fallback loses the page, the main model takes over.
+- **Still images** (`detectImage`, so also the capture's search on the photo and replay sources):
+  the fallback runs when the main model finds nothing.
+- **Which model answered:** `FrameResult.fallback` is true for the fallback's results, and a page
+  it found gets its `detectorId`. iOS, Android and the web follow the same rule (one state machine,
+  `src/logic/fallback.ts` and `cpp/FallbackPolicy.hpp`, tested on the same cases).
+
+What it costs:
+
+- **Memory:** both models are loaded when the detector is configured, as two ONNX Runtime sessions,
+  so the app holds the second model's weights and tensors for as long as the detector lives (the
+  model files are 4.8 MB to 13 MB). Not measured on a device with two models yet.
+- **Time:** with no page in view the fallback runs, after the main model, on one frame in
+  `afterMisses`, which then runs both models. While the fallback holds the page, one frame
+  in `afterMisses + 1` runs both models. A still image where the main model finds nothing runs both.
+  `timings` adds up both models' steps when both ran.
+
 ### Apple Vision (iOS, opt-in)
 
 On iOS the detector can be Apple's `VNDetectDocumentSegmentationRequest` instead of the model:
@@ -186,9 +223,9 @@ hook (pass its `detector` to `useDocumentScanner`). It needs no bundled model; `
 a page does not scan the same on iOS as on Android and the web. It throws on Android and the web.
 
 What differs in its results: `confidence` is Vision's single score for the page (`peaks` repeats
-it), a page counts as found from `minConfidence` (default 0.5, `DEFAULT_MIN_CONFIDENCE`, a value of
-ours: Apple documents no threshold). Like the built-in model, Vision names corners by their place in
-the image, so a page upside down in the image comes out upside down. Metrics, photometrics, the warp and
+it), a page counts as found from `minConfidence` (default 0.8, `DEFAULT_MIN_CONFIDENCE`, a value of
+ours, measured on macOS: Apple documents no threshold). Like the built-in model, Vision names
+corners by their place in the image, so a page upside down in the image comes out upside down. Metrics, photometrics, the warp and
 capture are the same code as the model's. Pages get the `detectorId` `'apple-vision'`.
 
 The iOS simulator cannot show it working: there Vision's document request runs on the CPU only and
@@ -312,6 +349,30 @@ The API is the one of iOS and Android, with these differences:
   localhost.
 - `detectImage` and replay sources take an `ImageBitmap` or an `<img>`. Captured pages are JPEG
   object URLs (`blob:`); the photo is the camera frame on show, so `photoSize` is ignored.
+
+## Models
+
+A model is a package with its manifest; the `.onnx` file is downloaded from the manifest's `url` and
+checked by sha256. The detector takes any of them, and every one runs the same way on iOS, Android
+and the web. [docs/PROVIDERS.md](docs/PROVIDERS.md) compares them: accuracy on SmartDoc 2015 and
+synthetic scenes (also with large pages and pages cut by the frame), speed and memory on a budget
+Android phone, licenses and training data. It is generated from `tools/benchmark/results/` (see
+`tools/benchmark/README.md`).
+
+| Package                                                              | Output    | Role                           |
+| -------------------------------------------------------------------- | --------- | ------------------------------ |
+| [`docaligner-fastvit-t8`](packages/models/docaligner-fastvit-t8)     | `heatmap` | Default                        |
+| [`docaligner-lcnet100`](packages/models/docaligner-lcnet100)         | `heatmap` | Optional                       |
+| [`docaligner-fastvit-sa24`](packages/models/docaligner-fastvit-sa24) | `heatmap` | Optional; still images (heavy) |
+| [`docaligner-lcnet050`](packages/models/docaligner-lcnet050)         | `coords`  | Optional                       |
+| [`makeacopy-docquad`](packages/models/makeacopy-docquad)             | `heatmap` | Optional                       |
+
+On 2026-12-02 DocAligner LCNet-100 was the default for part of a day, then FastViT-T8 again
+(maintainer decisions). FastViT-T8 finds the page in the one real photo of the tests
+(`packages/rn-scanner/fixtures/notebook-on-desk.jpg`, an open notebook) and LCNet-100 does not;
+and on the budget Android phone of `tools/benchmark/results/device/`, LCNet-100's inference is
+slower (median 120 ms against 111 ms) and the app's memory (PSS) larger. On the synthetic set
+LCNet-100 finds more pages (934 of 1000 against 851), and on SmartDoc 2015 the two are level.
 
 ## How detection works
 

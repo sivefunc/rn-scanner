@@ -3,6 +3,7 @@
 // WebAssembly core. No DOM and no ONNX Runtime import: the worker (worker.ts) reads the pixels
 // and runs the model, and tests run this in Bun on the fixture photo.
 
+import { createFallbackPolicy } from '../logic/fallback'
 import { EDGE_MARGIN } from '../logic/measure'
 import type {
   Detection,
@@ -44,7 +45,7 @@ export function outputNames(model: DetectorModel): string[] {
     : [model.outputName, model.presenceName]
 }
 
-/** The detection pipeline for one model. Calls run one at a time (see `createEngine`). */
+/** The detection pipeline of a model, and of its fallback if any. Calls run one at a time (see `createEngine`). */
 export interface Engine {
   /**
    * `detectImage` of the native detector: the model sees `crop` (default the whole image);
@@ -102,6 +103,7 @@ export function failure(error: string, frame: FrameInfo, timings = NO_TIMINGS): 
     photo: { brightness: 0, glare: 0, sharpness: 0 },
     metrics: null,
     frame,
+    fallback: false,
   }
 }
 
@@ -190,16 +192,51 @@ export function checkModelShapes(
   for (const o of expected.outputs) check('output', outputs, o.name, o.shapes)
 }
 
+/** A second model for `createEngine` (see `FallbackModel`). */
+export interface EngineFallback {
+  /** What the fallback model expects. */
+  readonly model: DetectorModel
+  /** Runs it. */
+  readonly run: RunModel
+  /** Camera frames in a row on which the main model finds nothing before the fallback runs. */
+  readonly afterMisses: number
+}
+
+/** Time spent in each step, summed over the models that ran on one image. */
+type Timings = { preprocessMs: number; inferMs: number; decodeMs: number }
+
+/** A model of an engine: what it expects, how to run it, and its input tensor's shape. */
+interface Pipe {
+  readonly model: DetectorModel
+  readonly run: RunModel
+  readonly dims: number[]
+}
+
 /**
- * The pipeline of `model` on `core`, with `run` as the model. Use one engine from one thread;
- * the caller runs one detection at a time (the core's buffers are shared between calls).
+ * The pipeline of `model` on `core`, with `run` as the model, and `fallback` as a second model
+ * when given: camera frames pick the model by the same `FallbackPolicy` as the native detector
+ * (HybridDocumentDetector.cpp `analyze`), still images try the fallback when the main model finds
+ * nothing. Use one engine from one thread; the caller runs one detection at a time (the core's
+ * buffers are shared between calls).
  */
-export function createEngine(core: Core, model: DetectorModel, run: RunModel): Engine {
-  const { input } = model
-  const dims = modelShapes(model).input
+export function createEngine(
+  core: Core,
+  model: DetectorModel,
+  run: RunModel,
+  fallback?: EngineFallback,
+): Engine {
+  const pipe = (m: DetectorModel, r: RunModel): Pipe => ({
+    model: m,
+    run: r,
+    dims: modelShapes(m).input,
+  })
+  const main = pipe(model, run)
+  const second = fallback ? pipe(fallback.model, fallback.run) : null
+  const policy = fallback ? createFallbackPolicy(fallback.afterMisses) : null
 
   /** The model's outputs to a detection, by output kind. Throws when an output is missing. */
   const decode = (
+    m: DetectorModel,
     outputs: Readonly<Record<string, Float32Array>>,
     transform: InputTransform,
   ): Detection => {
@@ -208,25 +245,49 @@ export function createEngine(core: Core, model: DetectorModel, run: RunModel): E
       if (!data) throw new Error(`the model returned no output '${name}'`)
       return data
     }
-    const corners = tensor(model.outputName)
-    if (model.outputKind === 'heatmap') {
-      return core.decodeHeatmaps(
-        corners,
-        model.outputHeight,
-        model.outputWidth,
-        model.threshold,
-        transform,
-      )
+    const corners = tensor(m.outputName)
+    if (m.outputKind === 'heatmap') {
+      return core.decodeHeatmaps(corners, m.outputHeight, m.outputWidth, m.threshold, transform)
     }
-    const presence = model.presenceName === undefined ? null : (tensor(model.presenceName)[0] ?? 0)
-    return core.decodeCoords(
-      corners,
-      presence,
-      model.threshold,
-      model.cornerOrder,
-      model.yx,
-      transform,
-    )
+    const presence = m.presenceName === undefined ? null : (tensor(m.presenceName)[0] ?? 0)
+    return core.decodeCoords(corners, presence, m.threshold, m.cornerOrder, m.yx, transform)
+  }
+
+  /**
+   * One model on `image` (`run` of the native detector): adds the time of each step to `timings`
+   * and resolves to the detection, or to the error message.
+   */
+  const detectWith = async (
+    pipe: Pipe,
+    image: Pixels,
+    bounds: Rect,
+    crop: Rect | undefined,
+    timings: Timings,
+  ): Promise<Detection | string> => {
+    const { data, width, height } = image
+    let start = performance.now()
+    const fed = crop ?? (pipe.model.cropToVisibleRegion ? bounds : WHOLE)
+    const { tensor, transform } = core.preprocessRgba(data, width, height, pipe.model.input, fed)
+    timings.preprocessMs += performance.now() - start
+
+    start = performance.now()
+    let outputs: Readonly<Record<string, Float32Array>>
+    try {
+      outputs = await pipe.run(tensor, pipe.dims)
+    } catch (e) {
+      timings.inferMs += performance.now() - start
+      return `ONNX Runtime: ${e instanceof Error ? e.message : String(e)}`
+    }
+    timings.inferMs += performance.now() - start
+
+    start = performance.now()
+    try {
+      return decode(pipe.model, outputs, transform)
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e)
+    } finally {
+      timings.decodeMs += performance.now() - start
+    }
   }
 
   /** `analyze` of the native detector: `bounds` is what the user sees, `crop` what the model sees. */
@@ -235,34 +296,25 @@ export function createEngine(core: Core, model: DetectorModel, run: RunModel): E
     bounds: Rect,
     crop: Rect | undefined,
     frame: FrameInfo,
+    cameraFrame: boolean,
   ): Promise<FrameResult> => {
     const { data, width, height } = image
-    let start = performance.now()
-    const fed = crop ?? (model.cropToVisibleRegion ? bounds : WHOLE)
-    const { tensor, transform } = core.preprocessRgba(data, width, height, input, fed)
-    const preprocessMs = performance.now() - start
-
-    start = performance.now()
-    let outputs: Readonly<Record<string, Float32Array>>
-    try {
-      outputs = await run(tensor, dims)
-    } catch (e) {
-      const inferMs = performance.now() - start
-      const message = e instanceof Error ? e.message : String(e)
-      return failure(`ONNX Runtime: ${message}`, frame, { preprocessMs, inferMs, decodeMs: 0 })
+    const timings: Timings = { preprocessMs: 0, inferMs: 0, decodeMs: 0 }
+    // Camera frames go where the policy says; a still image starts with the main model. A failed
+    // run leaves the policy as it was.
+    let byFallback = second !== null && policy !== null && cameraFrame && policy.onFallback
+    let d = await detectWith(byFallback && second ? second : main, image, bounds, crop, timings)
+    if (typeof d === 'string') return failure(d, frame, timings)
+    if (byFallback) {
+      policy?.fallback(d.found)
+    } else if (second && policy && (cameraFrame ? policy.main(d.found) : !d.found)) {
+      // The fallback on the same image; its detection is the result.
+      const other = await detectWith(second, image, bounds, crop, timings)
+      if (cameraFrame) policy.fallback(typeof other !== 'string' && other.found)
+      if (typeof other === 'string') return failure(other, frame, timings)
+      d = other
+      byFallback = true
     }
-    const inferMs = performance.now() - start
-
-    start = performance.now()
-    let d: Detection
-    try {
-      d = decode(outputs, transform)
-    } catch (e) {
-      const decodeMs = performance.now() - start
-      const message = e instanceof Error ? e.message : String(e)
-      return failure(message, frame, { preprocessMs, inferMs, decodeMs })
-    }
-    const decodeMs = performance.now() - start
 
     // The pixels the quality checks are about: the page when one was found, else what the user
     // sees.
@@ -273,10 +325,11 @@ export function createEngine(core: Core, model: DetectorModel, run: RunModel): E
       quad: d.found ? d.quad : null,
       confidence: d.confidence,
       peaks: [...d.peaks],
-      timings: { preprocessMs, inferMs, decodeMs },
+      timings,
       metrics: d.found ? core.measureQuad(d.quad, width / height, EDGE_MARGIN, bounds) : null,
       photo: core.measureLuma(data, width, height, region),
       frame,
+      fallback: byFallback,
     }
   }
 
@@ -298,7 +351,7 @@ export function createEngine(core: Core, model: DetectorModel, run: RunModel): E
           return Promise.resolve(failure('the crop does not overlap the image', frame))
         }
       }
-      return analyze(image, WHOLE, fed, frame)
+      return analyze(image, WHOLE, fed, frame, false)
     },
 
     detectFrame(image, visible, timestampMs) {
@@ -309,7 +362,7 @@ export function createEngine(core: Core, model: DetectorModel, run: RunModel): E
         rotation: 0,
         mirrored: false,
       }
-      return analyze(image, visible, undefined, frame)
+      return analyze(image, visible, undefined, frame, true)
     },
 
     warpImage(image, quad, filter) {

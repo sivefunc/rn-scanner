@@ -1,5 +1,5 @@
 # Host tests of the native module's platform-free code (the frame adapter, the Apple Vision corner
-# conversion, the frame mailbox and load gate), against the C++ core.
+# conversion, the frame mailbox, load gate and fallback policy), against the C++ core.
 # Built on its own, like the core: cmake -S packages/rn-scanner/cpp/tests -B build-native.
 cmake_minimum_required(VERSION 3.21)
 project(rnscanner_native_tests LANGUAGES CXX)
@@ -24,6 +24,7 @@ FetchContent_MakeAvailable(doctest)
 add_executable(
   rnscanner_native_tests
   ../../../../cpp/core/tests/main.cpp frameAdapter_test.cpp visionQuad_test.cpp lifecycle_test.cpp
+  fallbackPolicy_test.cpp
   ../frameAdapter.cpp ../visionQuad.cpp ../FrameMailbox.cpp)
 target_include_directories(rnscanner_native_tests PRIVATE ..)
 target_include_directories(rnscanner_native_tests SYSTEM PRIVATE ${doctest_SOURCE_DIR})
@@ -53,4 +54,13 @@ if(APPLE)
                                    "-framework CoreVideo" "-framework CoreGraphics"
                                    "-framework ImageIO")
   add_test(NAME rnscanner_vision_tests COMMAND rnscanner_vision_tests)
+
+  # Not a test: Apple Vision over a list of images, for the calibration of its confidence threshold
+  # (tools/benchmark/src/calibrate.ts --vision). See vision_bench.mm.
+  add_executable(vision_bench vision_bench.mm ../../ios/visionRunner.mm ../visionQuad.cpp)
+  target_include_directories(vision_bench PRIVATE .. ../../ios)
+  target_compile_options(vision_bench PRIVATE -fobjc-arc -Wall -Wextra -Werror)
+  target_link_libraries(
+    vision_bench PRIVATE rnscanner_core "-framework Foundation" "-framework Vision"
+                         "-framework CoreVideo" "-framework CoreGraphics" "-framework ImageIO")
 endif()

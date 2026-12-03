@@ -229,3 +229,37 @@ export function aggregate(rows: readonly FrameScore[]): Aggregate {
       empty.length === 0 ? null : empty.filter((r) => r.found).length / empty.length,
   }
 }
+
+/** What `aggregateGroups` computes for one group of frames. */
+export interface GroupAggregate {
+  /** Frames with a document in the group. */
+  frames: number
+  /** Of those, frames where the detector reported a quad. */
+  found: number
+  /** Mean JI over the group's frames, a frame without a quad counting 0. */
+  meanJI: number
+}
+
+/**
+ * `found` and mean JI per group (the `sizes` and `cut` datasets report one per page size and pose
+ * or cut share), in the order the groups first appear. Frames with no document are left out.
+ */
+export function aggregateGroups(
+  rows: readonly (FrameScore & { readonly group: string })[],
+): Record<string, GroupAggregate> {
+  const out = new Map<string, { frames: number; found: number; jiSum: number }>()
+  for (const r of rows) {
+    if (!r.hasDocument) continue
+    const g = out.get(r.group) ?? { frames: 0, found: 0, jiSum: 0 }
+    g.frames++
+    if (r.found) g.found++
+    g.jiSum += r.ji ?? 0
+    out.set(r.group, g)
+  }
+  return Object.fromEntries(
+    [...out.entries()].map(([k, g]) => [
+      k,
+      { frames: g.frames, found: g.found, meanJI: g.jiSum / g.frames },
+    ]),
+  )
+}

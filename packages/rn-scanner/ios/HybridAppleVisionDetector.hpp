@@ -64,8 +64,9 @@ class HybridAppleVisionDetector : public HybridAppleVisionDetectorSpec {
   void stopWorker();
   void runWorker();
 
-  // Read by the worker for every frame and by detectImage; 0.5 until `start`.
-  std::atomic<float> minConfidence_{0.5f};
+  // Read by the worker for every frame and by detectImage; until `start`, DEFAULT_MIN_CONFIDENCE
+  // of src/providers/appleVision.ts (tools/benchmark/results/calibration.json, measured on macOS).
+  std::atomic<float> minConfidence_{0.8f};
 
   std::mutex settingsMutex_;  // guards onResult_ and visibleRegion_
   // A shared_ptr, so the worker takes a reference per frame without copying the function.

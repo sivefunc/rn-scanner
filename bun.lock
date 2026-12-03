@@ -39,6 +39,10 @@
         "typescript": "6.0.3",
       },
     },
+    "packages/models/docaligner-fastvit-sa24": {
+      "name": "rn-scanner-model-docaligner-fastvit-sa24",
+      "version": "1.0.0",
+    },
     "packages/models/docaligner-fastvit-t8": {
       "name": "rn-scanner-model-docaligner-fastvit-t8",
       "version": "1.0.0",
@@ -966,6 +970,8 @@
     "rn-scanner-benchmark": ["rn-scanner-benchmark@workspace:tools/benchmark"],
 
     "rn-scanner-example": ["rn-scanner-example@workspace:apps/example"],
+
+    "rn-scanner-model-docaligner-fastvit-sa24": ["rn-scanner-model-docaligner-fastvit-sa24@workspace:packages/models/docaligner-fastvit-sa24"],
 
     "rn-scanner-model-docaligner-fastvit-t8": ["rn-scanner-model-docaligner-fastvit-t8@workspace:packages/models/docaligner-fastvit-t8"],
 

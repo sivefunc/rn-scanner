@@ -29,6 +29,10 @@ bun run bench --provider packages/models/docaligner-fastvit-t8 --dataset smartdo
 # The synthetic set: 1000 scenes with a page and 200 with no document.
 bun run bench --provider packages/models/docaligner-fastvit-t8 --dataset synthetic \
   [--every N] --out <dir>
+
+# Large pages (375 scenes) and pages cut by the frame (114 scenes); see "Sizes and cut" below.
+bun run bench --provider packages/models/docaligner-fastvit-t8 --dataset sizes --out <dir>
+bun run bench --provider packages/models/docaligner-fastvit-t8 --dataset cut --out <dir>
 ```
 
 - `--provider`: the model package's folder (its `manifest.json` and model file). The file's
@@ -45,10 +49,13 @@ Outputs:
   Empty cells are values that do not apply (no quad, no document).
 - `results/<provider>-<dataset>.json`, the summary (committed): `frames`, `found`, `meanJI`,
   `meanJIByBackground`, `cornerErrPct` (p50, p95), `falsePositiveRate`, the model's sha256 and
-  training data, the runtime and the date.
+  training data, the runtime and the date. `sizes` and `cut` add `groups`: per page size and pose
+  (or cut share), `frames`, `found` and `meanJI`, and for `cut` `meanVisibleShare`, the mean share
+  of the page's area inside the frame.
 
 The tests (`bun test tools/benchmark`) cover the metrics, the SmartDoc parser, the synthetic
-scenes and `model:check`'s verdicts; they do not need the dataset. One `model:check` test runs T8
+scenes, the `sizes` and `cut` scenes, `model:check`'s verdicts and that `docs/PROVIDERS.md` is up to
+date; they do not need the dataset. One `model:check` test runs T8
 and is skipped without the model file and `bun run wasm:build`.
 
 `bun run model:fetch <model package>` and `bun run model:check <model package>` (`src/fetch.ts`,
@@ -103,8 +110,8 @@ DocAligner's own post-processing, and the train/test overlap above.
 62 minutes (3,740 s of wall time, 6.7 frames/s) on an Apple M1 Pro (on AC power), most of it in JPEG decoding
 (`jpeg-js`) and the model.
 
-**Subsampled runs.** The committed SmartDoc summaries of `makeacopy-docquad` and
-`docaligner-lcnet100` come from `--every 10` (2,555 frames: frames 1, 11, 21, ... of each clip);
+**Subsampled runs.** The committed SmartDoc summaries of `makeacopy-docquad`,
+`docaligner-lcnet100`, `docaligner-lcnet050` and `docaligner-fastvit-sa24` come from `--every 10` (2,555 frames: frames 1, 11, 21, ... of each clip);
 `docaligner-fastvit-t8`'s from `--every 1`. Each summary records its `every`.
 
 ## Synthetic set
@@ -144,3 +151,122 @@ them. They are drawn to look like a phone photo of a printed page.
 **Run time.** The full synthetic set (1200 scenes) of `docaligner-fastvit-t8` took 23 minutes
 (1,380 s of wall time, 0.87 scenes/s) on the same machine (on AC power); drawing a scene (1 to
 2 s) takes longer than the model.
+
+## Sizes and cut
+
+Two datasets made of the synthetic scenes with the page's geometry fixed (`src/sweeps.ts`,
+`Placement` in `src/synthetic.ts`). A seed keeps its page proportions, background, paper, light and
+camera at every placement, so within a dataset only the page's size or position changes.
+
+- `sizes`: seeds 0 to 79, the page centered at 0.2, 0.35, 0.5, 0.6, 0.7 and 0.8 of the frame's
+  area. Seeds 0 to 59 are upright (turned 3 degrees, or 183 for seeds 30 to 59, and tilted 5);
+  seeds 60 to 79 are tilted 20 degrees (turned 3). A page whose bounding box is larger than the
+  frame at a size (the 3:1 receipt from 0.5 up) is left out there: 375 scenes, from 80 at 0.2 to 35
+  at 0.8. SmartDoc has few close frames, and the synthetic set
+  spreads its sizes over 0.08 to 0.92 with everything else changing too, so neither isolates the
+  page's size.
+- `cut`: seeds 80 to 99, upright, the page at 0.2, 0.35 and 0.5 of the frame with 15 % or 30 % of its
+  bounding box's width or height beyond one side of the frame (left, top, right, bottom by seed):
+  114 scenes. JI is taken against the whole page, so it stays below the share in view.
+
+## Speed on a computer
+
+`src/speed.ts` times the inference of every model package on the same 40 synthetic scenes, the
+models taking turns on each one, and writes `results/speed-<name>.json` (the CPU, the power source
+on macOS, the file sizes, p50 and p95 of inference). These are computer timings; the providers page
+shows them only as a ratio to the default model, for models with no phone run.
+
+```sh
+bun tools/benchmark/src/speed.ts --name mac
+```
+
+## Providers page
+
+`bun run providers:report` writes `docs/PROVIDERS.md` and its charts (`docs/providers-sizes.svg`,
+`docs/providers-cut.svg`) from `results/`, the model manifests, `models.json` (names, file source,
+training-data notes and the authors' published numbers) and `third-party.json` (scanners outside
+the repository, with sources). `--check` exits 1 when a committed file differs; CI runs it. After a
+new result, run it and commit the page with the result.
+
+## Calibration
+
+The quality presets (`QUALITY_PRESETS`), the margin of the `around-live` redetection
+(`DEFAULT_REDETECT_MARGIN`) and Apple Vision's default confidence (`DEFAULT_MIN_CONFIDENCE`) come
+from `results/calibration.json`, which `src/calibrate.ts` writes from the default model's runs.
+The JSON keeps, for every value, its rule, the bin it comes from and the full bin tables. Not every
+calibrated value is adopted (see `QUALITY_PRESETS`); `maxCoverage` is not calibrated here but set
+to 0.6 in every preset (`MAX_COVERAGE`, maintainer decision of 2026-12-02), from the sweep of
+large pages that is now the `sizes` dataset (`results/*-sizes.json`).
+
+```sh
+# 1. The per-frame CSVs of the default model, as above (SmartDoc with --every 1).
+# 2. The redetection margins on SmartDoc (one in 10 frames; --shard i/n splits it over processes).
+bun tools/benchmark/src/margins.ts --provider packages/models/docaligner-fastvit-t8 \
+  --smartdoc <dir> --out <dir> [--shard i/n]
+# 3. Apple Vision, macOS only: the synthetic scenes as PNG files, then the runner (built by
+#    `bun run native:test`) over them and over one in 10 SmartDoc frames.
+bun tools/benchmark/src/scenes.ts --out <png dir> [--shard i/n]
+ls <png dir>/*.png | build-native/vision_bench > vision-synthetic.jsonl
+<list of SmartDoc frames> | build-native/vision_bench > vision-smartdoc.jsonl
+# 4. The calibration.
+bun tools/benchmark/src/calibrate.ts --smartdoc <dir> \
+  --smartdoc-csv <out>/docaligner-fastvit-t8-smartdoc15-ch1.csv.gz \
+  --synthetic-csv <out>/docaligner-fastvit-t8-synthetic.csv.gz \
+  --margins <margins csv> [--margins ...] --vision vision-synthetic.jsonl --vision vision-smartdoc.jsonl
+```
+
+Rules (`src/calibrate.ts`):
+
+- A threshold is read from bins of the measurement it is about: 0.05 wide for coverage and
+  brightness, 5 degrees for the angle, 50 squared luma levels for the sharpness. A bin counts when
+  it has at least 100 frames; its statistic is the median JI of its frames, a missed page counting
+  as 0. A preset asks a median JI of 0.95 (`balanced`), 0.98 (`strict`) or 0.90 (`permissive`).
+- `minCoverage`: the lower edge of the smallest coverage bin that meets the preset's JI, on
+  SmartDoc and on the synthetic set (the larger of the two). `maxCoverage`: the upper edge of the
+  largest such bin, synthetic set only (SmartDoc has few close frames). Coverage and angle are
+  those of the annotated quad, so a frame the detector missed still falls in its bin.
+- `maxAngleDevDeg`, `minBrightness`, `minSharpness`: the same rule on the synthetic set, whose
+  tilt, exposure and blur sweep them. Brightness and sharpness are the benchmark's measurements.
+- Glare is not calibrated: neither dataset has glare.
+- When no bin meets a rule, the value is not calibrated and the source keeps its value; the JSON
+  says "no bin met the rule". `limitedBy: "data"` marks a value set where the bins with enough
+  frames stop, not by a bin that failed.
+- `redetectMargin`: SmartDoc frame `t - 5` stands for the live frame and frame `t` for the photo;
+  the library's `findPageQuad` runs as `capture` does, for each margin. The smallest margin whose
+  mean JI is within 0.002 of the best.
+- `appleVisionMinConfidence`: the smallest of 0, 0.05, ..., 1 at which at most 1 % of the 200
+  scenes with no document get a quad. Measured with the Mac's Vision framework, not an iPhone's.
+
+## Device speed and memory (Android)
+
+The example app's live screen measures the device: "Run 120 s" keeps the timings of every result
+for 120 s, shows detections per second and the p50/p95 of preprocess, infer, decode and their
+total, and logs one `RNSCANNER_BENCH` line with them (`apps/example/src/perf.ts`). A model switch
+on that screen picks the model package. A host script reads the line over adb:
+
+```sh
+# Open the example on the live screen, start this, then press "Run 120 s".
+bun tools/benchmark/src/device.ts --serial <adb serial> --package dev.rnscanner.example [--soak <minutes>]
+```
+
+- It clears logcat, waits for the line (up to 10 minutes) and samples `dumpsys meminfo` TOTAL PSS
+  every 5 s meanwhile.
+- It writes `results/device/<device model>-<provider>.json`: the device and Android version, the
+  timings from the app, memory (p50, max and every sample, KiB) and the date.
+- `--soak N` keeps watching for N minutes from the start and fails (exit 1, `soak.passed: false`)
+  on a crash of the app in logcat (`FATAL EXCEPTION`, `Fatal signal`, `SIGABRT`) or a change of its
+  PID.
+
+Timings from an emulator describe the host computer, not a device. On the web the screen shows the
+same timings; memory there is not measured.
+
+### Recorded runs
+
+| File                                         | What                                                                            |
+| -------------------------------------------- | ------------------------------------------------------------------------------- |
+| `SM-A075M-docaligner-fastvit-t8.json`        | 120 s on a Samsung Galaxy A07 (Android 16), release build, battery not charging |
+| `SM-A075M-docaligner-fastvit-t8-soak30.json` | 30 minutes in the same session, live screen: no crash, same PID                 |
+
+Both runs had no page in view. The model runs on every frame whether or not a page is there, so
+the timings do not depend on it; the quality checks do, and these runs do not measure them. A soak
+writes the same file name as a plain run: rename it to `-soak<minutes>` before the next run.

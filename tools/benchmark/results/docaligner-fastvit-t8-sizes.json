@@ -1,0 +1,85 @@
+{
+  "provider": "docaligner-fastvit-t8",
+  "modelSha256": "950070fd4a46e25d46db7c35d0ed77612d9063f70d4543c7c504f0da6a943a89",
+  "dataset": "sizes",
+  "every": 1,
+  "frames": 375,
+  "found": 280,
+  "meanJI": 0.72069,
+  "meanJIByBackground": {
+    "checker": 0.892252,
+    "gradient": 0.513673,
+    "noise": 0.612914,
+    "wood": 0.86176
+  },
+  "cornerErrPct": {
+    "p50": 0.293796,
+    "p95": 3.963094
+  },
+  "falsePositiveRate": null,
+  "groups": {
+    "upright 0.2": {
+      "frames": 60,
+      "found": 60,
+      "meanJI": 0.958448
+    },
+    "upright 0.35": {
+      "frames": 60,
+      "found": 60,
+      "meanJI": 0.965407
+    },
+    "upright 0.5": {
+      "frames": 43,
+      "found": 35,
+      "meanJI": 0.788234
+    },
+    "upright 0.6": {
+      "frames": 43,
+      "found": 28,
+      "meanJI": 0.638128
+    },
+    "upright 0.7": {
+      "frames": 43,
+      "found": 20,
+      "meanJI": 0.459135
+    },
+    "upright 0.8": {
+      "frames": 28,
+      "found": 11,
+      "meanJI": 0.365336
+    },
+    "tilted 0.2": {
+      "frames": 20,
+      "found": 20,
+      "meanJI": 0.958989
+    },
+    "tilted 0.35": {
+      "frames": 20,
+      "found": 19,
+      "meanJI": 0.908302
+    },
+    "tilted 0.5": {
+      "frames": 17,
+      "found": 12,
+      "meanJI": 0.68543
+    },
+    "tilted 0.6": {
+      "frames": 17,
+      "found": 9,
+      "meanJI": 0.506276
+    },
+    "tilted 0.7": {
+      "frames": 17,
+      "found": 6,
+      "meanJI": 0.348041
+    },
+    "tilted 0.8": {
+      "frames": 7,
+      "found": 0,
+      "meanJI": 0
+    }
+  },
+  "trainingData": "SmartDoc 2015, MIDV-500/2019/2020, CORD, synthetic (per DocAligner docs; not covered by the weights license)",
+  "runtime": "onnxruntime-web 1.31.1, wasm backend, 1 thread; Bun 1.4.5",
+  "date": "2026-12-03"
+}

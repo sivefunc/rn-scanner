@@ -16,7 +16,7 @@ import {
 } from 'react-native-vision-camera'
 import { capturePage, pageFromImage, photoResolution } from './capture'
 import { createDocumentDetector } from './detector'
-import { detectorModel } from './detectorModel'
+import { detectorFallback, detectorModel } from './detectorModel'
 import { visibleRegion } from './logic'
 import type { ModelManifest } from './manifest'
 import type { CaptureOptions } from './page'
@@ -46,6 +46,7 @@ function useViewDetector(props: DocumentScannerViewProps) {
   // Apple Vision ignores the model props: kept out of `start`, so changing them does not restart it.
   const manifest = vision ? undefined : props.manifest
   const modelPath = vision ? undefined : props.modelPath
+  const fallback = vision ? undefined : props.fallback
   const pair = useMemo(
     () =>
       vision
@@ -56,8 +57,12 @@ function useViewDetector(props: DocumentScannerViewProps) {
   const start = useCallback(() => {
     if (pair.vision) return pair.detector.start(DEFAULT_MIN_CONFIDENCE)
     // Set whenever `provider` is the model's (ModelDetectorProps).
-    return pair.detector.configure(detectorModel(manifest as ModelManifest), modelPath as string)
-  }, [pair, manifest, modelPath])
+    return pair.detector.configure(
+      detectorModel(manifest as ModelManifest),
+      modelPath as string,
+      detectorFallback(fallback),
+    )
+  }, [pair, manifest, modelPath, fallback])
   return { detector: pair.detector, ...useFrameDetector(pair.detector, start) }
 }
 

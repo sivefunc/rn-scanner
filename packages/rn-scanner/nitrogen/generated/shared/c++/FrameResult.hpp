@@ -61,6 +61,7 @@ namespace margelo::nitro::rnscanner {
     Photometrics photo     SWIFT_PRIVATE;
     std::optional<std::variant<nitro::NullType, QuadMetrics>> metrics     SWIFT_PRIVATE;
     FrameInfo frame     SWIFT_PRIVATE;
+    bool fallback     SWIFT_PRIVATE;
     bool found     SWIFT_PRIVATE;
     std::optional<std::variant<nitro::NullType, std::tuple<Point, Point, Point, Point>>> quad     SWIFT_PRIVATE;
     double confidence     SWIFT_PRIVATE;
@@ -70,7 +71,7 @@ namespace margelo::nitro::rnscanner {
 
   public:
     FrameResult() = default;
-    explicit FrameResult(Photometrics photo, std::optional<std::variant<nitro::NullType, QuadMetrics>> metrics, FrameInfo frame, bool found, std::optional<std::variant<nitro::NullType, std::tuple<Point, Point, Point, Point>>> quad, double confidence, std::vector<double> peaks, std::optional<std::string> error, DetectionTimings timings): photo(photo), metrics(metrics), frame(frame), found(found), quad(quad), confidence(confidence), peaks(peaks), error(error), timings(timings) {}
+    explicit FrameResult(Photometrics photo, std::optional<std::variant<nitro::NullType, QuadMetrics>> metrics, FrameInfo frame, bool fallback, bool found, std::optional<std::variant<nitro::NullType, std::tuple<Point, Point, Point, Point>>> quad, double confidence, std::vector<double> peaks, std::optional<std::string> error, DetectionTimings timings): photo(photo), metrics(metrics), frame(frame), fallback(fallback), found(found), quad(quad), confidence(confidence), peaks(peaks), error(error), timings(timings) {}
 
   public:
     friend bool operator==(const FrameResult& lhs, const FrameResult& rhs) = default;
@@ -89,6 +90,7 @@ namespace margelo::nitro {
         JSIConverter<margelo::nitro::rnscanner::Photometrics>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "photo"))),
         JSIConverter<std::optional<std::variant<nitro::NullType, margelo::nitro::rnscanner::QuadMetrics>>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "metrics"))),
         JSIConverter<margelo::nitro::rnscanner::FrameInfo>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "frame"))),
+        JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "fallback"))),
         JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "found"))),
         JSIConverter<std::optional<std::variant<nitro::NullType, std::tuple<margelo::nitro::rnscanner::Point, margelo::nitro::rnscanner::Point, margelo::nitro::rnscanner::Point, margelo::nitro::rnscanner::Point>>>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "quad"))),
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "confidence"))),
@@ -102,6 +104,7 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "photo"), JSIConverter<margelo::nitro::rnscanner::Photometrics>::toJSI(runtime, arg.photo));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "metrics"), JSIConverter<std::optional<std::variant<nitro::NullType, margelo::nitro::rnscanner::QuadMetrics>>>::toJSI(runtime, arg.metrics));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "frame"), JSIConverter<margelo::nitro::rnscanner::FrameInfo>::toJSI(runtime, arg.frame));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "fallback"), JSIConverter<bool>::toJSI(runtime, arg.fallback));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "found"), JSIConverter<bool>::toJSI(runtime, arg.found));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "quad"), JSIConverter<std::optional<std::variant<nitro::NullType, std::tuple<margelo::nitro::rnscanner::Point, margelo::nitro::rnscanner::Point, margelo::nitro::rnscanner::Point, margelo::nitro::rnscanner::Point>>>>::toJSI(runtime, arg.quad));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "confidence"), JSIConverter<double>::toJSI(runtime, arg.confidence));
@@ -121,6 +124,7 @@ namespace margelo::nitro {
       if (!JSIConverter<margelo::nitro::rnscanner::Photometrics>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "photo")))) return false;
       if (!JSIConverter<std::optional<std::variant<nitro::NullType, margelo::nitro::rnscanner::QuadMetrics>>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "metrics")))) return false;
       if (!JSIConverter<margelo::nitro::rnscanner::FrameInfo>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "frame")))) return false;
+      if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "fallback")))) return false;
       if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "found")))) return false;
       if (!JSIConverter<std::optional<std::variant<nitro::NullType, std::tuple<margelo::nitro::rnscanner::Point, margelo::nitro::rnscanner::Point, margelo::nitro::rnscanner::Point, margelo::nitro::rnscanner::Point>>>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "quad")))) return false;
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "confidence")))) return false;

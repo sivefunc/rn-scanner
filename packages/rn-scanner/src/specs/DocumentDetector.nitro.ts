@@ -1,11 +1,20 @@
 import type { Image } from 'react-native-nitro-image'
 import type { HybridObject } from 'react-native-nitro-modules'
 import type { Frame } from 'react-native-vision-camera'
-import type { DetectorModel, FrameResult, PageFilter, Quad, Rect, WarpedImage } from '../types'
+import type {
+  DetectorFallback,
+  DetectorModel,
+  FrameResult,
+  PageFilter,
+  Quad,
+  Rect,
+  WarpedImage,
+} from '../types'
 
 export type {
   DetectionResult,
   DetectionTimings,
+  DetectorFallback,
   DetectorModel,
   FrameInfo,
   FrameResult,
@@ -29,13 +38,18 @@ export interface DocumentDetector extends HybridObject<{ ios: 'c++'; android: 'c
    *
    * @param model     What the model expects, from its manifest.
    * @param modelPath Absolute path of the `.onnx` file on the device (no `file://` prefix).
-   * @throws (rejects) when the file cannot be loaded or `model` is not usable.
+   * @param fallback  A second model, loaded too, that runs when `model` finds nothing (see
+   *                  `FallbackModel`); none when unset. It costs a second ONNX Runtime session.
+   * @throws (rejects) when a file cannot be loaded or a model is not usable.
    */
-  configure(model: DetectorModel, modelPath: string): Promise<void>
+  configure(model: DetectorModel, modelPath: string, fallback?: DetectorFallback): Promise<void>
 
   /**
    * Finds the document in a still image, off the JS thread. The image's pixels are taken as
    * upright. Never rejects: problems come back as `error`.
+   *
+   * With a fallback model, the fallback runs on the same image when the main model finds
+   * nothing (`fallback` of the result says which one answered).
    *
    * @param image An image of `react-native-nitro-image` with RGBA or BGRA pixels.
    * @param crop  The part of the image fed to the model, normalized 0..1 (clamped to the image);

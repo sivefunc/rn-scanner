@@ -26,7 +26,7 @@ const cases: [Guidance, GuideInput][] = [
     'partial',
     { ...base, metrics: metrics({ coverage: thresholds.maxCoverage, touchesEdge: true }) },
   ],
-  ['too-far', { ...base, metrics: metrics({ coverage: 0.1 }) }],
+  ['too-far', { ...base, metrics: metrics({ coverage: 0.05 }) }],
   ['bad-angle', { ...base, metrics: metrics({ maxAngleDevDeg: 40 }) }],
   ['too-dark', { ...base, photo: photo({ brightness: 0.1 }) }],
   ['glare', { ...base, photo: photo({ glare: 0.2 }) }],

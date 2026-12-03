@@ -123,11 +123,12 @@ function useCameraStream(
 }
 
 function CameraScanner(props: ModelViewProps) {
-  const { manifest, modelPath, web, isActive = true, onError, style } = props
+  const { manifest, modelPath, web, fallback, isActive = true, onError, style } = props
   const { detector, frameOutput, result, error } = useDocumentDetector({
     manifest,
     modelPath,
     ...(web ? { web } : {}),
+    ...(fallback ? { fallback } : {}),
   })
   const [video, setVideo] = useState<HTMLVideoElement | null>(null)
   const latestOnError = useRef(onError)
@@ -184,11 +185,12 @@ function ImagePreview({ image }: { image: WebImage }) {
 
 /** No camera: the replay image on show is the preview, and the photo. */
 function ReplayScanner(props: ModelViewProps & { replay: readonly WebImage[] }) {
-  const { manifest, modelPath, web, replay, isActive = true, onError, style } = props
+  const { manifest, modelPath, web, fallback, replay, isActive = true, onError, style } = props
   const { detector, result, error } = useDocumentDetector({
     manifest,
     modelPath,
     ...(web ? { web } : {}),
+    ...(fallback ? { fallback } : {}),
   })
   const { size, onLayout } = useViewSize()
   // Paused (for example while the app shows a page): no images, so nothing is detected.

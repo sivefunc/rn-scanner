@@ -15,6 +15,8 @@
 
 // Forward declaration of `DetectorModel` to properly resolve imports.
 namespace margelo::nitro::rnscanner { struct DetectorModel; }
+// Forward declaration of `DetectorFallback` to properly resolve imports.
+namespace margelo::nitro::rnscanner { struct DetectorFallback; }
 // Forward declaration of `FrameResult` to properly resolve imports.
 namespace margelo::nitro::rnscanner { struct FrameResult; }
 // Forward declaration of `HybridImageSpec` to properly resolve imports.
@@ -33,11 +35,12 @@ namespace margelo::nitro::camera { class HybridFrameSpec; }
 #include <string>
 #include <NitroModules/Promise.hpp>
 #include "DetectorModel.hpp"
+#include "DetectorFallback.hpp"
+#include <optional>
 #include "FrameResult.hpp"
 #include <memory>
 #include <NitroImage/HybridImageSpec.hpp>
 #include "Rect.hpp"
-#include <optional>
 #include "WarpedImage.hpp"
 #include "Point.hpp"
 #include <tuple>
@@ -76,7 +79,7 @@ namespace margelo::nitro::rnscanner {
 
     public:
       // Methods
-      virtual std::shared_ptr<Promise<void>> configure(const DetectorModel& model, const std::string& modelPath) = 0;
+      virtual std::shared_ptr<Promise<void>> configure(const DetectorModel& model, const std::string& modelPath, const std::optional<DetectorFallback>& fallback) = 0;
       virtual std::shared_ptr<Promise<FrameResult>> detectImage(const std::shared_ptr<margelo::nitro::image::HybridImageSpec>& image, const std::optional<Rect>& crop) = 0;
       virtual std::shared_ptr<Promise<WarpedImage>> warpImage(const std::shared_ptr<margelo::nitro::image::HybridImageSpec>& image, const std::tuple<Point, Point, Point, Point>& quad, PageFilter filter) = 0;
       virtual bool enqueue(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) = 0;

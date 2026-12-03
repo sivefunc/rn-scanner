@@ -1,0 +1,203 @@
+// Device performance report, read from an Android device over adb. The example app's live screen
+// runs for 120 s on "Run 120 s" and logs one `RNSCANNER_BENCH` line (apps/example/src/perf.ts);
+// this script clears logcat, waits for that line, samples the app's memory every 5 s meanwhile and
+// writes `tools/benchmark/results/device/<model>-<provider>.json`.
+//
+//   bun tools/benchmark/src/device.ts --serial <adb serial> --package <app id> [--soak <minutes>]
+//
+// Start the app on the live screen first, then this script, then press "Run 120 s". With
+// `--soak N` the script also watches for N minutes (counted from its start, so N >= 3 leaves room
+// for the run) and fails on a crash of the app in logcat (FATAL, SIGABRT) or a change of its PID.
+
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { parseArgs } from 'node:util'
+
+const USAGE =
+  'Usage: bun tools/benchmark/src/device.ts --serial <adb serial> --package <app id> [--soak <minutes>]'
+
+/** The marker the app logs before the JSON (BENCH_TAG of apps/example/src/perf.ts). */
+const BENCH_TAG = 'RNSCANNER_BENCH '
+/** Memory sampling period, milliseconds. */
+const MEMORY_EVERY_MS = 5000
+/** Without `--soak`: how long to wait for the line before giving up, milliseconds. */
+const WAIT_LIMIT_MS = 10 * 60_000
+
+const { values: args } = parseArgs({
+  options: {
+    serial: { type: 'string' },
+    package: { type: 'string' },
+    soak: { type: 'string' },
+  },
+})
+
+function fail(message: string): never {
+  console.error(message)
+  process.exit(1)
+}
+
+if (!args.serial || !args.package) {
+  console.error(`--serial and --package are required\n${USAGE}`)
+  process.exit(2)
+}
+const serial = args.serial
+const appId = args.package
+const soakMin = args.soak === undefined ? null : Number(args.soak)
+if (soakMin !== null && !(soakMin > 0))
+  fail(`--soak must be a positive number of minutes\n${USAGE}`)
+
+/** Runs `adb -s <serial> <args>` and returns its stdout; throws on a non-zero exit. */
+async function adb(...cmd: string[]): Promise<string> {
+  const proc = Bun.spawn(['adb', '-s', serial, ...cmd], { stdout: 'pipe', stderr: 'pipe' })
+  const [out, err, code] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ])
+  if (code !== 0) throw new Error(`adb ${cmd.join(' ')} exited with ${code}: ${err.trim()}`)
+  return out
+}
+
+/** The app's PID, or null when it is not running (`pidof` exits 1 then). */
+async function pidOf(): Promise<string | null> {
+  try {
+    return (await adb('shell', 'pidof', appId)).trim() || null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * TOTAL PSS of the app in KiB from `dumpsys meminfo <app>`, or null when it is not there. Android 10
+ * and later print `TOTAL PSS: <n>` in the summary; older versions only the `TOTAL <n> ...` row of
+ * the table, whose first number is the PSS.
+ */
+function totalPssKb(meminfo: string): number | null {
+  const m = /TOTAL PSS:\s+(\d+)/.exec(meminfo) ?? /^\s*TOTAL\s+(\d+)/m.exec(meminfo)
+  return m ? Number(m[1]) : null
+}
+
+/** Nearest-rank percentile, as in apps/example/src/perf.ts. */
+function nearestRank(values: readonly number[], p: number): number | null {
+  if (values.length === 0) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  return sorted[Math.max(1, Math.ceil((p / 100) * sorted.length)) - 1] as number
+}
+
+const model = (await adb('shell', 'getprop', 'ro.product.model')).trim()
+const android = (await adb('shell', 'getprop', 'ro.build.version.release')).trim()
+const firstPid = await pidOf()
+if (!firstPid) fail(`${appId} is not running on ${serial}: open it on the live screen first`)
+
+await adb('logcat', '-c')
+console.log(`${model} (Android ${android}), ${appId} PID ${firstPid}. Press "Run 120 s" now.`)
+
+const startedAt = Date.now()
+const memory: { tS: number; pssKb: number }[] = []
+const pids = new Set([firstPid])
+/** The app's PID at the last sample; null once it is gone. */
+let lastPid: string | null = firstPid
+/** Set by the logcat reader; an object so TypeScript does not narrow them to their first value. */
+const seen: { bench: Record<string, unknown> | null; crash: string | null } = {
+  bench: null,
+  crash: null,
+}
+
+/** Whether a crash report names the app: its id, or `pid N` / `PID: N` of one of its PIDs. */
+function namesApp(text: string): boolean {
+  if (text.includes(appId)) return true
+  return [...pids].some((p) => new RegExp(`\\b(pid|PID:) ${p}\\b`).test(text))
+}
+
+// logcat from the clear on. `FATAL EXCEPTION` is a Java crash, `Fatal signal` a native one
+// (SIGABRT, SIGSEGV, ...). A crash of another process is ignored: the line itself or one of the
+// next three must name the app (a Java crash names the process on the line after, a native one
+// prints the PID and a truncated process name).
+const logcat = Bun.spawn(['adb', '-s', serial, 'logcat', '-v', 'brief'], {
+  stdout: 'pipe',
+  stderr: 'ignore',
+})
+const readLogcat = (async () => {
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let crashContext: string[] = []
+  for await (const chunk of logcat.stdout) {
+    buffer += decoder.decode(chunk, { stream: true })
+    const lines = buffer.split('\n')
+    buffer = lines.pop() ?? ''
+    for (const line of lines) {
+      const at = line.indexOf(BENCH_TAG)
+      if (at >= 0 && !seen.bench) {
+        try {
+          seen.bench = JSON.parse(line.slice(at + BENCH_TAG.length).trim())
+        } catch {
+          console.error(`Unreadable ${BENCH_TAG.trim()} line: ${line}`)
+        }
+      }
+      if (/FATAL|Fatal signal|SIGABRT/.test(line)) crashContext = [line]
+      else if (crashContext.length > 0) crashContext.push(line)
+      if (crashContext.length > 0) {
+        const text = crashContext.join('\n')
+        if (namesApp(text)) seen.crash ??= text
+        if (crashContext.length >= 4) crashContext = []
+      }
+    }
+  }
+})()
+
+const deadline = startedAt + (soakMin !== null ? soakMin * 60_000 : WAIT_LIMIT_MS)
+while (Date.now() < deadline) {
+  const pid = await pidOf()
+  lastPid = pid
+  if (pid) {
+    pids.add(pid)
+    const pss = totalPssKb(await adb('shell', 'dumpsys', 'meminfo', appId))
+    if (pss !== null) memory.push({ tS: Math.round((Date.now() - startedAt) / 1000), pssKb: pss })
+  }
+  if (soakMin !== null && (seen.crash || pid !== firstPid)) break
+  if (soakMin === null && seen.bench) break
+  await Bun.sleep(MEMORY_EVERY_MS)
+}
+logcat.kill()
+await readLogcat.catch(() => {})
+
+const { bench, crash } = seen
+const pidChanged = pids.size > 1 || lastPid !== firstPid
+if (!bench) {
+  fail(
+    soakMin !== null
+      ? `no ${BENCH_TAG.trim()} line during the soak (press "Run 120 s" in its first minutes)`
+      : `no ${BENCH_TAG.trim()} line within ${WAIT_LIMIT_MS / 60_000} minutes`,
+  )
+}
+const { provider, ...summary } = bench as { provider: string }
+const pss = memory.map((m) => m.pssKb)
+const report = {
+  device: { model, android },
+  package: appId,
+  provider,
+  ...summary,
+  memory: {
+    source: 'adb shell dumpsys meminfo, TOTAL PSS',
+    everyS: MEMORY_EVERY_MS / 1000,
+    samples: pss.length,
+    pssKb: { p50: nearestRank(pss, 50), max: pss.length ? Math.max(...pss) : null },
+    // Every sample, so growth over a soak shows.
+    series: memory,
+  },
+  soak:
+    soakMin === null
+      ? null
+      : { minutes: soakMin, passed: !crash && !pidChanged, crash, pidChanged },
+  date: new Date().toISOString().slice(0, 10),
+}
+
+const dir = join(import.meta.dir, '..', 'results', 'device')
+mkdirSync(dir, { recursive: true })
+const safe = (s: string) => s.replace(/[^A-Za-z0-9._-]+/g, '-')
+const path = join(dir, `${safe(model)}-${safe(provider)}.json`)
+writeFileSync(path, `${JSON.stringify(report, null, 2)}\n`)
+console.log(`Wrote ${path}`)
+if (report.soak && !report.soak.passed) {
+  fail(`Soak failed: ${crash ? `crash in logcat:\n${crash}` : 'the app PID changed'}`)
+}

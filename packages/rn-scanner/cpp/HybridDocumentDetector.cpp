@@ -78,62 +78,78 @@ HybridDocumentDetector::~HybridDocumentDetector() {
 
 std::string HybridDocumentDetector::getCoreVersion() { return RNSCANNER_CORE_VERSION; }
 
-std::shared_ptr<Promise<void>> HybridDocumentDetector::configure(const DetectorModel& model,
-                                                                 const std::string& modelPath) {
+std::unique_ptr<HybridDocumentDetector::Model> HybridDocumentDetector::load(
+    const DetectorModel& model, const std::string& modelPath) {
+  auto loaded = std::make_unique<Model>();
+  loaded->input = toCore(model.input);
+  if (!(model.threshold >= 0 && model.threshold <= 1)) {
+    throw std::invalid_argument("threshold must be between 0 and 1");
+  }
+  loaded->threshold = static_cast<float>(model.threshold);
+  loaded->cropToVisibleRegion = model.cropToVisibleRegion;
+
+  const int64_t w = loaded->input.width, h = loaded->input.height;
+  OrtSession::Spec spec;
+  spec.inputName = model.inputName;
+  spec.inputShape = loaded->input.layout == ::rnscanner::Layout::NCHW
+                        ? std::vector<int64_t>{1, 3, h, w}
+                        : std::vector<int64_t>{1, h, w, 3};
+  // The output shapes each kind accepts, as the web detector's (modelShapes in
+  // src/web/engine.ts).
+  loaded->coords = model.outputKind == OutputKind::COORDS;
+  if (loaded->coords) {
+    loaded->heatmapHeight = loaded->heatmapWidth = 0;
+    loaded->order = toCore(model.cornerOrder);
+    loaded->yx = model.yx;
+    loaded->hasPresence = model.presenceName.has_value();
+    spec.outputs.push_back({model.outputName, {{1, 8}, {1, 4, 2}}});
+    if (loaded->hasPresence) spec.outputs.push_back({*model.presenceName, {{1, 1}, {1}}});
+  } else {
+    loaded->heatmapHeight = positiveInt(model.outputHeight, "outputHeight");
+    loaded->heatmapWidth = positiveInt(model.outputWidth, "outputWidth");
+    loaded->hasPresence = false;
+    loaded->order = {::rnscanner::Corner::TL, ::rnscanner::Corner::TR, ::rnscanner::Corner::BR,
+                     ::rnscanner::Corner::BL};
+    loaded->yx = false;
+    spec.outputs.push_back(
+        {model.outputName, {{1, 4, loaded->heatmapHeight, loaded->heatmapWidth}}});
+  }
+  spec.intraOpThreads = positiveInt(model.threads, "threads");
+  loaded->session = std::make_unique<OrtSession>(modelPath, std::move(spec));
+  return loaded;
+}
+
+std::shared_ptr<Promise<void>> HybridDocumentDetector::configure(
+    const DetectorModel& model, const std::string& modelPath,
+    const std::optional<DetectorFallback>& fallback) {
   auto self = shared_cast<HybridDocumentDetector>();
   // Taken now, on the caller's thread, so the newest call is the one JavaScript made last.
   const ::rnscanner::LoadGate::Ticket ticket = loads_.begin();
-  return Promise<void>::async([self, model, modelPath, ticket] {
-    auto loaded = std::make_unique<Model>();
-    loaded->input = toCore(model.input);
-    if (!(model.threshold >= 0 && model.threshold <= 1)) {
-      throw std::invalid_argument("threshold must be between 0 and 1");
+  return Promise<void>::async([self, model, modelPath, fallback, ticket] {
+    std::unique_ptr<Model> loaded = load(model, modelPath);
+    // The second session is loaded only when a fallback is set: it costs its own memory.
+    std::unique_ptr<Model> loadedFallback;
+    ::rnscanner::FallbackPolicy policy;
+    if (fallback) {
+      policy = ::rnscanner::FallbackPolicy(positiveInt(fallback->afterMisses, "afterMisses"));
+      loadedFallback = load(fallback->model, fallback->modelPath);
     }
-    loaded->threshold = static_cast<float>(model.threshold);
-    loaded->cropToVisibleRegion = model.cropToVisibleRegion;
-
-    const int64_t w = loaded->input.width, h = loaded->input.height;
-    OrtSession::Spec spec;
-    spec.inputName = model.inputName;
-    spec.inputShape = loaded->input.layout == ::rnscanner::Layout::NCHW
-                          ? std::vector<int64_t>{1, 3, h, w}
-                          : std::vector<int64_t>{1, h, w, 3};
-    // The output shapes each kind accepts, as the web detector's (modelShapes in
-    // src/web/engine.ts).
-    loaded->coords = model.outputKind == OutputKind::COORDS;
-    if (loaded->coords) {
-      loaded->heatmapHeight = loaded->heatmapWidth = 0;
-      loaded->order = toCore(model.cornerOrder);
-      loaded->yx = model.yx;
-      loaded->hasPresence = model.presenceName.has_value();
-      spec.outputs.push_back({model.outputName, {{1, 8}, {1, 4, 2}}});
-      if (loaded->hasPresence) spec.outputs.push_back({*model.presenceName, {{1, 1}, {1}}});
-    } else {
-      loaded->heatmapHeight = positiveInt(model.outputHeight, "outputHeight");
-      loaded->heatmapWidth = positiveInt(model.outputWidth, "outputWidth");
-      loaded->hasPresence = false;
-      loaded->order = {::rnscanner::Corner::TL, ::rnscanner::Corner::TR, ::rnscanner::Corner::BR,
-                       ::rnscanner::Corner::BL};
-      loaded->yx = false;
-      spec.outputs.push_back(
-          {model.outputName, {{1, 4, loaded->heatmapHeight, loaded->heatmapWidth}}});
-    }
-    spec.intraOpThreads = positiveInt(model.threads, "threads");
-    loaded->session = std::make_unique<OrtSession>(modelPath, std::move(spec));
 
     // Swapped in, and the worker started, only if no configure or release came since. Whatever
-    // `loaded` holds afterwards (the previous model, or this one when stale) is freed outside the
-    // locks, when this function returns.
+    // `loaded` and `loadedFallback` hold afterwards (the previous models, or these when stale) is
+    // freed outside the locks, when this function returns.
     const bool current = self->loads_.commit(ticket, [&] {
-      {
+      const auto swapAll = [&] {
         std::lock_guard<std::mutex> lock(self->mutex_);
         std::swap(self->model_, loaded);
-      }
+        std::swap(self->fallback_, loadedFallback);
+        std::swap(self->policy_, policy);
+      };
+      swapAll();
       try {
         self->startWorker();
       } catch (...) {
-        std::lock_guard<std::mutex> lock(self->mutex_);
-        std::swap(self->model_, loaded);  // the previous model back
+        swapAll();  // the previous models back
         throw;
       }
     });
@@ -179,12 +195,13 @@ void HybridDocumentDetector::setVisibleRegion(const Rect& region) {
 }
 
 void HybridDocumentDetector::release() {
-  std::unique_ptr<Model> old;
+  std::unique_ptr<Model> old, oldFallback;
   loads_.invalidate([&] {
     // The worker is joined without `mutex_` held: it takes it for every frame.
     stopWorker();
     std::lock_guard<std::mutex> lock(mutex_);
     std::swap(model_, old);
+    std::swap(fallback_, oldFallback);
   });
 }
 
@@ -222,7 +239,7 @@ void HybridDocumentDetector::runWorker() {
       const ::rnscanner::AdaptedFrame& f = slot->frame;
       const auto range =
           slot->videoRange ? ::rnscanner::LumaRange::Video : ::rnscanner::LumaRange::Full;
-      analyze({f.image, f.rotation, visible, f.image.planes[0], range}, frameResult_);
+      analyze({f.image, f.rotation, visible, f.image.planes[0], range}, frameResult_, true);
       frameResult_.frame = frameInfoOf(*slot);
       analyzed = true;
     } catch (...) {
@@ -241,36 +258,57 @@ void HybridDocumentDetector::runWorker() {
   }
 }
 
-void HybridDocumentDetector::analyze(const Input& in, FrameResult& out) {
+std::optional<std::string> HybridDocumentDetector::run(Model& model, const Input& in,
+                                                       ::rnscanner::Detection& d,
+                                                       DetectionTimings& timings) {
+  auto start = Clock::now();
+  const ::rnscanner::InputTransform toImage = ::rnscanner::preprocess(
+      in.image, in.rotation,
+      in.crop ? *in.crop : (model.cropToVisibleRegion ? in.bounds : kWholeImage), model.input,
+      model.session->input());
+  timings.preprocessMs += msSince(start);
+
+  start = Clock::now();
+  if (auto error = model.session->run()) {
+    timings.inferMs += msSince(start);
+    return "ONNX Runtime: " + *error;
+  }
+  timings.inferMs += msSince(start);
+
+  start = Clock::now();
+  const OrtSession& session = *model.session;
+  d = model.coords ? ::rnscanner::decodeCoords(session.output(0),
+                                               model.hasPresence ? session.output(1) : nullptr,
+                                               model.threshold, model.order, model.yx, toImage)
+                   : ::rnscanner::decodeHeatmaps(session.output(0), model.heatmapHeight,
+                                                 model.heatmapWidth, model.threshold, toImage);
+  timings.decodeMs += msSince(start);
+  return std::nullopt;
+}
+
+void HybridDocumentDetector::analyze(const Input& in, FrameResult& out, bool cameraFrame) {
   out.timings = DetectionTimings(0, 0, 0);
   ::rnscanner::Detection d{};
+  bool byFallback = false;
   {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!model_) return setFailure(out, "no model is loaded: call configure() first");
-    Model& model = *model_;
 
-    auto start = Clock::now();
-    const ::rnscanner::InputTransform toImage = ::rnscanner::preprocess(
-        in.image, in.rotation,
-        in.crop ? *in.crop : (model.cropToVisibleRegion ? in.bounds : kWholeImage), model.input,
-        model.session->input());
-    out.timings.preprocessMs = msSince(start);
-
-    start = Clock::now();
-    if (auto error = model.session->run()) {
-      out.timings.inferMs = msSince(start);
-      return setFailure(out, "ONNX Runtime: " + *error);
+    // Camera frames go where the policy says; a still image starts with the main model. A failed
+    // run leaves the policy as it was.
+    byFallback = fallback_ && cameraFrame && policy_.onFallback();
+    if (auto error = run(byFallback ? *fallback_ : *model_, in, d, out.timings)) {
+      return setFailure(out, std::move(*error));
     }
-    out.timings.inferMs = msSince(start);
-
-    start = Clock::now();
-    const OrtSession& session = *model.session;
-    d = model.coords ? ::rnscanner::decodeCoords(session.output(0),
-                                                 model.hasPresence ? session.output(1) : nullptr,
-                                                 model.threshold, model.order, model.yx, toImage)
-                     : ::rnscanner::decodeHeatmaps(session.output(0), model.heatmapHeight,
-                                                   model.heatmapWidth, model.threshold, toImage);
-    out.timings.decodeMs = msSince(start);
+    if (byFallback) {
+      policy_.fallback(d.found);
+    } else if (fallback_ && (cameraFrame ? policy_.main(d.found) : !d.found)) {
+      // The fallback on the same image; its detection is the result.
+      auto error = run(*fallback_, in, d, out.timings);
+      if (cameraFrame) policy_.fallback(!error && d.found);
+      if (error) return setFailure(out, std::move(*error));
+      byFallback = true;
+    }
   }
 
   out.confidence = d.confidence;
@@ -279,6 +317,7 @@ void HybridDocumentDetector::analyze(const Input& in, FrameResult& out) {
   // Only a found quad is reported; `peaks` still shows how close the model came.
   measureDetection(d.found, d.quad, in.image.width, in.image.height, in.rotation, in.bounds,
                    in.luma, in.range, out);
+  out.fallback = byFallback;
 }
 
 FrameResult HybridDocumentDetector::detect(margelo::nitro::image::HybridImageSpec& image,
@@ -300,7 +339,7 @@ FrameResult HybridDocumentDetector::detect(margelo::nitro::image::HybridImageSpe
            {luma.data(), view.width, 1},
            ::rnscanner::LumaRange::Full,
            std::get<::rnscanner::Rect>(fed)},
-          result);
+          result, false);
   return result;
 }
 

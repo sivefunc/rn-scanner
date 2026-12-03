@@ -2,9 +2,15 @@
 // that holds the WebAssembly core and ONNX Runtime Web (web/worker.ts). Images and frames are
 // transferred to the worker as `ImageBitmap`s or `VideoFrame`s, never copied into JS arrays here.
 
-import { type DetectorOptions, detectorModel, type WebFiles } from './detectorModel'
+import {
+  type DetectorOptions,
+  detectorFallback,
+  detectorModel,
+  type WebFiles,
+} from './detectorModel'
 import type { ModelManifest } from './manifest'
 import type {
+  DetectorFallback,
   DetectorModel,
   FrameInfo,
   FrameResult,
@@ -75,18 +81,35 @@ export class WebDocumentDetector {
    * @param model     What the model expects, from its manifest (`loadDetector` builds it).
    * @param modelPath URL of the `.onnx` file; a relative URL is resolved against the page.
    * @param files     URLs of the WebAssembly files (see `WebFiles`), resolved the same way.
-   * @throws (rejects) when a file cannot be fetched or the model cannot be loaded.
+   * @param fallback  A second model, loaded too, that runs when `model` finds nothing (see
+   *                  `FallbackModel`); its URL is resolved the same way. None when unset.
+   * @throws (rejects) when a file cannot be fetched or a model cannot be loaded.
    */
-  async configure(model: DetectorModel, modelPath: string, files?: WebFiles): Promise<void> {
+  async configure(
+    model: DetectorModel,
+    modelPath: string,
+    files?: WebFiles,
+    fallback?: DetectorFallback,
+  ): Promise<void> {
     if (!files) {
       throw new Error(
         'rn-scanner: on the web, pass the URLs of core.wasm and of ONNX Runtime Web (options.web)',
       )
     }
     // The worker's `blob:` URL is no base for relative URLs: resolve them against the page here.
-    const urls = absoluteUrls(modelPath, files, globalThis.location.href)
+    const base = globalThis.location.href
+    const urls = absoluteUrls(modelPath, files, base)
     const value = (await this.request(
-      { type: 'configure', id: 0, model, ...urls },
+      {
+        type: 'configure',
+        id: 0,
+        model,
+        ...urls,
+        fallback: fallback && {
+          ...fallback,
+          modelPath: new URL(fallback.modelPath, base).href,
+        },
+      },
       [],
     )) as Configured
     // The worker answers configures in the order they were made and replaces its model only for
@@ -98,7 +121,8 @@ export class WebDocumentDetector {
 
   /**
    * Finds the document in a still image, in the worker. The image's pixels are taken as upright.
-   * Never rejects: problems come back as `error`, also until `configure` has resolved and after
+   * With a fallback model, the fallback runs on the same image when the main model finds nothing
+   * (`fallback` of the result says which one answered). Never rejects: problems come back as `error`, also until `configure` has resolved and after
    * a `configure` that failed.
    *
    * @param image A decoded image (an `<img>` is awaited until it has loaded).
@@ -268,7 +292,7 @@ export function createDocumentDetector(): WebDocumentDetector {
  *
  * @param manifest  The model's manifest; validated again with `parseManifest`.
  * @param modelPath URL of the model file.
- * @param options   `web` (required): the URLs of the WebAssembly files.
+ * @param options   `web` (required): the URLs of the WebAssembly files; an optional fallback model.
  * @throws ManifestError for an invalid manifest; rejects when a file cannot be loaded.
  */
 export async function loadDetector(
@@ -277,9 +301,10 @@ export async function loadDetector(
   options: DetectorOptions = {},
 ): Promise<WebDocumentDetector> {
   const model = detectorModel(manifest, options)
+  const fallback = detectorFallback(options.fallback, options)
   const detector = createDocumentDetector()
   try {
-    await detector.configure(model, modelPath, options.web)
+    await detector.configure(model, modelPath, options.web, fallback)
   } catch (e) {
     detector.release()
     throw e

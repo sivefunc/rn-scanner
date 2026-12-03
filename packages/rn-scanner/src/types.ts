@@ -208,6 +208,12 @@ export interface FrameResult extends DetectionResult {
   readonly metrics: QuadMetrics | null
   /** The image the result belongs to. */
   readonly frame: FrameInfo
+  /**
+   * True when the fallback model produced this result (`DetectorOptions.fallback`); its time is
+   * then added to the main model's in `timings` when both ran on the image. Always false without
+   * a fallback, and on `error`.
+   */
+  readonly fallback: boolean
 }
 
 /**
@@ -273,4 +279,17 @@ export interface DetectorModel {
    * whole image.
    */
   readonly cropToVisibleRegion: boolean
+}
+
+/**
+ * A second model for the native detector (`FallbackModel`, validated). Built by `loadDetector`;
+ * not meant to be written by hand.
+ */
+export interface DetectorFallback {
+  /** What the fallback model expects, from its manifest. */
+  readonly model: DetectorModel
+  /** Absolute path of its `.onnx` file on the device (no `file://` prefix); on the web, its URL. */
+  readonly modelPath: string
+  /** Camera frames in a row on which the main model finds nothing before the fallback runs, at least 1. */
+  readonly afterMisses: number
 }

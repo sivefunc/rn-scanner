@@ -1,0 +1,17 @@
+rn-scanner-model-docaligner-fastvit-sa24
+
+This package describes, and its fetch script downloads, the model file
+fastvit_sa24_h_e_bifpn_256_fp32.onnx from DocAligner by DocsaidLab
+(https://github.com/DocsaidLab/DocAligner), licensed under the Apache License, Version 2.0 (see
+LICENSE). The licensing of the weights is stated at https://docsaid.org/en/licensing.
+
+The file is not re-hosted by rn-scanner: the manifest's url is DocAligner's own download,
+https://docsaid.org/downloads/docaligner/7f9f5a8935b2eb22/fastvit_sa24_h_e_bifpn_256_fp32.onnx,
+whose SHA-256 is listed in https://docsaid.org/catalog/SHA256SUMS.txt and recorded in
+manifest.json. A packed copy of this package contains the file unmodified.
+
+The training datasets listed in manifest.json (trainingData) are named as published by the
+DocAligner authors. Their own terms are not covered by the license of the weights.
+
+manifest.json, README.md and package.json are part of rn-scanner and licensed under the MIT License
+(see the LICENSE file at the root of the rn-scanner repository).

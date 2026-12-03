@@ -1,7 +1,8 @@
 // From a model manifest to what a detector needs, on every platform.
 
+import { createFallbackPolicy, DEFAULT_FALLBACK_AFTER_MISSES } from './logic/fallback'
 import { type ModelManifest, parseManifest } from './manifest'
-import type { DetectorModel } from './types'
+import type { DetectorFallback, DetectorModel } from './types'
 
 /**
  * Where the web detector fetches its WebAssembly files from. Serve both files as static assets
@@ -17,6 +18,28 @@ export interface WebFiles {
   readonly ortWasm: string
 }
 
+/**
+ * A second model the detector runs when the main one finds nothing; optional, and off unless set.
+ * It is loaded with the main model, as a second ONNX Runtime session, so the app holds both in
+ * memory. On camera frames, after `afterMisses` frames in a row where the main model found nothing,
+ * the fallback runs on the same frame, and keeps the next frames while it finds the page; the main
+ * model gets a frame back every `afterMisses + 1` frames, and all of them as soon as it finds the
+ * page again (see `FallbackPolicy` for the exact rule). On a still image (`detectImage`, and so the
+ * capture), the fallback runs when the main model finds nothing. `FrameResult.fallback` and
+ * `Page.detectorId` say which model answered.
+ */
+export interface FallbackModel {
+  /** The fallback model's manifest. Keep its identity stable: a new object reloads both models. */
+  readonly manifest: ModelManifest
+  /** Its model file: an absolute path without `file://` on iOS and Android, a URL on the web. */
+  readonly modelPath: string
+  /**
+   * Camera frames in a row on which the main model finds nothing before the fallback runs; a
+   * whole number, at least 1. Default 5, about one second at five detections a second.
+   */
+  readonly afterMisses?: number
+}
+
 /** Options of `loadDetector` and `useDocumentDetector`. */
 export interface DetectorOptions {
   /**
@@ -26,6 +49,11 @@ export interface DetectorOptions {
   readonly threads?: number
   /** Web only, and required there: the URLs of the WebAssembly files. Ignored on iOS and Android. */
   readonly web?: WebFiles
+  /**
+   * A second model for when the main one finds nothing; none by default (see `FallbackModel`).
+   * In the hooks, keep its identity stable: a new object reloads both models.
+   */
+  readonly fallback?: FallbackModel
 }
 
 /**
@@ -65,5 +93,26 @@ export function detectorModel(
     ...(output.presence ? { presenceName: output.presence.name } : {}),
     cornerOrder: [...output.order],
     yx: output.layout === 'yx',
+  }
+}
+
+/**
+ * What a detector needs to load `fallback`, validated; undefined without one. The fallback runs
+ * with the same `threads` as the main model.
+ *
+ * @throws ManifestError for an invalid manifest; RangeError when `afterMisses` is not a whole
+ *         number of at least 1.
+ */
+export function detectorFallback(
+  fallback: FallbackModel | undefined,
+  options: DetectorOptions = {},
+): DetectorFallback | undefined {
+  if (!fallback) return undefined
+  const afterMisses = fallback.afterMisses ?? DEFAULT_FALLBACK_AFTER_MISSES
+  createFallbackPolicy(afterMisses) // throws for an invalid value, before any model is loaded
+  return {
+    model: detectorModel(fallback.manifest, options),
+    modelPath: fallback.modelPath,
+    afterMisses,
   }
 }
