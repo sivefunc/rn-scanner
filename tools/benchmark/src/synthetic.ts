@@ -75,6 +75,26 @@ export interface SceneParams {
   jpegQuality: number
 }
 
+/**
+ * A page's geometry chosen by the caller instead of drawn from the seed, for the `sizes` and `cut`
+ * datasets (`sweeps.ts`). The rest of the scene (aspect, background, paper, light, camera) still
+ * comes from the seed, so one seed at several placements is the same scene with the page moved.
+ */
+export interface Placement {
+  /** Area of the page's quad over the frame's area, 0..1. */
+  coverage: number
+  /** Turn of the page in the image plane, clockwise on screen, degrees. */
+  rotationDeg: number
+  /** Angle between the page and the image plane, degrees. */
+  tiltDeg: number
+  /**
+   * Where the page is. Absent: its bounding box centered in the frame. Set: the page is cut by
+   * that side of the frame, `share` of its bounding box's width (left, right) or height (top,
+   * bottom) beyond it, and centered along that side.
+   */
+  cut?: { side: 'left' | 'right' | 'top' | 'bottom'; share: number }
+}
+
 /** A rendered scene. */
 export interface Scene {
   /** RGBA, `WIDTH` x `HEIGHT`, alpha 255. */
@@ -150,12 +170,18 @@ function projectPage(params: SceneParams, axisDeg: number): P2[] {
  * The light, the shadows and the camera come from a second generator of the seed (`look`), so the
  * page's geometry, the background and the exposure of a seed do not depend on them.
  *
+ * With a `placement`, the page's coverage, turn, tilt and position are the placement's. The seed's
+ * generators are drawn from exactly as without one, so the background, the paper and the camera
+ * stay those of the seed; a page whose bounding box is wider or taller than the frame gives a null
+ * quad instead of being drawn again.
+ *
  * @returns `rng` is the generator left where the drawing continues (the background's colors);
  *   `look` the second one, left where the paper, the layout and the shadows' shapes continue.
  */
 export function drawScene(
   seed: number,
   kind: 'page' | 'empty',
+  placement?: Placement,
 ): { quad: Quad4 | null; params: SceneParams; rng: () => number; look: () => number } {
   const look = mulberry32(Math.imul(seed, 0x85ebca77) ^ 0x2f6b1d3a)
   const lightFalloff = 0.4 * look()
@@ -183,6 +209,8 @@ export function drawScene(
       }
       return { quad: null, params, rng, look }
     }
+    // Every value is drawn even when a placement replaces it, so the generator continues from the
+    // same state (the background's colors) with or without one.
     const params: SceneParams = {
       aspect: pick(rng, ASPECTS),
       coverage: 0.08 + 0.84 * rng(),
@@ -193,6 +221,11 @@ export function drawScene(
       blurSigma,
       ...lookParams,
     }
+    if (placement) {
+      params.coverage = placement.coverage
+      params.rotationDeg = placement.rotationDeg
+      params.tiltDeg = placement.tiltDeg
+    }
     const page = projectPage(params, 360 * rng())
     const scale = Math.sqrt((params.coverage * WIDTH * HEIGHT) / area(page))
     const xs = page.map((p) => p.x * scale)
@@ -201,11 +234,51 @@ export function drawScene(
     // Room left for the page's position: the quad must stay inside the frame.
     const roomX = WIDTH - (x1 - x0)
     const roomY = HEIGHT - (y1 - y0)
+    const [rx, ry] = [rng(), rng()]
+    if (placement) {
+      if (roomX < 0 || roomY < 0) return { quad: null, params, rng, look }
+      const [tx, ty] = placedOffset(placement, x0, x1, y0, y1, roomX, roomY)
+      const quad = page.map((p) => ({
+        x: p.x * scale + tx,
+        y: p.y * scale + ty,
+      })) as unknown as Quad4
+      return { quad, params, rng, look }
+    }
     if (roomX < 0 || roomY < 0) continue
-    const tx = roomX * rng() - x0
-    const ty = roomY * rng() - y0
+    const tx = roomX * rx - x0
+    const ty = roomY * ry - y0
     const quad = page.map((p) => ({ x: p.x * scale + tx, y: p.y * scale + ty })) as unknown as Quad4
     return { quad, params, rng, look }
+  }
+}
+
+/**
+ * The translation that puts a page whose scaled bounding box is x0..x1, y0..y1 where `placement`
+ * says: centered, or `cut.share` of its width or height beyond one side and centered along it.
+ */
+function placedOffset(
+  placement: Placement,
+  x0: number,
+  x1: number,
+  y0: number,
+  y1: number,
+  roomX: number,
+  roomY: number,
+): [number, number] {
+  const cx = roomX / 2 - x0
+  const cy = roomY / 2 - y0
+  const cut = placement.cut
+  if (!cut) return [cx, cy]
+  const out = cut.share * (cut.side === 'left' || cut.side === 'right' ? x1 - x0 : y1 - y0)
+  switch (cut.side) {
+    case 'left':
+      return [-out - x0, cy]
+    case 'right':
+      return [WIDTH + out - x1, cy]
+    case 'top':
+      return [cx, -out - y0]
+    case 'bottom':
+      return [cx, HEIGHT + out - y1]
   }
 }
 
@@ -402,10 +475,10 @@ function castShadow(
  * the background; the page's drop shadow; the page, sampled from its texture through the inverse
  * homography (2x2 samples per pixel, bilinear, which also anti-aliases its edge); a cast shadow;
  * the light gradient and the vignette; then the camera: blur, gain, sensor noise and a JPEG round
- * trip.
+ * trip. With a `placement` (see `drawScene`) whose page does not fit, the scene has no page.
  */
-export function renderScene(seed: number, kind: 'page' | 'empty'): Scene {
-  const { quad, params, rng, look } = drawScene(seed, kind)
+export function renderScene(seed: number, kind: 'page' | 'empty', placement?: Placement): Scene {
+  const { quad, params, rng, look } = drawScene(seed, kind, placement)
   const background = makeBackground(params.background, rng, WIDTH, HEIGHT)
   const img = new Float32Array(WIDTH * HEIGHT * 3)
   for (let y = 0; y < HEIGHT; y++) {
