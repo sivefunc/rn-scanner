@@ -1,10 +1,11 @@
 // Accuracy metrics of the benchmark: the Jaccard index of SmartDoc 2015 Challenge 1 and the corner
 // error, plus their aggregation over a run. Plain geometry, no dependency.
 //
-// SmartDoc's protocol (Burie et al., ICDAR 2015, section on Challenge 1): both quadrilaterals are
-// mapped into the document's own frame by the homography that takes the ground truth to the
-// document's rectangle, and the Jaccard index is taken there. A prediction is thus judged in
-// document units, whatever the perspective of the frame.
+// SmartDoc's protocol ("ICDAR2015 Competition on Smartphone Document Capture and OCR (SmartDoc)",
+// section on Challenge 1): both quadrilaterals are mapped into the document's own frame by the
+// homography that takes the ground truth to the document's rectangle, and the Jaccard index is
+// taken there. A prediction is thus judged in document units, whatever the perspective of the
+// frame.
 
 /** A point in pixels: x right, y down. */
 export interface Pt {

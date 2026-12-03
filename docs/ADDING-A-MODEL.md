@@ -185,12 +185,14 @@ minutes (it draws 100 synthetic scenes). The checks:
 
 1. `manifest`: the manifest parses.
 2. `sha256`: the file is there and matches.
-3. `model`: ONNX Runtime Web loads it, and the tensor names and shapes match the manifest.
+3. `model`: ONNX Runtime Web loads it, and the tensor names and shapes match the manifest. Every
+   output must state its shape: the native detectors bind each output to one shape before the run.
 4. `smoke`: 50 easy synthetic pages (the page covers at least 40 % of the frame, tilted at most
    10°, blur sigma at most 1 px). The median corner error must be at most 5 % of the image diagonal, a page
-   with no quad counting as an infinite error. This catches a wrongly filled manifest (a swapped
-   channel or corner order gives about 10 % or no page found), not a less precise model: accuracy is
-   compared on SmartDoc.
+   with no quad counting as an infinite error. Each corner is compared with the annotated corner at
+   its place (TL is the corner nearest the image's top left), so corners read one place off fail.
+   This catches a wrongly filled manifest (a swapped channel or corner order gives about 10 % or no
+   page found), not a less precise model: accuracy is compared on SmartDoc.
 5. `empty`: 50 synthetic scenes with no page. At most 20 % may report one (each model's rate is compared in the providers matrix).
 6. `smartdoc`: with `--smartdoc <dir> [--every N]`, the benchmark on SmartDoc 2015 and the
    synthetic set (see [tools/benchmark/README.md](../tools/benchmark/README.md)).
