@@ -4,6 +4,10 @@
 // the web detector (its worker, and WebGPU where the browser has it). The photo is read from
 // notebook-on-desk-decoded.png, the exact pixels the reference decoded from the JPEG: JPEG decoders
 // differ enough to move a corner by more than the tolerance.
+//
+// It runs DocAligner FastViT-T8, not the default model (LCNet-100): this is a check of the
+// pipeline, which needs a model that finds the page in this photo, and LCNet-100 finds none in it.
+// The reference was made with FastViT-T8 (fixtures/README.md).
 
 import { useEffect, useState } from 'react'
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native'

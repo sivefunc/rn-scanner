@@ -2,7 +2,7 @@
 
 The DocAligner point-regression model on LCNet050 for rn-scanner: an ONNX file (4.9 MB) and its
 manifest. It outputs the four corners directly (output kind `coords`). An optional provider: the
-default stays [DocAligner FastViT-T8](../docaligner-fastvit-t8).
+default is [DocAligner LCNet-100](../docaligner-lcnet100).
 
 |                 |                                                                                                             |
 | --------------- | ----------------------------------------------------------------------------------------------------------- |

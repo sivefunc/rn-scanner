@@ -1,8 +1,8 @@
 # rn-scanner-model-docaligner-lcnet100
 
 The DocAligner LCNet-100 document corner model for rn-scanner: an ONNX file (4.8 MB) and its
-manifest. An optional provider: the default model is DocAligner FastViT-T8
-(`rn-scanner-model-docaligner-fastvit-t8`). LCNet-100 has the same output and preprocessing, with
+manifest. The default model of rn-scanner since 2026-12-02 (before, DocAligner FastViT-T8,
+`rn-scanner-model-docaligner-fastvit-t8`; the main README's Models section says why). LCNet-100 has the same output and preprocessing, with
 a lighter backbone; its authors report a SmartDoc 2015 Jaccard index of 0.9892 against 0.9906 for
 FastViT-T8, at 1.6 GFLOPs against 1.7 (their numbers).
 

@@ -149,14 +149,16 @@ them. They are drawn to look like a phone photo of a printed page.
 
 The quality presets (`QUALITY_PRESETS`), the margin of the `around-live` redetection
 (`DEFAULT_REDETECT_MARGIN`) and Apple Vision's default confidence (`DEFAULT_MIN_CONFIDENCE`) come
-from `results/calibration.json`, which `src/calibrate.ts` writes from the default model's runs.
+from `results/calibration.json`, which `src/calibrate.ts` writes from the runs of
+`docaligner-fastvit-t8`, the default model when it was calibrated (the default is
+`docaligner-lcnet100` since 2026-12-02; the calibration has not been redone with it).
 The JSON keeps, for every value, its rule, the bin it comes from and the full bin tables. Not every
 calibrated value is adopted (see `QUALITY_PRESETS`); `maxCoverage` is not calibrated here but set
 to 0.6 in every preset (`MAX_COVERAGE`, maintainer decision of 2026-12-02), until the sweep of
 large pages it rests on is committed as a benchmark dataset.
 
 ```sh
-# 1. The per-frame CSVs of the default model, as above (SmartDoc with --every 1).
+# 1. The per-frame CSVs of the calibrated model, as above (SmartDoc with --every 1).
 # 2. The redetection margins on SmartDoc (one in 10 frames; --shard i/n splits it over processes).
 bun tools/benchmark/src/margins.ts --provider packages/models/docaligner-fastvit-t8 \
   --smartdoc <dir> --out <dir> [--shard i/n]

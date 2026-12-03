@@ -18,6 +18,10 @@ and by drawing the quad back onto the photo; they are accurate to a few pixels.
 
 ## Expected detection
 
+These tests run DocAligner FastViT-T8 (`packages/models/docaligner-fastvit-t8`), not the default
+model, DocAligner LCNet-100: they check the pipeline, and LCNet-100 finds no page in
+`notebook-on-desk.jpg`.
+
 `expected-notebook.json` holds the corners (TL, TR, BR, BL, normalized) and peaks that the web
 pipeline of the end-to-end test finds on `notebook-on-desk.jpg`: jpeg-js decoding, the core's
 preprocess and decode in WebAssembly, and onnxruntime-web. `notebook-on-desk-decoded.png` is that

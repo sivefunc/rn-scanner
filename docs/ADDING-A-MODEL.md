@@ -7,8 +7,8 @@ file is never committed: it is downloaded from the manifest's `url` and checked 
 `sha256`. A model of an existing output kind needs no code, only the package.
 
 This guide is for people and for coding agents. Each step has the command to run and the output to
-expect. `packages/models/docaligner-fastvit-t8` (DocAligner FastViT-T8, the default model) is the
-worked example throughout; copy its layout.
+expect. `packages/models/docaligner-fastvit-t8` (DocAligner FastViT-T8, the default model until
+2026-12-02) is the worked example throughout; copy its layout.
 
 **For coding agents:** never guess a manifest field. Every input field comes from a line of the
 upstream code, cited in the package's `README.md` (file, commit, line). Stop and ask the

@@ -150,7 +150,10 @@ confidence semantics, recommended thresholds`.
 Adding a model = new manifest + file, no code, unless its output kind is new.
 Built-in providers are separate npm packages so apps only download what they use:
 
-- `rn-scanner-model-docaligner-fastvit-t8` (Apache-2.0 weights per docsaid.org/en/licensing; 13 MB)
+- `rn-scanner-model-docaligner-lcnet100` (Apache-2.0 weights per docsaid.org/en/licensing; 4.8 MB),
+  the default since 2026-12-02
+- `rn-scanner-model-docaligner-fastvit-t8` (Apache-2.0 weights per docsaid.org/en/licensing; 13 MB),
+  the default until 2026-12-02
 - `rn-scanner-model-makeacopy-docquad` (Apache-2.0; heatmap + mask) — after the bake-off confirms it.
   The library refuses to load a manifest missing license or sha256.
 
@@ -286,6 +289,9 @@ only to refer to them.
 
 - Default model at launch: DocAligner FastViT-T8 (Apache-2.0 weights). MakeACopy DocQuad added
   through the same contract and compared in the benchmark; the winner becomes default.
+- Default model from 2026-12-02: DocAligner LCNet-100 (maintainer decision, from the benchmark:
+  level with FastViT-T8 on SmartDoc, more pages found on the synthetic set). FastViT-T8 stays an
+  optional model package.
 - CPU preprocessing in C++ rather than VisionCamera's GPU resizer; the resizer can be an opt-in
   later.
 - Decision logic in TypeScript (not native): shared with Web, testable with `bun test`, cheap at

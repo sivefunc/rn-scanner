@@ -1,7 +1,10 @@
 # rn-scanner-model-docaligner-fastvit-t8
 
 The DocAligner FastViT-T8 document corner model for rn-scanner: an ONNX file (13 MB) and its
-manifest.
+manifest. An optional provider: the default model is DocAligner LCNet-100
+(`rn-scanner-model-docaligner-lcnet100`) since 2026-12-02; FastViT-T8 was the default before (the
+main README's Models section says why it changed). The end-to-end tests on the fixture photo and
+the example's Self-test run this model.
 
 |                   |                                                                                                        |
 | ----------------- | ------------------------------------------------------------------------------------------------------ |
