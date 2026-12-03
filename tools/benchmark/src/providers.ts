@@ -195,7 +195,9 @@ export function renderPage(inp: Inputs): string {
             : NA,
           y ? `${y.found} of ${y.frames} (${pct(y.found, y.frames)})` : NA,
           y ? ji(y.meanJI) : NA,
-          y ? `${y.cornerErrPct.p50.toFixed(2)} % / ${y.cornerErrPct.p95.toFixed(2)} %` : NA,
+          y && y.cornerErrPct.p50 !== null && y.cornerErrPct.p95 !== null
+            ? `${y.cornerErrPct.p50.toFixed(2)} % / ${y.cornerErrPct.p95.toFixed(2)} %`
+            : NA,
           y && y.falsePositiveRate !== null ? `${Math.round(y.falsePositiveRate * empty)}` : NA,
         ]
       }),
