@@ -37,8 +37,10 @@ Expected: three SPDX ids or names, each with a URL. If any is missing, stop here
 
 ## 2. Get an ONNX file
 
-The model must be a single ONNX file with a **fixed batch of 1** and a fixed input size (no
-dynamic axes), opset 17, float32 input and output.
+The model must be a single ONNX file with a **batch of 1**, opset 17, float32 input and output.
+The batch dimension may be fixed at 1 or symbolic (the default T8 declares `batch_size`): the
+library always runs one image, and `model:check` accepts both. Every other dimension is fixed: the
+input size is the manifest's, with no other dynamic axes.
 
 - **PyTorch:** `torch.onnx.export(model.eval(), torch.zeros(1, 3, H, W), "model.onnx",
 opset_version=17, input_names=["img"], output_names=["heatmap"])`, without `dynamic_axes`.
