@@ -94,7 +94,7 @@ Common values: ImageNet normalization is `mean [0.485, 0.456, 0.406]`, `std [0.2
 
 **The channel order must come from the code.** `model:check` (step 5) may not catch a wrong one.
 Measured on T8 with the 50 easy synthetic pages of its smoke check: with the right order (BGR) it
-finds 33 pages with a median corner error of 0.48 % of the diagonal; read as RGB it finds 29 with
+finds 34 pages with a median corner error of 0.46 % of the diagonal; read as RGB it finds 30 with
 0.46 %. Both pass. A wrong `scale` is caught: with `scale` 1 instead of 1/255, T8 finds none of
 the 50.
 
@@ -190,14 +190,15 @@ minutes (it draws 100 synthetic scenes). The checks:
 3. `model`: ONNX Runtime Web loads it, and the tensor names and shapes match the manifest. Every
    output must state its shape: the native detectors bind each output to one shape before the run.
 4. `smoke`: 50 easy synthetic pages (the page covers at least 40 % of the frame, tilted at most
-   10°, blur sigma at most 1 px). The median corner error must be at most 5 % of the image diagonal, a page
+   10°, blur sigma at most 1 px, turned at least 15° away from a diagonal so its top-left corner is
+   clear). The median corner error must be at most 5 % of the image diagonal, a page
    with no quad counting as an infinite error. Each corner is compared with the annotated corner at
    its place (TL is the corner nearest the image's top left), so corners read one place off fail.
    This catches a wrongly filled manifest (a swapped channel or corner order gives about 10 % or no
    page found), not a less precise model: accuracy is compared on SmartDoc.
 5. `empty`: 50 synthetic scenes with no page. At most 20 % may report one (each model's rate is compared in the providers matrix).
-6. `smartdoc`: with `--smartdoc <dir> [--every N]`, the benchmark on SmartDoc 2015 and the
-   synthetic set (see [tools/benchmark/README.md](../tools/benchmark/README.md)).
+6. `smartdoc`: with `--smartdoc <dir> [--every N]`, the benchmark on SmartDoc 2015 (one frame in
+   N) and the whole synthetic set (see [tools/benchmark/README.md](../tools/benchmark/README.md)).
 
 Expected, on T8:
 
@@ -205,7 +206,7 @@ Expected, on T8:
 ok    1 manifest  docaligner-fastvit-t8 1.0.0, output heatmap
 ok    2 sha256    fastvit_t8_h_e_bifpn_256_fp32.onnx matches
 ok    3 model     loads in onnxruntime-web; 'img' and 'heatmap' have the manifest's shapes
-ok    4 smoke     median corner error 0.48 % of the diagonal (limit 5 %), 33 of 50 easy pages found
+ok    4 smoke     median corner error 0.46 % of the diagonal (limit 5 %), 34 of 50 easy pages found
 ok    5 empty     0 of 50 scenes with no page found (limit 20 %)
 skip  6 smartdoc  no --smartdoc given
 ```

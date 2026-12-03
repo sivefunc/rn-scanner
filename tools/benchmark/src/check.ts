@@ -89,7 +89,7 @@ export function checkSmoke(results: readonly SmokeCase[]): SmokeVerdict {
 /**
  * How many more pages (of `SCENES`) a variant must find than the manifest's reading to count as
  * clearly better. On DocAligner FastViT-T8 the right and the swapped channel order differ by 4
- * pages (33 and 29 of 50), so a smaller margin would name a field that is not wrong.
+ * pages (34 and 30 of 50), so a smaller margin would name a field that is not wrong.
  */
 export const CLEARLY_MORE_FOUND = 10
 
@@ -130,7 +130,10 @@ export function easySeeds(count: number): number[] {
   const seeds: number[] = []
   for (let seed = 0; seeds.length < count; seed++) {
     const p = drawScene(seed, 'page').params
-    if (p.coverage >= 0.4 && p.tiltDeg <= 10 && p.blurSigma <= 1) seeds.push(seed)
+    // Rotations near 45° + k·90° leave two corners about as near the image's top left, so the
+    // corner error by place (TL = smallest x + y) would depend on which of the two a model picks.
+    const offDiagonal = Math.abs((((p.rotationDeg % 90) + 90) % 90) - 45) >= 15
+    if (p.coverage >= 0.4 && p.tiltDeg <= 10 && p.blurSigma <= 1 && offDiagonal) seeds.push(seed)
   }
   return seeds
 }
@@ -306,9 +309,11 @@ export async function checkModelPackage(dir: string, options: CheckOptions = {})
   } else {
     const out = mkdtempSync(join(tmpdir(), 'rn-scanner-bench-'))
     const every = String(options.every ?? 1)
+    // SmartDoc may be sampled with --every; the synthetic set always runs whole, because
+    // docs/PROVIDERS.md counts false positives over all of its empty scenes.
     const runs = [
-      ['--dataset', 'smartdoc', '--smartdoc', options.smartdoc],
-      ['--dataset', 'synthetic'],
+      ['--dataset', 'smartdoc', '--smartdoc', options.smartdoc, '--every', every],
+      ['--dataset', 'synthetic', '--every', '1'],
     ]
     benchPass = true
     for (const run of runs) {
@@ -320,8 +325,6 @@ export async function checkModelPackage(dir: string, options: CheckOptions = {})
           '--provider',
           dir,
           ...run,
-          '--every',
-          every,
           '--out',
           out,
         ],
@@ -333,7 +336,9 @@ export async function checkModelPackage(dir: string, options: CheckOptions = {})
       benchPass,
       6,
       'smartdoc',
-      `benchmark on SmartDoc and the synthetic set, every ${every}: summaries in tools/benchmark/results/, per-frame CSV in ${out}`,
+      benchPass
+        ? `benchmark on SmartDoc (every ${every}) and the whole synthetic set: summaries in tools/benchmark/results/, per-frame CSV in ${out}`
+        : `benchmark failed: no summary was written for the failed run (tools/benchmark/results/ holds older files); per-frame CSV in ${out}`,
     )
   }
 
