@@ -66,11 +66,11 @@ Bun 1.4.5 runs everything it can. Before pushing, run what CI runs:
 
 ### Example app and devices
 
-| Platform      | Command (in `apps/example`, after `bun install` and the model's `bun run fetch`)            |
-| ------------- | ------------------------------------------------------------------------------------------- |
-| Android       | `npx expo run:android` (`--device <name>` picks the emulator or phone)                      |
-| iOS simulator | `bunx expo run:ios`, or prebuild, `pod install` and `xcodebuild` (see the iOS gotcha below) |
-| Web           | `bunx expo start --web`, after `bun run wasm:build` and `bun run web:build` at the root     |
+| Platform      | Command (in `apps/example`, after `bun install` and the four models' fetch, README "The example app") |
+| ------------- | ----------------------------------------------------------------------------------------------------- |
+| Android       | `npx expo run:android` (`--device <name>` picks the emulator or phone)                                |
+| iOS simulator | `bunx expo run:ios`, or prebuild, `pod install` and `xcodebuild` (see the iOS gotcha below)           |
+| Web           | `bunx expo start --web`, after `bun run wasm:build` and `bun run web:build` at the root               |
 
 - Builds for a device or an emulator are local (`expo run:*`, Gradle, Xcode), never a cloud build
   service such as EAS.

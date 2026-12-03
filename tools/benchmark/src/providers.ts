@@ -13,11 +13,14 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { BenchSummary } from './run'
 import type { SpeedSummary } from './speed'
 import { CUT_SHARES, SIZES } from './sweeps'
+import { EMPTY_SEEDS } from './synthetic'
 
-const ROOT = new URL('../../../', import.meta.url).pathname
+// A path, not `URL.pathname`, which keeps escapes such as `%20` for a space.
+const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 
 /** One entry of tools/benchmark/models.json. */
 interface ModelFacts {
@@ -187,7 +190,13 @@ export function renderPage(inp: Inputs): string {
       inp.models.map((m) => {
         const s = m.results['smartdoc15-ch1']
         const y = m.results.synthetic
-        const empty = 200
+        // The page states the whole synthetic set; a run on one scene in N has fewer empty scenes.
+        if (y && y.every !== 1) {
+          throw new Error(
+            `${m.facts.id}-synthetic.json is a run with --every ${y.every}; the page needs the whole set`,
+          )
+        }
+        const empty = EMPTY_SEEDS.count
         return [
           label(m),
           s
@@ -195,7 +204,9 @@ export function renderPage(inp: Inputs): string {
             : NA,
           y ? `${y.found} of ${y.frames} (${pct(y.found, y.frames)})` : NA,
           y ? ji(y.meanJI) : NA,
-          y ? `${y.cornerErrPct.p50.toFixed(2)} % / ${y.cornerErrPct.p95.toFixed(2)} %` : NA,
+          y && y.cornerErrPct.p50 !== null && y.cornerErrPct.p95 !== null
+            ? `${y.cornerErrPct.p50.toFixed(2)} % / ${y.cornerErrPct.p95.toFixed(2)} %`
+            : NA,
           y && y.falsePositiveRate !== null ? `${Math.round(y.falsePositiveRate * empty)}` : NA,
         ]
       }),

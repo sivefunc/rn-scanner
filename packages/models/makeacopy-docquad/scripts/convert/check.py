@@ -14,6 +14,7 @@ frame, to find where the two graphs part.
 """
 
 import argparse
+import math
 import pathlib
 import sys
 
@@ -112,6 +113,11 @@ def main():
         ref = run_ncnn(net, x, ["out0"])["out0"]
         got = dict(zip(names, sess.run(None, {"in0": x[None]})))
         diff = float(np.abs(got["out0"][0] - ref).max())
+        # NaN propagates through max() above, and max(worst, nan) keeps worst: a NaN or an infinity
+        # in either output would otherwise hide in an "ok".
+        if not math.isfinite(diff):
+            print(f"FAIL: {path}: out0 has a value that is not finite (NaN or infinity)")
+            return 1
         worst = max(worst, diff)
         span = (float(ref.min()), float(ref.max()))
         name = f"{path.parent.parent.name}/{path.parent.name}/{path.name}"

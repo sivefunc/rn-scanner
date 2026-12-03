@@ -76,6 +76,10 @@ test('redetectMargin is the smallest margin within 0.002 of the best mean JI', (
   expect(pickMargin(means)).toEqual({ value: 0.1, best: 0.98 })
 })
 
+test('redetectMargin is not picked from margin files with no rows', () => {
+  expect(() => pickMargin(new Map())).toThrow('no margin to pick')
+})
+
 test('appleVisionMinConfidence keeps false positives at or below 1 %', () => {
   // 200 empty scenes: 3 reported at 0.6 or more, 1 of them at 0.9.
   const empty = [

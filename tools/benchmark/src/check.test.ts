@@ -88,7 +88,7 @@ if (missing.length > 0 && process.env.REQUIRE_MODEL) {
 
 describe.skipIf(missing.length > 0)('model:check on DocAligner FastViT-T8', () => {
   // A wrong normalization T8 reacts to: values 0..255 instead of 0..1. (A wrong channel order it
-  // barely reacts to, see docs/ADDING-A-MODEL.md.) Measured: 0 of 50 easy pages found, against 33
+  // barely reacts to, see docs/ADDING-A-MODEL.md.) Measured: 0 of 50 easy pages found, against 34
   // with the manifest's scale.
   test(
     'input.scale 1 instead of 1/255 fails the smoke, and the line points at the preprocessing',

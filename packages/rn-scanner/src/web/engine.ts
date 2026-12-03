@@ -157,10 +157,14 @@ export function modelShapes(model: DetectorModel): {
 
 /**
  * Checks that the loaded model has the input and outputs `model` names, with a shape it gives
- * them (`modelShapes`); a dimension the model leaves dynamic, or a shape it does not state,
- * matches any size. The native detector checks the same when it loads the model (OrtSession.cpp).
+ * them (`modelShapes`); a dimension the model leaves dynamic matches any size, and so does an
+ * input whose shape the model does not state. An output whose shape the model does not state is
+ * refused: the native detector binds each output to one shape before running the model, and ONNX
+ * Runtime fails a run whose output has another. The native detector checks the same when it loads
+ * the model (OrtSession.cpp).
  *
- * @throws when a tensor is missing or a fixed dimension differs.
+ * @throws when a tensor is missing, an output does not state its shape, or a fixed dimension
+ *   differs.
  */
 export function checkModelShapes(
   model: DetectorModel,
@@ -177,7 +181,12 @@ export function checkModelShapes(
     const found = all.find((t) => t.name === name)
     if (!found) throw new Error(`the model has no ${kind} named '${name}'`)
     const shape = found.shape ?? []
-    if (shape.length === 0) return
+    if (shape.length === 0) {
+      if (kind === 'input') return
+      throw new Error(
+        `the model's output '${name}' does not state its shape; the manifest gives [${wanted[0]?.join(', ')}]`,
+      )
+    }
     const matches = (want: readonly number[]) =>
       shape.length === want.length &&
       shape.every((d, i) => typeof d !== 'number' || d < 0 || d === want[i])
@@ -301,10 +310,15 @@ export function createEngine(
     const { data, width, height } = image
     const timings: Timings = { preprocessMs: 0, inferMs: 0, decodeMs: 0 }
     // Camera frames go where the policy says; a still image starts with the main model. A failed
-    // run leaves the policy as it was.
+    // run of the main model leaves the policy as it was; a failed run of the fallback counts as a
+    // miss, so the next frame goes back to the main model instead of to a fallback that may fail
+    // on every frame. The native detector does the same (HybridDocumentDetector.cpp `analyze`).
     let byFallback = second !== null && policy !== null && cameraFrame && policy.onFallback
     let d = await detectWith(byFallback && second ? second : main, image, bounds, crop, timings)
-    if (typeof d === 'string') return failure(d, frame, timings)
+    if (typeof d === 'string') {
+      if (byFallback) policy?.fallback(false)
+      return failure(d, frame, timings)
+    }
     if (byFallback) {
       policy?.fallback(d.found)
     } else if (second && policy && (cameraFrame ? policy.main(d.found) : !d.found)) {

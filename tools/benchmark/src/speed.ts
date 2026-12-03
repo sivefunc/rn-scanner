@@ -12,6 +12,7 @@ import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { cpus, platform, release } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { percentile } from './metrics'
 import { type BenchPipeline, createBenchPipeline, RUNTIME } from './pipeline'
@@ -40,8 +41,13 @@ if (!args.name || !/^[a-z0-9-]+$/.test(args.name)) {
   process.exit(2)
 }
 const frameCount = Number(args.frames)
+if (!Number.isSafeInteger(frameCount) || frameCount < 1) {
+  console.error('--frames must be a positive integer')
+  process.exit(2)
+}
 
-const modelsDir = new URL('../../../packages/models/', import.meta.url).pathname
+// A path, not `URL.pathname`, which keeps escapes such as `%20` for a space.
+const modelsDir = fileURLToPath(new URL('../../../packages/models/', import.meta.url))
 const pipelines: { id: string; fileBytes: number; pipeline: BenchPipeline }[] = []
 for (const dir of readdirSync(modelsDir).sort()) {
   const manifestPath = join(modelsDir, dir, 'manifest.json')
@@ -64,6 +70,11 @@ for (let seed = PAGE_SEEDS.first - 1; seed < PAGE_SEEDS.first + frameCount; seed
   for (let k = 0; k < pipelines.length; k++) {
     const p = pipelines[(seed + 1 + k) % pipelines.length] as (typeof pipelines)[number]
     const r = await p.pipeline.detect(img)
+    // A failed run has a time too (until the failure); it is not an inference time.
+    if (r.error) {
+      console.error(`${p.id}, seed ${Math.max(seed, 0)}: ${r.error}`)
+      process.exit(1)
+    }
     if (seed >= PAGE_SEEDS.first) times.get(p.id)?.push(r.timings.inferMs)
   }
 }

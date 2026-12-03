@@ -155,11 +155,19 @@ export function ruleOver(
   return { value, status: 'calibrated', rule, bins, limitedBy: setter.limitedBy }
 }
 
-/** Mean JI per margin, and the smallest margin within `MARGIN_TOLERANCE` of the best. */
+/**
+ * Mean JI per margin, and the smallest margin within `MARGIN_TOLERANCE` of the best.
+ *
+ * @throws when `meanJIByMargin` is empty (the margin runs had no live/photo pair), so no
+ *   calibration is written without a margin.
+ */
 export function pickMargin(meanJIByMargin: ReadonlyMap<number, number>): {
   value: number
   best: number
 } {
+  if (meanJIByMargin.size === 0) {
+    throw new Error('no around-live rows in the --margins files: no margin to pick')
+  }
   const best = Math.max(...meanJIByMargin.values())
   const margins = [...meanJIByMargin.keys()].sort((a, b) => a - b)
   const value = margins.find((m) => (meanJIByMargin.get(m) as number) >= best - MARGIN_TOLERANCE)

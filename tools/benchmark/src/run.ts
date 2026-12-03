@@ -53,7 +53,8 @@ export interface BenchSummary {
   found: number
   meanJI: number
   meanJIByBackground: Record<string, number>
-  cornerErrPct: { p50: number; p95: number }
+  /** Percentiles over the frames with a document and a quad; null when there is none. */
+  cornerErrPct: { p50: number | null; p95: number | null }
   falsePositiveRate: number | null
   /**
    * `sizes` and `cut` only: per group (`<pose> <size>` or `<cut share> <size>`), its frames, how
@@ -165,6 +166,8 @@ switch (args.dataset) {
     fail(`unknown --dataset '${args.dataset ?? ''}'`)
 }
 
+// Nothing to measure would give a summary of empty means, written over the last one.
+if (frames.length === 0) fail(`--dataset ${dataset}: no frames to measure`)
 console.log(`${manifest.id} on ${dataset}, every ${every}: ${frames.length} frames`)
 console.log(`Training data of ${manifest.id}: ${manifest.trainingData}`)
 if (dataset === 'smartdoc15-ch1' && /smartdoc/i.test(manifest.trainingData)) {
@@ -233,6 +236,8 @@ const csvPath = join(outDir, `${manifest.id}-${dataset}.csv.gz`)
 writeFileSync(csvPath, gzipSync(`${rows.join('\n')}\n`))
 
 const round = (v: number) => (Number.isFinite(v) ? Number(v.toFixed(6)) : Number.NaN)
+/** `v` rounded, or null when it is not a number (a percentile of no values). */
+const roundOrNull = (v: number) => (Number.isFinite(v) ? round(v) : null)
 
 /** The `groups` of the summary, rounded; with the mean visible share for `cut`. */
 function summarizeGroups(): NonNullable<BenchSummary['groups']> {
@@ -259,21 +264,28 @@ const summary: BenchSummary = {
   meanJIByBackground: Object.fromEntries(
     Object.entries(a.meanJIByBackground).map(([k, v]) => [k, round(v)]),
   ),
-  cornerErrPct: { p50: round(a.cornerErrPct.p50), p95: round(a.cornerErrPct.p95) },
+  cornerErrPct: { p50: roundOrNull(a.cornerErrPct.p50), p95: roundOrNull(a.cornerErrPct.p95) },
   falsePositiveRate: a.falsePositiveRate === null ? null : round(a.falsePositiveRate),
   ...(dataset === 'sizes' || dataset === 'cut' ? { groups: summarizeGroups() } : {}),
   trainingData: manifest.trainingData,
   runtime: RUNTIME,
   date: new Date().toISOString().slice(0, 10),
 }
-const resultsDir = new URL('../results/', import.meta.url)
-mkdirSync(resultsDir, { recursive: true })
-const summaryPath = new URL(`${manifest.id}-${dataset}.json`, resultsDir)
-writeFileSync(summaryPath, `${JSON.stringify(summary, null, 2)}\n`)
+// A run with failed frames counts them as misses: its summary is printed, but the committed one
+// is left as it was. The per-frame CSV above is kept for the diagnosis.
+if (errors === 0) {
+  const resultsDir = new URL('../results/', import.meta.url)
+  mkdirSync(resultsDir, { recursive: true })
+  const summaryPath = new URL(`${manifest.id}-${dataset}.json`, resultsDir)
+  writeFileSync(summaryPath, `${JSON.stringify(summary, null, 2)}\n`)
+}
 
 console.log(JSON.stringify(summary, null, 2))
 console.log(
   `${scores.length} frames in ${(seconds / 60).toFixed(1)} min (${(scores.length / seconds).toFixed(2)} frames/s)${errors ? `, ${errors} errors` : ''}`,
 )
 console.log(`Per-frame CSV: ${csvPath}`)
-if (errors > 0) process.exit(1)
+if (errors > 0) {
+  console.error(`${errors} frames failed: tools/benchmark/results/ was not updated`)
+  process.exit(1)
+}

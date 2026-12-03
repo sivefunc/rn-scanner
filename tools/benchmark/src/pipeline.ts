@@ -1,7 +1,9 @@
 // The detector the benchmark measures: the web pipeline (`createEngine`) on the WebAssembly core,
 // with the model in onnxruntime-web on its single-threaded wasm backend, the same setup as
-// packages/rn-scanner/src/e2e.test.ts. Its results are those of every platform's default
-// detector (same core, same model); only its timings are specific to this machine.
+// packages/rn-scanner/src/e2e.test.ts. Its results are those of `detectImage` on every platform
+// (same core, same model, the whole image unless a crop is given); live camera frames of a model
+// whose manifest says `crop: visible-preview` show the model only the visible part of the preview.
+// Only its timings are specific to this machine.
 
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -21,7 +23,8 @@ export const RUNTIME = `onnxruntime-web ${ort.env.versions.web}, wasm backend, 1
 export interface BenchPipeline {
   /**
    * Detects the document in `img` as `detectImage` of the library does: the model sees `crop`
-   * (normalized, default the whole image). Never rejects: a failure comes back as `error`.
+   * (normalized, default the whole image). A failure of the model or the decoding comes back as
+   * `error`; it rejects only when `img` is not RGBA pixels of its size (from the preprocessing).
    */
   detect(img: Pixels, crop?: Rect): Promise<FrameResult>
   /** The model's validated manifest. */

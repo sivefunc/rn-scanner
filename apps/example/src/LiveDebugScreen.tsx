@@ -131,11 +131,14 @@ function usePerfRun(result: FrameResult | null, provider: string) {
   const [startedAt, setStartedAt] = useState<number | null>(null)
   const [remainingS, setRemainingS] = useState(0)
   const [summary, setSummary] = useState<PerfSummary | null>(null)
+  // Read by the sample effect, which runs on new results only: with `startedAt` among its
+  // dependencies, `start` would also count the result on show, which came before the run.
+  const running = useRef(false)
   useEffect(() => {
-    if (startedAt === null || !result || result.error) return
+    if (!running.current || !result || result.error) return
     const { preprocessMs, inferMs, decodeMs } = result.timings
     samples.current.push({ tMs: performance.now(), preprocessMs, inferMs, decodeMs })
-  }, [result, startedAt])
+  }, [result])
   useEffect(() => {
     if (startedAt === null) return
     const tick = setInterval(
@@ -143,6 +146,7 @@ function usePerfRun(result: FrameResult | null, provider: string) {
       1000,
     )
     const end = setTimeout(() => {
+      running.current = false
       const s = summarize(samples.current, performance.now() - startedAt)
       setSummary(s)
       setStartedAt(null)
@@ -150,11 +154,13 @@ function usePerfRun(result: FrameResult | null, provider: string) {
       console.log(benchLine(s, provider, Platform.OS))
     }, RUN_MS)
     return () => {
+      running.current = false
       clearInterval(tick)
       clearTimeout(end)
     }
   }, [startedAt, provider])
   const start = () => {
+    running.current = true
     samples.current = []
     setSummary(null)
     setRemainingS(RUN_MS / 1000)
@@ -241,24 +247,25 @@ function ModelSwitch({ index, onSelect }: { index: number; onSelect: (i: number)
 export function LiveDebugScreen() {
   const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission()
   const [index, setIndex] = useState(0)
-  const [modelPath, setModelPath] = useState<string | null>(null)
+  // The path with the index it belongs to: right after a switch, the render before the new path
+  // arrives must not configure the new manifest with the previous model's file.
+  const [model, setModel] = useState<{ index: number; path: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const choice = MODELS[index] as ModelChoice
 
   useEffect(() => {
     let current = true
-    setModelPath(null)
     setError(null)
     assetPath(choice.model).then(
-      (path) => current && setModelPath(path),
+      (path) => current && setModel({ index, path }),
       (e: unknown) => current && setError(String(e)),
     )
     return () => {
       current = false
     }
-  }, [choice])
+  }, [choice, index])
+  const modelPath = model?.index === index ? model.path : null
 
-  if (error) return <Text style={[styles.message, styles.fail]}>{error}</Text>
   if (!hasPermission) {
     return canRequestPermission ? (
       <Pressable style={styles.button} onPress={requestPermission}>
@@ -271,7 +278,10 @@ export function LiveDebugScreen() {
   return (
     <View style={styles.fill}>
       <ModelSwitch index={index} onSelect={setIndex} />
-      {modelPath ? (
+      {error ? (
+        // The switch stays, so another model can be picked.
+        <Text style={[styles.message, styles.fail]}>{error}</Text>
+      ) : modelPath ? (
         // Keyed by model: a switch starts a new detector, with new statistics.
         <LiveCamera key={choice.manifest.id} choice={choice} modelPath={modelPath} />
       ) : (

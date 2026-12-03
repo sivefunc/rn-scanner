@@ -72,6 +72,21 @@ if (import.meta.main) {
   const every = Number(args.every)
   const lag = Number(args.lag)
   const [shard, shards] = (args.shard ?? '0/1').split('/').map(Number) as [number, number]
+  // Checked before anything runs: a value outside these leaves no pair and writes an empty CSV.
+  if (!Number.isInteger(every) || every < 1 || !Number.isInteger(lag) || lag < 1) {
+    console.error('--every and --lag must be positive integers')
+    process.exit(2)
+  }
+  if (!(
+    Number.isInteger(shard) &&
+    Number.isInteger(shards) &&
+    shards >= 1 &&
+    shard >= 0 &&
+    shard < shards
+  )) {
+    console.error('--shard must be i/n with 0 <= i < n')
+    process.exit(2)
+  }
   const providerDir = resolve(args.provider)
   const manifestPath = join(providerDir, 'manifest.json')
   const { file } = (await Bun.file(manifestPath).json()) as { file: string }

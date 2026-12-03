@@ -61,8 +61,10 @@ export function parseMetadata(csv: string, dir: string, every: number): SmartDoc
   for (const line of lines) {
     const f = line.split(',')
     const num = (i: number) => {
-      const v = Number(f[i])
-      if (!Number.isFinite(v)) throw new Error(`SmartDoc metadata: '${f[i]}' is not a number`)
+      const text = f[i] ?? ''
+      // Number('') and Number(' ') are 0: a blank field must not read as a coordinate or a size.
+      const v = text.trim() === '' ? Number.NaN : Number(text)
+      if (!Number.isFinite(v)) throw new Error(`SmartDoc metadata: '${text}' is not a number`)
       return v
     }
     if ((num(c.index) - 1) % every !== 0) continue

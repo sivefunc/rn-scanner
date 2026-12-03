@@ -7,7 +7,9 @@
 //   1. manifest  the manifest parses (license, sha256 and url included)
 //   2. sha256    the model file is there and its sha256 is the manifest's
 //   3. model     ONNX Runtime Web loads it; tensor names and shapes match the manifest
-//   4. smoke     50 easy synthetic pages: median corner error at most 5 % of the diagonal
+//   4. smoke     50 easy synthetic pages: median corner error at most 5 % of the diagonal, each
+//                corner against the annotated corner at its place (`cornerErrorByPlacePct`), so
+//                corners read from another corner fail
 //   5. empty     50 synthetic scenes with no page: at most 20 % found
 //   6. smartdoc  with --smartdoc, the benchmark on SmartDoc and the synthetic set (summaries
 //                written to tools/benchmark/results/)
@@ -24,7 +26,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { type ModelManifest, parseManifest } from 'rn-scanner/src/manifest'
-import { cornerErrorPct, type Quad4 } from './metrics'
+import { cornerErrorByPlacePct, type Quad4 } from './metrics'
 import { type BenchPipeline, loadBenchPipeline } from './pipeline'
 import { drawScene, EMPTY_SEEDS, HEIGHT, renderScene, WIDTH } from './synthetic'
 
@@ -46,7 +48,7 @@ export const EMPTY_LIMIT = 0.2
 
 /** One page of the smoke: its corner error, or null when the detector found no quad. */
 export interface SmokeCase {
-  /** Corner error in % of the image diagonal (`cornerErrorPct`); null when nothing was found. */
+  /** Corner error in % of the image diagonal (`cornerErrorByPlacePct`); null when nothing was found. */
   readonly cornerErrPct: number | null
 }
 
@@ -87,7 +89,7 @@ export function checkSmoke(results: readonly SmokeCase[]): SmokeVerdict {
 /**
  * How many more pages (of `SCENES`) a variant must find than the manifest's reading to count as
  * clearly better. On DocAligner FastViT-T8 the right and the swapped channel order differ by 4
- * pages (33 and 29 of 50), so a smaller margin would name a field that is not wrong.
+ * pages (34 and 30 of 50), so a smaller margin would name a field that is not wrong.
  */
 export const CLEARLY_MORE_FOUND = 10
 
@@ -128,7 +130,10 @@ export function easySeeds(count: number): number[] {
   const seeds: number[] = []
   for (let seed = 0; seeds.length < count; seed++) {
     const p = drawScene(seed, 'page').params
-    if (p.coverage >= 0.4 && p.tiltDeg <= 10 && p.blurSigma <= 1) seeds.push(seed)
+    // Rotations near 45° + k·90° leave two corners about as near the image's top left, so the
+    // corner error by place (TL = smallest x + y) would depend on which of the two a model picks.
+    const offDiagonal = Math.abs((((p.rotationDeg % 90) + 90) % 90) - 45) >= 15
+    if (p.coverage >= 0.4 && p.tiltDeg <= 10 && p.blurSigma <= 1 && offDiagonal) seeds.push(seed)
   }
   return seeds
 }
@@ -238,7 +243,9 @@ export async function checkModelPackage(dir: string, options: CheckOptions = {})
     const gt = scene.quad as Quad4
     for (const [i, variant] of variants.entries()) {
       const pred = toPixels((await variant.detect(scene.pixels)).quad)
-      cases[i]?.push({ cornerErrPct: pred ? cornerErrorPct(pred, gt, WIDTH, HEIGHT) : null })
+      cases[i]?.push({
+        cornerErrPct: pred ? cornerErrorByPlacePct(pred, gt, WIDTH, HEIGHT) : null,
+      })
     }
   }
   const [smoke, withSwapped, withReversed] = cases.map((c) => checkSmoke(c)) as [
@@ -272,17 +279,27 @@ export async function checkModelPackage(dir: string, options: CheckOptions = {})
   }
   line(smoke.pass, 4, 'smoke', smokeDetail + diagnosis)
 
-  // 5. Scenes with no page.
+  // 5. Scenes with no page. A failed run finds nothing, but it is not a correct "no page".
   let falsePositives = 0
+  let failed = 0
+  let firstError = ''
   for (let seed = EMPTY_SEEDS.first; seed < EMPTY_SEEDS.first + SCENES; seed++) {
-    if ((await pipeline.detect(renderScene(seed, 'empty').pixels)).found) falsePositives++
+    const r = await pipeline.detect(renderScene(seed, 'empty').pixels)
+    if (r.error) {
+      failed++
+      firstError ||= r.error
+    } else if (r.found) {
+      falsePositives++
+    }
   }
-  const emptyPass = falsePositives / SCENES <= EMPTY_LIMIT
+  const emptyPass = failed === 0 && falsePositives / SCENES <= EMPTY_LIMIT
   line(
     emptyPass,
     5,
     'empty',
-    `${falsePositives} of ${SCENES} scenes with no page found (limit ${EMPTY_LIMIT * 100} %)`,
+    `${falsePositives} of ${SCENES} scenes with no page found (limit ${EMPTY_LIMIT * 100} %)${
+      failed > 0 ? `; ${failed} runs failed, the first with: ${firstError}` : ''
+    }`,
   )
 
   // 6. The benchmark, in its own process (run.ts is a CLI).
@@ -292,21 +309,22 @@ export async function checkModelPackage(dir: string, options: CheckOptions = {})
   } else {
     const out = mkdtempSync(join(tmpdir(), 'rn-scanner-bench-'))
     const every = String(options.every ?? 1)
+    // SmartDoc may be sampled with --every; the synthetic set always runs whole, because
+    // docs/PROVIDERS.md counts false positives over all of its empty scenes.
     const runs = [
-      ['--dataset', 'smartdoc', '--smartdoc', options.smartdoc],
-      ['--dataset', 'synthetic'],
+      ['--dataset', 'smartdoc', '--smartdoc', options.smartdoc, '--every', every],
+      ['--dataset', 'synthetic', '--every', '1'],
     ]
     benchPass = true
     for (const run of runs) {
       const proc = Bun.spawn(
         [
           process.execPath,
-          new URL('run.ts', import.meta.url).pathname,
+          // A path, not a URL's pathname: that keeps escapes such as %20 for a space.
+          join(import.meta.dir, 'run.ts'),
           '--provider',
           dir,
           ...run,
-          '--every',
-          every,
           '--out',
           out,
         ],
@@ -318,7 +336,9 @@ export async function checkModelPackage(dir: string, options: CheckOptions = {})
       benchPass,
       6,
       'smartdoc',
-      `benchmark on SmartDoc and the synthetic set, every ${every}: summaries in tools/benchmark/results/, per-frame CSV in ${out}`,
+      benchPass
+        ? `benchmark on SmartDoc (every ${every}) and the whole synthetic set: summaries in tools/benchmark/results/, per-frame CSV in ${out}`
+        : `benchmark failed: no summary was written for the failed run (tools/benchmark/results/ holds older files); per-frame CSV in ${out}`,
     )
   }
 

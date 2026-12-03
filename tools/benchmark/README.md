@@ -2,9 +2,12 @@
 
 Accuracy of a detector provider (a model package in `packages/models/`) on two datasets, measured
 with the library's own pipeline: the web detector's engine (`createEngine`), the C++ core built
-to WebAssembly, and the model in `onnxruntime-web` on its wasm backend with one thread. Native
-platforms run the same core and the same model, so the accuracy holds for them too; the timings
-in the per-frame CSV only describe the machine that ran it.
+to WebAssembly, and the model in `onnxruntime-web` on its wasm backend with one thread. Each
+frame is detected whole, as `detectImage` does without a crop. Native platforms run the same core
+and the same model, so the accuracy holds for `detectImage` on them too. Live camera frames can
+differ: for a model whose manifest says `crop: visible-preview`, the model sees only the part of
+the frame the preview shows, so a page reaching beyond it is cut. The timings in the per-frame CSV
+only describe the machine that ran it.
 
 Every number about accuracy in this repository comes from a summary JSON in `results/`, written
 by this tool.
@@ -38,8 +41,8 @@ bun run bench --provider packages/models/docaligner-fastvit-t8 --dataset cut --o
 - `--provider`: the model package's folder (its `manifest.json` and model file). The file's
   sha256 must match the manifest.
 - `--smartdoc`: the extracted SmartDoc frames (see below).
-- `--every N`: keep one frame in N (SmartDoc: frames 1, 1+N, ... of each clip; synthetic: seeds
-  0, N, 2N, ...). Default 1, every frame.
+- `--every N`: keep one frame in N (SmartDoc: frames 1, 1+N, ... of each clip; synthetic: page
+  seeds 0, N, 2N, ... and no-document seeds 1000, 1000+N, 1000+2N, ...). Default 1, every frame.
 - `--out`: where the per-frame CSV goes. Keep it outside the repository.
 
 Outputs:
@@ -47,8 +50,10 @@ Outputs:
 - `<out>/<provider>-<dataset>.csv.gz`, one row per frame:
   `id,background,found,confidence,ji,cornerErrPct,coverage,brightness,sharpness,glare,inferMs`.
   Empty cells are values that do not apply (no quad, no document).
-- `results/<provider>-<dataset>.json`, the summary (committed): `frames`, `found`, `meanJI`,
-  `meanJIByBackground`, `cornerErrPct` (p50, p95), `falsePositiveRate`, the model's sha256 and
+- `results/<provider>-<dataset>.json`, the summary (committed), written only when no frame
+  failed (a failed frame counts as a miss, is reported, and the command exits with 1): `frames`,
+  `found`, `meanJI`, `meanJIByBackground`, `cornerErrPct` (p50, p95; null when no page was
+  found), `falsePositiveRate`, the model's sha256 and
   training data, the runtime and the date. `sizes` and `cut` add `groups`: per page size and pose
   (or cut share), `frames`, `found` and `meanJI`, and for `cut` `meanVisibleShare`, the mean share
   of the page's area inside the frame.
@@ -90,10 +95,9 @@ backgrounds, each frame annotated with the page's four corners.
   `--smartdoc`. The original videos are at <https://zenodo.org/records/1230218>.
 - License: Creative Commons Attribution 4.0 International. Original images remain the property
   of their respective authors. The dataset is never copied into this repository.
-- Citation, as the dataset asks: Jean-Christophe Burie, Joseph Chazalon, Mickaël Coustaty,
-  Sébastien Eskenazi, Muhammad Muzzamil Luqman, Maroua Mehri, Nibal Nayef, Jean-Marc Ogier,
-  Sophea Prum and Marçal Rusiñol: "ICDAR2015 Competition on Smartphone Document Capture and OCR
-  (SmartDoc)", 13th International Conference on Document Analysis and Recognition (ICDAR), 2015.
+- Citation, as the dataset asks: "ICDAR2015 Competition on Smartphone Document Capture and OCR
+  (SmartDoc)", 13th International Conference on Document Analysis and Recognition (ICDAR), 2015;
+  the authors are listed in the citation on the dataset's release page above.
 
 **Training data.** DocAligner lists SmartDoc 2015 among its training data (see the model's
 manifest), so these frames may overlap the frames it learned from, and its SmartDoc score is not
@@ -103,8 +107,10 @@ SmartDoc. The synthetic set below is the measure nobody trained on.
 **Against DocAligner's own numbers.** DocAligner publishes SmartDoc 2015 scores for its models in
 its README (<https://github.com/DocsaidLab/DocAligner>); those are its numbers, not ours, and it
 does not state which split it evaluated on. Two reasons a score here can differ: the library
-decodes each corner heatmap with an argmax (`decodeHeatmaps` in the C++ core), not with
-DocAligner's own post-processing, and the train/test overlap above.
+decodes each corner heatmap its own way (`decodeHeatmaps` in the C++ core: the cell with the
+highest value, then the probability-weighted centroid of the 3x3 cells around it, so its
+neighbors move the corner), not with DocAligner's own post-processing; and the train/test overlap
+above.
 
 **Run time.** The full run (`--every 1`, 24,889 frames) of `docaligner-fastvit-t8` took
 62 minutes (3,740 s of wall time, 6.7 frames/s) on an Apple M1 Pro (on AC power), most of it in JPEG decoding

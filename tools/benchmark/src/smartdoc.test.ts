@@ -29,3 +29,12 @@ test('every = 2 keeps frames 1, 3, 5, ...', () => {
   ])
   expect(parseMetadata(CSV, '/data', 1)).toHaveLength(3)
 })
+
+test('a blank number is refused, not read as 0; a corner at 0 is kept', () => {
+  const blankWidth = CSV.replace(',2100.0,2970.0,1,2,', ', ,2970.0,1,2,')
+  expect(() => parseMetadata(blankWidth, '/data', 1)).toThrow(
+    "SmartDoc metadata: ' ' is not a number",
+  )
+  const zeroCorner = CSV.replace(',2970.0,1,2,', ',2970.0,0,0,')
+  expect(parseMetadata(zeroCorner, '/data', 1)[0]?.gt[0]).toEqual({ x: 0, y: 0 })
+})

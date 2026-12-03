@@ -23,6 +23,15 @@ export interface QualityThresholds {
 }
 
 /**
+ * Largest `coverage` before guidance says `too-close` ("move back"), the same in every preset
+ * and for every model (maintainer decision, 2026-12-02): on synthetic pages of growing size,
+ * every built-in model except MakeACopy DocQuad finds fewer pages as the page grows. That sweep
+ * is the benchmark's `sizes` dataset: tools/benchmark/results/<model>-sizes.json, shown in
+ * docs/PROVIDERS.md ("Large pages").
+ */
+export const MAX_COVERAGE = 0.6
+
+/**
  * Thresholds per preset. Starting points, not yet calibrated on device data, except `minCoverage`
  * of `balanced` and `permissive`. The other values in tools/benchmark/results/calibration.json
  * (`maxCoverage`, `maxAngleDevDeg`, `minBrightness`, `minSharpness`) are not adopted: its synthetic
@@ -31,15 +40,6 @@ export interface QualityThresholds {
  * `maxCoverage` is one limit for every preset and every model, `MAX_COVERAGE` (maintainer
  * decision, 2026-12-02).
  */
-/**
- * Largest `coverage` before guidance says `too-close` ("move back"), the same in every preset.
- * On a sweep of synthetic pages of growing size, every built-in model except MakeACopy DocQuad
- * starts losing the page above about 60 % coverage, so a page is asked to stay below that whatever
- * the model (maintainer decision, 2026-12-02). That sweep is to be committed as a benchmark
- * dataset (plan 3, Task 8); until then this value has no committed result behind it.
- */
-export const MAX_COVERAGE = 0.6
-
 export const QUALITY_PRESETS: Record<QualityPreset, QualityThresholds> = {
   balanced: {
     // tools/benchmark/results/calibration.json, presets.balanced.minCoverage (median JI >= 0.95).

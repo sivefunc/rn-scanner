@@ -9,7 +9,7 @@ import { describe, expect, test } from 'bun:test'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { Pt, Quad4 } from './metrics'
+import { byPlace, type Pt, type Quad4 } from './metrics'
 import { createBenchPipeline } from './pipeline'
 import { HEIGHT, renderScene, WIDTH } from './synthetic'
 
@@ -56,13 +56,6 @@ function sceneOn16x9(seed: number): {
   // In continuous coordinates the pixel centre y + 0.5 goes to HEIGHT - (y + 0.5).
   const quad = (scene.quad as Quad4).map((p) => ({ x: left + HEIGHT - p.y, y: p.x }))
   return { pixels: { data, width: FRAME_W, height: FRAME_H }, quad: quad as unknown as Quad4 }
-}
-
-/** `quad` (clockwise on screen) starting at its corner nearest the image's top left: TL, TR, BR, BL by place. */
-function byPlace(quad: Quad4): Pt[] {
-  const sums = quad.map((p) => p.x + p.y)
-  const tl = sums.indexOf(Math.min(...sums))
-  return [0, 1, 2, 3].map((i) => quad[(tl + i) % 4] as Pt)
 }
 
 describe.skipIf(missing.length > 0)('MakeACopy DocQuad', () => {

@@ -1,10 +1,11 @@
 // Accuracy metrics of the benchmark: the Jaccard index of SmartDoc 2015 Challenge 1 and the corner
 // error, plus their aggregation over a run. Plain geometry, no dependency.
 //
-// SmartDoc's protocol (Burie et al., ICDAR 2015, section on Challenge 1): both quadrilaterals are
-// mapped into the document's own frame by the homography that takes the ground truth to the
-// document's rectangle, and the Jaccard index is taken there. A prediction is thus judged in
-// document units, whatever the perspective of the frame.
+// SmartDoc's protocol ("ICDAR2015 Competition on Smartphone Document Capture and OCR (SmartDoc)",
+// section on Challenge 1): both quadrilaterals are mapped into the document's own frame by the
+// homography that takes the ground truth to the document's rectangle, and the Jaccard index is
+// taken there. A prediction is thus judged in document units, whatever the perspective of the
+// frame.
 
 /** A point in pixels: x right, y down. */
 export interface Pt {
@@ -130,10 +131,15 @@ export function jaccardSmartDoc(pred: Quad4 | null, gt: Quad4, docW: number, doc
     { x: docW, y: docH },
     { x: 0, y: docH },
   ]
-  const h = homography(gt, target)
-  const sign = Math.sign(divisor(h, gt[0]))
-  if (pred.some((p) => !(Math.sign(divisor(h, p)) === sign))) return 0
-  const mapped = pred.map((p) => applyH(h, p))
+  // Solved with the annotated TL at the origin: it maps to (0, 0), so h22 of that homography is
+  // never 0, which `homography` cannot represent. In the image's own coordinates it is 0 when the
+  // horizon passes through the image's (0, 0), for example for (8,8) (16,8) (16,16) (8,12).
+  const origin = gt[0]
+  const shift = (p: Pt): Pt => ({ x: p.x - origin.x, y: p.y - origin.y })
+  const h = homography(gt.map(shift) as unknown as Quad4, target)
+  const sign = Math.sign(divisor(h, shift(gt[0])))
+  if (pred.some((p) => !(Math.sign(divisor(h, shift(p))) === sign))) return 0
+  const mapped = pred.map((p) => applyH(h, shift(p)))
   const inter = polygonArea(clipConvex(mapped, target))
   const union = polygonArea(mapped) + docW * docH - inter
   return union > 0 ? inter / union : 0
@@ -163,6 +169,39 @@ export function cornerErrorPct(pred: Quad4, gt: Quad4, imgW: number, imgH: numbe
     best = Math.min(best, sum)
   }
   return (best / 4 / Math.hypot(imgW, imgH)) * 100
+}
+
+/**
+ * `quad`, clockwise on screen, started at its corner nearest the image's top left (smallest
+ * x + y): its corners named by place, TL, TR, BR, BL, as the built-in models name them. A page
+ * turned close to 45 degrees has two corners almost as near, and either may come first.
+ */
+export function byPlace(quad: Quad4): Quad4 {
+  const sums = quad.map((p) => p.x + p.y)
+  const tl = sums.indexOf(Math.min(...sums))
+  return [0, 1, 2, 3].map((i) => quad[(tl + i) % 4] as Pt) as unknown as Quad4
+}
+
+/**
+ * Mean distance between each predicted corner and the annotated corner at the same place
+ * (`byPlace`), as a percentage of the image diagonal. Unlike `cornerErrorPct`, a prediction whose
+ * corners are named from another corner counts as wrong: model:check's smoke uses it, so that a
+ * manifest that reads the model's corners in a turned order fails.
+ *
+ * @param pred The predicted quad in pixels, corners as the detector named them.
+ * @param gt The annotated quad in pixels, clockwise on screen, starting at any corner.
+ * @param imgW Image width in pixels.
+ * @param imgH Image height in pixels.
+ */
+export function cornerErrorByPlacePct(pred: Quad4, gt: Quad4, imgW: number, imgH: number): number {
+  const placed = byPlace(gt)
+  let sum = 0
+  for (let i = 0; i < 4; i++) {
+    const p = pred[i] as Pt
+    const g = placed[i] as Pt
+    sum += Math.hypot(p.x - g.x, p.y - g.y)
+  }
+  return (sum / 4 / Math.hypot(imgW, imgH)) * 100
 }
 
 /** The scores of one frame, as the aggregation reads them. */

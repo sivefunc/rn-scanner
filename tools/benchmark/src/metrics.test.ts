@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import {
   aggregate,
+  byPlace,
   clipConvex,
+  cornerErrorByPlacePct,
   cornerErrorPct,
   type FrameScore,
   jaccardSmartDoc,
@@ -41,6 +43,18 @@ describe('jaccardSmartDoc', () => {
     expect(jaccardSmartDoc(pred, gt, 100, 141)).toBeCloseTo(0.25, 9)
   })
 
+  // The homography of this annotation sends the image's (0, 0) to infinity (h22 = 0 in image
+  // coordinates), which a homography solved with h22 = 1 cannot represent.
+  test('an annotation whose horizon passes through the image origin: a perfect prediction gives 1', () => {
+    const gt: Quad4 = [
+      { x: 8, y: 8 },
+      { x: 16, y: 8 },
+      { x: 16, y: 16 },
+      { x: 8, y: 12 },
+    ]
+    expect(jaccardSmartDoc(gt, gt, 1, 1)).toBeCloseTo(1, 9)
+  })
+
   test('no prediction gives 0', () => {
     expect(jaccardSmartDoc(null, GT, 100, 141)).toBe(0)
   })
@@ -71,6 +85,23 @@ test('cornerErrorPct pairs corners by place: the same quad named from another co
   // A page turned a quarter turn: the detector's TL is the page's BL.
   const pred: Quad4 = [gt[3], gt[0], gt[1], gt[2]]
   expect(cornerErrorPct(pred, gt, 300, 400)).toBeCloseTo(0, 9)
+})
+
+describe('cornerErrorByPlacePct', () => {
+  test('corners named by place match the annotation, whichever corner the page starts at', () => {
+    // The same page upside down: its own TL is the image's bottom right.
+    const upsideDown: Quad4 = [GT[2], GT[3], GT[0], GT[1]]
+    expect(byPlace(upsideDown)).toEqual(GT)
+    expect(cornerErrorByPlacePct(GT, upsideDown, 1920, 1080)).toBeCloseTo(0, 9)
+  })
+
+  // model:check's smoke must fail a manifest that reads the corners one place off; the
+  // corner error of the benchmark (`cornerErrorPct`) calls that a perfect prediction.
+  test('corners named one place off are far from the annotation', () => {
+    const turned: Quad4 = [GT[1], GT[2], GT[3], GT[0]]
+    expect(cornerErrorPct(turned, GT, 1920, 1080)).toBeCloseTo(0, 9)
+    expect(cornerErrorByPlacePct(turned, GT, 1920, 1080)).toBeGreaterThan(20)
+  })
 })
 
 test('clipConvex: two unit squares offset by 0.5 overlap by 0.25', () => {
