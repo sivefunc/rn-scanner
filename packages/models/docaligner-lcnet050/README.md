@@ -1,8 +1,12 @@
 # rn-scanner-model-docaligner-lcnet050
 
-The DocAligner point-regression model on LCNet050 for rn-scanner: an ONNX file (4.9 MB) and its
-manifest. It outputs the four corners directly (output kind `coords`). An optional provider: the
-default stays [DocAligner FastViT-T8](../docaligner-fastvit-t8).
+DocAligner's point-regression model PReg-LC050-XAtt (an LCNet050 backbone) for rn-scanner: an ONNX
+file (4.9 MB) and its manifest. It outputs the four corners directly (output kind `coords`). An
+optional provider: the default stays [DocAligner FastViT-T8](../docaligner-fastvit-t8).
+
+The package's id, `docaligner-lcnet050`, comes from the file's name. It is not DocAligner's heatmap
+model on the same backbone, which its authors list separately, with a SmartDoc 2015 Jaccard index of
+0.9826 (their number); this point-regression model is listed at 0.9596 (their number, see Results).
 
 |                 |                                                                                                             |
 | --------------- | ----------------------------------------------------------------------------------------------------------- |

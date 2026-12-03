@@ -83,7 +83,7 @@ not from the paper. The core computes each input value as
 | `name`            | The input tensor's name in the ONNX file                                                                                                                          | `img`                                           |
 | `crop`            | Not upstream: `visible-preview` (only what the camera preview shows) unless the model needs the whole frame                                                       | `visible-preview`                               |
 
-The same fields for DocAligner's point-regression LC050 (`packages/models/docaligner-lcnet050`,
+The same fields for DocAligner's point-regression model PReg-LC050-XAtt (`packages/models/docaligner-lcnet050`,
 upstream `docaligner/point_reg/infer.py`) are identical: 256x256, `stretch`, BGR, 1/255, no mean or
 std, NCHW, input `img`.
 
@@ -123,7 +123,7 @@ corner named by its place in the image (TL is the one nearest the image's top le
 A model whose output is something else (a document mask) needs a decoder in the C++ core
 (`cpp/core/src/decode.cpp`), its WebAssembly export, the manifest type and the native detector
 before its package can work. Open an issue first; that is code, not a model package. The commit
-`feat: coords output kind, DocAligner LC050 provider` is the worked example of adding a kind:
+`feat: coords output kind, DocAligner LC050 provider` (the point-regression model PReg-LC050-XAtt) is the worked example of adding a kind:
 `decodeCoords` in the core and its tests, the export in `cpp/core/wasm/exports.cpp`,
 `Core.decodeCoords`, `parseManifest`, the web engine and the native detector
 (`HybridDocumentDetector.cpp`, `OrtSession.cpp`).

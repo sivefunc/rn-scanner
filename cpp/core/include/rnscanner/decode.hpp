@@ -77,7 +77,7 @@ Detection decodeHeatmaps(const float* data, int h, int w, float threshold,
 /// @param presence  The model's score that a page is present, 0..1 (a probability: the model
 ///                  applies the sigmoid), or null for a model without one.
 /// @param threshold Lowest `presence` for a page to count as found; ignored without `presence`.
-///                  0.5 for DocAligner LC050.
+///                  0.5 for DocAligner PReg-LC050-XAtt.
 /// @param order     Place of each of the model's corners.
 /// @param yx        True when each corner is given as y, x.
 /// @param toImage   The transform `preprocess` returned for the frame; the identity {1, 1, 0, 0}
