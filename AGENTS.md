@@ -23,6 +23,10 @@ changing it.
 - **Coordinates.** Quads are normalized to the upright image, ordered TL, TR, BR, BL, everywhere.
 - **Parity.** iOS, Android and Web run the same C++ core and the same model by default; behavior
   must not differ by platform. Platform-only detectors (Apple Vision) are opt-in providers.
+- **Proposals rest on evidence.** Before proposing how the detector should behave, check what the
+  reference scanners do (FairScan, MakeACopy and others; cite the code file or doc), say which part
+  is a new idea, back it with numbers from a committed script on real data, and make non-obvious
+  behavior configurable.
 - **Tests where a defect would be silent:** pixel math, coordinates, corner order, decoding, state
   machines, native-vs-wasm parity. No test ceremony beyond that.
 - **Releases.** Semantic versioning, changelog, the Android 16 KB ELF check and a 30-minute soak
@@ -42,9 +46,19 @@ changing it.
   automatic reviews). Spend it on code, one PR at a time. For a stack of PRs, open one draft PR
   with the whole stack against `main`, have it reviewed once, fix on the stack, close the draft.
   PRs that only format or edit docs merge on green CI.
+- A CodeRabbit review covers at most 100 files after path filters: split a bigger stack into
+  review-only drafts of 100 files or fewer, triggered at least 65 minutes apart. Check every
+  comment against the code before fixing it, and answer the wrong ones with evidence.
 - Stacked PRs merge bottom-up with merge commits (not squash or rebase, which would duplicate the
   lower commits in the PRs above). Merged branches are deleted, so the next PR retargets to `main`.
 - `.coderabbit.yaml` holds the review rules per path; keep it in sync with this file.
+- Docs move with the code: the last task of every plan, and any PR that adds a command, a package
+  or a workflow rule, updates `README.md` (what works, layout, commands) and this file.
+- When a block of work is merged and pushed, delete `node_modules` and build output in that
+  checkout (`build*/`, the generated `apps/example/android` and `apps/example/ios`,
+  `packages/rn-scanner/ios/onnxruntime/`) before leaving it idle; reinstall when work resumes.
+  First check that no commit exists only locally: `git log --all --not --remotes --oneline` in
+  every clone and worktree. Never delete `.env` files or `.superpowers/`.
 
 ## Commands
 
@@ -78,6 +92,9 @@ Bun 1.4.5 runs everything it can. Before pushing, run what CI runs:
   Metro and web servers you started.
 - Emulator and simulator timings run on the host's CPU and change with its load and power mode:
   they are not device numbers. Speed claims come from a device.
+- Speed and memory are quoted from the committed device results
+  (`tools/benchmark/results/device/`) when they exist. A host number scaled to a device is an
+  estimate: label it as one, and never use it in place of a device measurement.
 - The iOS simulator and an emulator without a camera can only run the Self-test and Replay tabs.
 
 Gotchas:
