@@ -3,7 +3,8 @@
 // WebAssembly and ONNX Runtime Web, in Bun). Natively it checks the native module; in a browser,
 // the web detector (its worker, and WebGPU where the browser has it). The photo is read from
 // notebook-on-desk-decoded.png, the exact pixels the reference decoded from the JPEG: JPEG decoders
-// differ enough to move a corner by more than the tolerance.
+// differ enough to move a corner by more than the tolerance. On iOS it runs twice, on the CPU and
+// with CoreML (`coreML`), which must give the same corners.
 
 import { useEffect, useState } from 'react'
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
@@ -11,7 +12,7 @@ import { type FrameResult, loadDetector, type Point, parseManifest } from 'rn-sc
 import { assetPath } from './assets'
 import { loadImage, WEB_FILES } from './platform'
 
-const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp32.onnx')
+const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp16_weights.onnx')
 const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
 const PHOTO = require('rn-scanner/fixtures/notebook-on-desk-decoded.png')
 const EXPECTED: { quad: Point[] } = require('rn-scanner/fixtures/expected-notebook.json')
@@ -24,19 +25,22 @@ const CORNERS = ['TL', 'TR', 'BR', 'BL']
 const HERE = Platform.OS === 'web' ? 'browser' : 'native'
 
 interface Outcome {
+  /** What ran the model: `CPU` or `CoreML` natively, ONNX Runtime's backend in a browser. */
+  runner: string
   coreVersion: string
-  /** ONNX Runtime execution provider of the web detector; undefined natively. */
-  backend: string | undefined
   loadMs: number
   /** First detection (includes warm-up) and a second one. */
   runs: FrameResult[]
   maxDiff: number
 }
 
-async function runSelfTest(): Promise<Outcome> {
+async function runSelfTest(coreML: boolean): Promise<Outcome> {
   const [modelPath, image] = await Promise.all([assetPath(MODEL), loadImage(PHOTO)])
   const start = performance.now()
-  const detector = await loadDetector(parseManifest(MANIFEST), modelPath, { web: WEB_FILES })
+  const detector = await loadDetector(parseManifest(MANIFEST), modelPath, {
+    web: WEB_FILES,
+    coreML,
+  })
   const loadMs = performance.now() - start
   try {
     const runs = [await detector.detectImage(image), await detector.detectImage(image)]
@@ -51,8 +55,8 @@ async function runSelfTest(): Promise<Outcome> {
     }
     const { backend } = detector as { backend?: string | null }
     return {
+      runner: backend ?? (coreML ? 'CoreML' : 'CPU'),
       coreVersion: detector.coreVersion,
-      backend: backend ?? undefined,
       loadMs,
       runs,
       maxDiff,
@@ -65,25 +69,17 @@ async function runSelfTest(): Promise<Outcome> {
 const f6 = (n: number) => n.toFixed(6)
 const ms = (n: number) => `${n.toFixed(1)} ms`
 
-/** Shows PASS when every corner coordinate is within 1e-3 of the reference. */
-export function SelfTestScreen() {
-  const [outcome, setOutcome] = useState<Outcome | null>(null)
-  const [error, setError] = useState<string | null>(null)
+/** What to run: on iOS the CPU, then CoreML; elsewhere there is one way to run the model. */
+const RUNS = Platform.OS === 'ios' ? [false, true] : [false]
 
-  useEffect(() => {
-    runSelfTest().then(setOutcome, (e: unknown) => setError(String(e)))
-  }, [])
+const passes = (o: Outcome) =>
+  !(o.runs[o.runs.length - 1] as FrameResult).error && o.maxDiff <= TOLERANCE
 
-  if (error) return <Text style={[styles.verdict, styles.fail]}>FAIL: {error}</Text>
-  if (!outcome) return <Text style={styles.verdict}>Running…</Text>
-
+function Result({ outcome }: { outcome: Outcome }) {
   const last = outcome.runs[outcome.runs.length - 1] as FrameResult
-  const pass = !last.error && outcome.maxDiff <= TOLERANCE
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={[styles.verdict, pass ? styles.pass : styles.fail]}>
-        {pass ? 'PASS' : 'FAIL'}
-      </Text>
+    <>
+      <Text style={styles.heading}>{outcome.runner}</Text>
       <Text style={styles.line}>
         max |{HERE} − reference| = {outcome.maxDiff.toExponential(2)} (limit {TOLERANCE})
       </Text>
@@ -118,17 +114,45 @@ export function SelfTestScreen() {
         brightness {last.photo.brightness.toFixed(3)}, glare {last.photo.glare.toFixed(4)},
         sharpness {last.photo.sharpness.toFixed(1)}
       </Text>
-      <Text style={styles.line}>
-        model load {ms(outcome.loadMs)}
-        {outcome.backend ? ` · ONNX Runtime ${outcome.backend}` : ''}
-      </Text>
+      <Text style={styles.line}>model load {ms(outcome.loadMs)}</Text>
       {outcome.runs.map((r, i) => (
         <Text key={String(i)} style={styles.line}>
           run {i + 1}: preprocess {ms(r.timings.preprocessMs)}, infer {ms(r.timings.inferMs)},
           decode {ms(r.timings.decodeMs)}
         </Text>
       ))}
-      <Text style={styles.line}>rn-scanner core {outcome.coreVersion}</Text>
+    </>
+  )
+}
+
+/** Shows PASS when every corner coordinate of every run is within 1e-3 of the reference. */
+export function SelfTestScreen() {
+  const [outcomes, setOutcomes] = useState<Outcome[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const runAll = async () => {
+      const done: Outcome[] = []
+      // One at a time: they would share the CPU and spoil each other's timings.
+      for (const coreML of RUNS) done.push(await runSelfTest(coreML))
+      return done
+    }
+    runAll().then(setOutcomes, (e: unknown) => setError(String(e)))
+  }, [])
+
+  if (error) return <Text style={[styles.verdict, styles.fail]}>FAIL: {error}</Text>
+  if (!outcomes) return <Text style={styles.verdict}>Running…</Text>
+
+  const pass = outcomes.every(passes)
+  return (
+    <ScrollView contentContainerStyle={styles.container}>
+      <Text style={[styles.verdict, pass ? styles.pass : styles.fail]}>
+        {pass ? 'PASS' : 'FAIL'}
+      </Text>
+      {outcomes.map((o) => (
+        <Result key={o.runner} outcome={o} />
+      ))}
+      <Text style={styles.line}>rn-scanner core {outcomes[0]?.coreVersion}</Text>
     </ScrollView>
   )
 }
@@ -138,6 +162,7 @@ const styles = StyleSheet.create({
   verdict: { fontSize: 32, fontWeight: 'bold', textAlign: 'center', marginTop: 64 },
   pass: { color: '#1b7f3b' },
   fail: { color: '#b3261e' },
+  heading: { fontSize: 17, fontWeight: 'bold', marginTop: 12 },
   line: { fontSize: 14 },
   row: { flexDirection: 'row' },
   cell: { flex: 1, fontSize: 13, fontVariant: ['tabular-nums'] },

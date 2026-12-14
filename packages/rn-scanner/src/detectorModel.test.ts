@@ -1,0 +1,24 @@
+import { expect, test } from 'bun:test'
+import { detectorFallback, detectorModel } from './detectorModel'
+import { parseManifest } from './manifest'
+
+const manifest = parseManifest(
+  await Bun.file(
+    new URL('../../models/docaligner-fastvit-t8/manifest.json', import.meta.url),
+  ).json(),
+)
+
+test('CoreML is off unless asked for', () => {
+  expect(detectorModel(manifest).coreML).toBe(false)
+  expect(detectorModel(manifest, { coreML: true }).coreML).toBe(true)
+})
+
+// Nothing on screen would show it: the other models are slower with CoreML, or refused by it.
+test('the fallback model keeps the threads and never uses CoreML', () => {
+  const fallback = detectorFallback(
+    { manifest, modelPath: '/m.onnx' },
+    { threads: 3, coreML: true },
+  )
+  expect(fallback?.model.threads).toBe(3)
+  expect(fallback?.model.coreML).toBe(false)
+})

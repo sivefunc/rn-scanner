@@ -24,7 +24,7 @@ detection. Each platform runs the same C++ core and the same model by default.
 
 "Self-test equal to the reference": the example app's Self-test tab runs the detector on a test
 photo and compares its corners with the ones the web pipeline gives on desktop (largest difference
-1.2e-7 on Android and iOS, 8.9e-8 in Chromium).
+6.0e-8 on Android, iOS and in Chromium).
 
 | Part                                                     | Where                                                           | State                                                                         |
 | -------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------- |
@@ -103,7 +103,7 @@ import { useEffect, useState } from 'react'
 import { DocumentScannerView, type Page } from 'rn-scanner'
 
 const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
-const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp32.onnx')
+const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp16_weights.onnx')
 
 /** The bundled model as a file; the detector wants a path without `file://`. */
 async function modelFile(): Promise<string> {
@@ -142,6 +142,7 @@ returns `pause()` for a page the app takes itself, and `reset()` to re-arm.
 | ------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `manifest`, `modelPath`               | required for the model                                            | The model's `manifest.json` and the path of its `.onnx` file (on the web, its URL)                          |
 | `provider`                            | `'model'`                                                         | `'apple-vision'`: Apple Vision instead of the model, iOS only; see [Apple Vision](#apple-vision-ios-opt-in) |
+| `coreML`                              | `false`                                                           | iOS only: runs the model with CoreML instead of on the CPU; see [CoreML](#coreml-ios-opt-in)                |
 | `source`                              | `'camera'`                                                        | `{ replay: images }`: still images instead of the camera, no permission (simulator, tests, demos)           |
 | `autoCapture`                         | `{ enabled: true, sensitivity: 0.7 }`                             | Sensitivity 0..1: the page must be held 2000 ms at 0, 600 ms at 1; `rearmAfterMs`: see above                |
 | `quality`                             | `'balanced'`                                                      | `'strict'`, `'permissive'`, or your own limits (`QualityThresholds`)                                        |
@@ -213,6 +214,26 @@ What it costs:
   `afterMisses`, which then runs both models. While the fallback holds the page, one frame
   in `afterMisses + 1` runs both models. A still image where the main model finds nothing runs both.
   `timings` adds up both models' steps when both ran.
+
+### CoreML (iOS, opt-in)
+
+`<DocumentScannerView coreML />`, or `coreML: true` in the options of `useDocumentDetector` and
+`loadDetector`, runs the model with Apple's CoreML, on the GPU when CoreML picks it, instead of on the CPU. It is
+the same model and gives the same corners. **It has not been measured on an iPhone**, so it is off by
+default. On a Mac (M1 Pro, one frame every 100 ms, `tools/benchmark/results/native-mac.json`):
+
+| Default model                               | Inference p50 | CPU time per frame | Peak memory | Load    |
+| ------------------------------------------- | ------------- | ------------------ | ----------- | ------- |
+| Version 1.0.0 of the file, CPU              | 31.8 ms       | 75.9 ms            | 86 MB       | 37 ms   |
+| Version 2.0.0, CPU (the default)            | 31.0 ms       | 73.5 ms            | 82 MB       | 34 ms   |
+| Version 1.0.0, CoreML (split into 16 parts) | 18.4 ms       | 41.8 ms            | 173 MB      | 2121 ms |
+| Version 2.0.0, CoreML                       | 11.3 ms       | 7.1 ms             | 128 MB      | 444 ms  |
+
+- Use it with the default model. The other packages gain nothing: the two LCNets were slower with
+  CoreML than on the CPU, and CoreML refuses `makeacopy-docquad`.
+- A model CoreML refuses runs on the CPU, with a line in the device's log.
+- The fallback model always runs on the CPU. Android and the web ignore the option.
+- The example app's Self-test tab runs both ways on iOS and shows both timings.
 
 ### Apple Vision (iOS, opt-in)
 
@@ -511,7 +532,7 @@ packages/rn-scanner/     the library package
   wasm/                  build output: core.{js,wasm} and the worker script (`*.d.ts` are committed)
   fixtures/              test photos (CC0) and their annotations
 packages/models/*/       one package per model: manifest and license (the .onnx is a release asset)
-tools/benchmark/         accuracy benchmark, `model:fetch` and `model:check`
+tools/benchmark/         accuracy and speed benchmarks, `model:fetch` and `model:check`
 apps/example/            Expo example app (iOS, Android, Web)
 docs/ADDING-A-MODEL.md   how to add a model package
 docs/superpowers/        design (specs/) and implementation plans (plans/)

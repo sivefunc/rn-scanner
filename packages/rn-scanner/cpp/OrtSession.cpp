@@ -1,5 +1,6 @@
 #include "OrtSession.hpp"
 
+#include <cstdio>
 #include <cstdlib>
 #include <exception>
 #include <mutex>
@@ -104,11 +105,33 @@ const std::vector<int64_t>& checkTensor(Ort::Session& session, bool input, const
 
 Ort::SessionOptions sessionOptions(int intraOpThreads) {
   if (intraOpThreads < 1) throw std::invalid_argument("intraOpThreads must be at least 1");
-  // No execution provider is appended, so ONNX Runtime runs every node on its CPU provider.
+  // Without an execution provider appended, ONNX Runtime runs every node on its CPU provider.
   Ort::SessionOptions options;
   options.SetIntraOpNumThreads(intraOpThreads);
   options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
   return options;
+}
+
+Ort::Session openSession(const Ort::Env& env, const std::string& modelPath,
+                         const OrtSession::Spec& spec) {
+#ifdef __APPLE__
+  if (spec.coreML) {
+    try {
+      Ort::SessionOptions options = sessionOptions(spec.intraOpThreads);
+      // MLProgram, not the default NeuralNetwork format: that one lacks operators the default model
+      // uses, which would split it between CoreML and the CPU.
+      // https://onnxruntime.ai/docs/execution-providers/CoreML-ExecutionProvider.html
+      options.AppendExecutionProvider("CoreML", {{"ModelFormat", "MLProgram"}});
+      return Ort::Session(env, modelPath.c_str(), options);
+    } catch (const Ort::Exception& e) {
+      // CoreML refuses some models when it compiles them (makeacopy-docquad, for one). They still
+      // run on the CPU, so the scanner works; the log says why it is not faster.
+      std::fprintf(stderr, "[rn-scanner] CoreML cannot run this model, using the CPU: %s\n",
+                   e.what());
+    }
+  }
+#endif
+  return Ort::Session(env, modelPath.c_str(), sessionOptions(spec.intraOpThreads));
 }
 
 }  // namespace
@@ -116,7 +139,7 @@ Ort::SessionOptions sessionOptions(int intraOpThreads) {
 OrtSession::OrtSession(const std::string& modelPath, Spec spec)
     : spec_(std::move(spec)),
       env_(environment()),
-      session_(env_, modelPath.c_str(), sessionOptions(spec_.intraOpThreads)),
+      session_(openSession(env_, modelPath, spec_)),
       memoryInfo_(Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault)),
       input_(elementCount(spec_.inputShape)),
       // The tensor wraps the vector's memory (no copy); the vector is never resized after this.

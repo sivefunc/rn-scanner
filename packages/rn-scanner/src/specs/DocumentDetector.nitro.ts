@@ -33,8 +33,9 @@ export interface DocumentDetector extends HybridObject<{ ios: 'c++'; android: 'c
   readonly coreVersion: string
 
   /**
-   * Loads the model with ONNX Runtime (CPU) and allocates its tensors, off the JS thread, then
-   * starts the thread that processes camera frames. Replaces any model loaded before.
+   * Loads the model with ONNX Runtime (on the CPU, or on iOS with CoreML when `model.coreML` is
+   * set) and allocates its tensors, off the JS thread, then starts the thread that processes
+   * camera frames. Replaces any model loaded before.
    *
    * @param model     What the model expects, from its manifest.
    * @param modelPath Absolute path of the `.onnx` file on the device (no `file://` prefix).

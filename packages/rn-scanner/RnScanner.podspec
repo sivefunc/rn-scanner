@@ -44,8 +44,8 @@ Pod::Spec.new do |s|
 
   # ONNX Runtime 1.31.1: a static library with its C and C++ headers.
   s.vendored_frameworks = "ios/onnxruntime/onnxruntime.xcframework"
-  # What the static library needs from the system: CoreML for its CoreML execution provider (unused:
-  # the session runs on the CPU), sqlite3 and zlib for its telemetry client's storage and uploads
+  # What the static library needs from the system: CoreML for its CoreML execution provider (used
+  # only when the app sets `coreML`, see OrtSession.cpp), sqlite3 and zlib for its telemetry client's storage and uploads
   # (turned off by OrtSession unless the app opts in, see above).
   # Vision, CoreVideo, CoreGraphics and ImageIO for the Apple Vision detector.
   s.frameworks = "CoreML", "Vision", "CoreVideo", "CoreGraphics", "ImageIO"

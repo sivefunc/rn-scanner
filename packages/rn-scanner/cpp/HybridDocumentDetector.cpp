@@ -115,6 +115,7 @@ std::unique_ptr<HybridDocumentDetector::Model> HybridDocumentDetector::load(
         {model.outputName, {{1, 4, loaded->heatmapHeight, loaded->heatmapWidth}}});
   }
   spec.intraOpThreads = positiveInt(model.threads, "threads");
+  spec.coreML = model.coreML;
   loaded->session = std::make_unique<OrtSession>(modelPath, std::move(spec));
   return loaded;
 }

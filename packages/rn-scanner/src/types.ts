@@ -273,6 +273,8 @@ export interface DetectorModel {
   readonly yx: boolean
   /** ONNX Runtime intra-op threads, at least 1. */
   readonly threads: number
+  /** iOS: run the model with CoreML (`DetectorOptions.coreML`). Ignored on Android and the web. */
+  readonly coreML: boolean
   /**
    * True when the manifest's `input.crop` is `visible-preview`: camera frames feed the model only
    * the region set with `setVisibleRegion`. `detectImage` ignores it: it feeds its `crop`, or the

@@ -11,12 +11,12 @@ export function createDocumentDetector(): DocumentDetector {
 }
 
 /**
- * Creates a native detector and loads a model into it with ONNX Runtime (CPU), off the JS thread.
+ * Creates a native detector and loads a model into it with ONNX Runtime, off the JS thread.
  * Call `release()` on it when done.
  *
  * @param manifest  The model's manifest; validated again with `parseManifest`.
  * @param modelPath Absolute path of the model file on the device, without a `file://` prefix.
- * @param options   Threads and an optional fallback model (see `DetectorOptions`).
+ * @param options   Threads, CoreML and an optional fallback model (see `DetectorOptions`).
  * @throws ManifestError for an invalid manifest; rejects when the model cannot be loaded.
  */
 export async function loadDetector(
