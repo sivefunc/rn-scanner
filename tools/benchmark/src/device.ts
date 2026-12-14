@@ -20,6 +20,8 @@ const USAGE =
 const BENCH_TAG = 'RNSCANNER_BENCH '
 /** Memory sampling period, milliseconds. */
 const MEMORY_EVERY_MS = 5000
+/** Length of the app's run, seconds (RUN_MS of apps/example/src/LiveDebugScreen.tsx). */
+const RUN_S = 120
 /** Without `--soak`: how long to wait for the line before giving up, milliseconds. */
 const WAIT_LIMIT_MS = 10 * 60_000
 
@@ -111,14 +113,16 @@ console.log(`${model} (Android ${android}), ${appId} PID ${firstPid}. Press "Run
 
 const startedAt = Date.now()
 const memory: { tS: number; pssKb: number }[] = []
-/** The first and the last reading of the first process's CPU time, both in seconds. */
+/** The first process's CPU time at every sample, both in seconds. */
 const cpu: { atS: number; usedS: number }[] = []
 const pids = new Set([firstPid])
 /** The app's PID at the last sample; null once it is gone. */
 let lastPid: string | null = firstPid
 /** Set by the logcat reader; an object so TypeScript does not narrow them to their first value. */
-const seen: { bench: Record<string, unknown> | null; crash: string | null } = {
+const seen: { bench: Record<string, unknown> | null; benchAtS: number; crash: string | null } = {
   bench: null,
+  /** When the line came, seconds: the end of the app's run. */
+  benchAtS: 0,
   crash: null,
 }
 
@@ -155,6 +159,7 @@ const readLogcat = (async () => {
       if (at >= 0 && !seen.bench) {
         try {
           seen.bench = JSON.parse(line.slice(at + BENCH_TAG.length).trim())
+          seen.benchAtS = Date.now() / 1000
         } catch {
           console.error(`Unreadable ${BENCH_TAG.trim()} line: ${line}`)
         }
@@ -179,7 +184,7 @@ while (Date.now() < deadline) {
     const pss = totalPssKb(await adb('shell', 'dumpsys', 'meminfo', appId))
     if (pss !== null) memory.push({ tS: Math.round((Date.now() - startedAt) / 1000), pssKb: pss })
     const usedS = pid === firstPid ? await cpuSeconds(pid) : null
-    if (usedS !== null) cpu.splice(1, 1, { atS: Date.now() / 1000, usedS })
+    if (usedS !== null) cpu.push({ atS: Date.now() / 1000, usedS })
   }
   if (soakMin !== null && (seen.crash || pid !== firstPid)) break
   if (soakMin === null && seen.bench) break
@@ -199,15 +204,19 @@ if (!bench) {
 }
 const { provider, ...summary } = bench as { provider: string }
 const pss = memory.map((m) => m.pssKb)
-const [cpuFirst, cpuLast] = cpu
+// Only the samples taken during the app's run, like its timings: before it, another model may have
+// been selected, and a soak goes on long after it.
+const duringRun = cpu.filter((c) => c.atS >= seen.benchAtS - RUN_S && c.atS <= seen.benchAtS)
+const [cpuFirst, cpuLast] = [duringRun[0], duringRun.at(-1)]
 const report = {
   device: { model, android },
   package: appId,
   provider,
   ...summary,
-  // The whole app's CPU time over the watch, in % of one core (8 cores: up to 800).
+  // The whole app's CPU time over the run, in % of one core (8 cores: up to 800). Null when the app
+  // restarted meanwhile: the samples are the first process's, the timings may be another's.
   cpuPercent:
-    cpuFirst && cpuLast
+    !pidChanged && cpuFirst && cpuLast && cpuLast.atS > cpuFirst.atS
       ? Math.round((100 * (cpuLast.usedS - cpuFirst.usedS)) / (cpuLast.atS - cpuFirst.atS))
       : null,
   memory: {

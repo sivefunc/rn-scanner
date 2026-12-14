@@ -53,7 +53,7 @@ export interface DetectorOptions {
    * For the default model: it was 2.7 times as fast on a Mac, with a tenth of the CPU time
    * (`tools/benchmark/results/native-mac.json`), and has not been measured on an iPhone. The other model packages gain nothing from it (they
    * were slower, or CoreML refused them). A model CoreML refuses runs on the CPU, with a line in
-   * the log; loading takes longer, because CoreML compiles the model. The fallback model always
+   * the log (the detector's `usesCoreML` is then false); loading takes longer, because CoreML compiles the model. The fallback model always
    * runs on the CPU. Ignored on Android and the web.
    */
   readonly coreML?: boolean

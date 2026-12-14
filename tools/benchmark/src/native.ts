@@ -38,6 +38,7 @@ export interface NativeRun {
   model: string
   modelSha256: string
   fileBytes: number
+  /** What ran the model: `ort_bench` fails when CoreML was asked for and refused the model. */
   provider: 'cpu' | 'coreml'
   loadMs: number
   inferMs: { p50: number; p95: number }
@@ -91,11 +92,13 @@ if (
   !/^[a-z0-9-]+$/.test(args.name) ||
   runs.length === 0 ||
   runs.some((r) => !r.path) ||
+  // A label names a run's samples and its output file.
+  new Set(runs.map((r) => r.label)).size !== runs.length ||
   ![frames, rounds].every((n) => Number.isSafeInteger(n) && n > 0) ||
   !(Number.isSafeInteger(gapMs) && gapMs >= 0)
 ) {
   console.error(
-    'Usage: bun tools/benchmark/src/native.ts --name <name> --run <label>=<model.onnx>[@coreml] ... [--frames N] [--gap ms] [--rounds N]',
+    'Usage: bun tools/benchmark/src/native.ts --name <name> --run <label>=<model.onnx>[@coreml] ... (each label once) [--frames N] [--gap ms] [--rounds N]',
   )
   process.exit(2)
 }
@@ -145,6 +148,10 @@ for (let round = 0; round < rounds; round++) {
 
 const floats = (path: string) => {
   const b = readFileSync(path)
+  const expected = SCENES * 4 * 128 * 128 * 4
+  if (b.byteLength !== expected) {
+    throw new Error(`${path} has ${b.byteLength} bytes, expected ${expected}`)
+  }
   return new Float32Array(b.buffer, b.byteOffset, b.byteLength / 4)
 }
 const reference = floats(outputOf(runs[0]?.label as string))

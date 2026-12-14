@@ -78,6 +78,8 @@ HybridDocumentDetector::~HybridDocumentDetector() {
 
 std::string HybridDocumentDetector::getCoreVersion() { return RNSCANNER_CORE_VERSION; }
 
+bool HybridDocumentDetector::getUsesCoreML() { return usesCoreML_; }
+
 std::unique_ptr<HybridDocumentDetector::Model> HybridDocumentDetector::load(
     const DetectorModel& model, const std::string& modelPath) {
   auto loaded = std::make_unique<Model>();
@@ -145,6 +147,7 @@ std::shared_ptr<Promise<void>> HybridDocumentDetector::configure(
         std::swap(self->model_, loaded);
         std::swap(self->fallback_, loadedFallback);
         std::swap(self->policy_, policy);
+        self->usesCoreML_ = self->model_ && self->model_->session->usesCoreML();
       };
       swapAll();
       try {
@@ -203,6 +206,7 @@ void HybridDocumentDetector::release() {
     std::lock_guard<std::mutex> lock(mutex_);
     std::swap(model_, old);
     std::swap(fallback_, oldFallback);
+    usesCoreML_ = false;
   });
 }
 

@@ -15,6 +15,7 @@ namespace margelo::nitro::rnscanner {
     // load custom methods/properties
     registerHybrids(this, [](Prototype& prototype) {
       prototype.registerHybridGetter("coreVersion", &HybridDocumentDetectorSpec::getCoreVersion);
+      prototype.registerHybridGetter("usesCoreML", &HybridDocumentDetectorSpec::getUsesCoreML);
       prototype.registerHybridMethod("configure", &HybridDocumentDetectorSpec::configure);
       prototype.registerHybridMethod("detectImage", &HybridDocumentDetectorSpec::detectImage);
       prototype.registerHybridMethod("warpImage", &HybridDocumentDetectorSpec::warpImage);

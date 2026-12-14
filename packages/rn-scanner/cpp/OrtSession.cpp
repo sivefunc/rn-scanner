@@ -123,8 +123,10 @@ Ort::SessionOptions sessionOptions(int intraOpThreads) {
   return options;
 }
 
+// Sets `usesCoreML` to whether the session was made with CoreML.
 Ort::Session openSession(const Ort::Env& env, const std::string& modelPath,
-                         const OrtSession::Spec& spec) {
+                         const OrtSession::Spec& spec, bool& usesCoreML) {
+  usesCoreML = false;
 #ifdef __APPLE__
   if (spec.coreML) {
     try {
@@ -133,7 +135,9 @@ Ort::Session openSession(const Ort::Env& env, const std::string& modelPath,
       // uses, which would split it between CoreML and the CPU.
       // https://onnxruntime.ai/docs/execution-providers/CoreML-ExecutionProvider.html
       options.AppendExecutionProvider("CoreML", {{"ModelFormat", "MLProgram"}});
-      return Ort::Session(env, modelPath.c_str(), options);
+      Ort::Session session(env, modelPath.c_str(), options);
+      usesCoreML = true;
+      return session;
     } catch (const Ort::Exception& e) {
       // CoreML refuses some models when it compiles them (makeacopy-docquad, for one). They still
       // run on the CPU, so the scanner works; the log says why it is not faster.
@@ -150,7 +154,7 @@ Ort::Session openSession(const Ort::Env& env, const std::string& modelPath,
 OrtSession::OrtSession(const std::string& modelPath, Spec spec)
     : spec_(std::move(spec)),
       env_(environment()),
-      session_(openSession(env_, modelPath, spec_)),
+      session_(openSession(env_, modelPath, spec_, usesCoreML_)),
       memoryInfo_(Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault)),
       input_(elementCount(spec_.inputShape)),
       // The tensor wraps the vector's memory (no copy); the vector is never resized after this.

@@ -93,6 +93,10 @@ int main(int argc, char** argv) {
     spec.coreML = std::strcmp(argv[2], "coreml") == 0;
     margelo::nitro::rnscanner::OrtSession session(argv[1], std::move(spec));
     const double loadMs = msSince(loadStart);
+    if (std::strcmp(argv[2], "coreml") == 0 && !session.usesCoreML()) {
+      // The session fell back to the CPU: its numbers are not CoreML's.
+      throw std::runtime_error("CoreML refused the model");
+    }
 
     // Runs the model on tensor `k` and returns how long the run took.
     const auto run = [&](size_t k) {
@@ -118,6 +122,8 @@ int main(int argc, char** argv) {
       out.write(reinterpret_cast<const char*>(session.output(0)),
                 static_cast<std::streamsize>(kOutputFloats * sizeof(float)));
     }
+    out.close();  // sets failbit when a write, the last flush included, or the open failed
+    if (!out) throw std::runtime_error(std::string("cannot write ") + argv[6]);
     std::printf("{\"loadMs\":%.2f,\"p50\":%.3f,\"p95\":%.3f,\"cpuMs\":%.2f,\"peakMb\":%.1f}\n",
                 loadMs, percentile(times, 0.5), percentile(times, 0.95), cpuPerRun, peakMb());
     return 0;

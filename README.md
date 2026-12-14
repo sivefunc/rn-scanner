@@ -231,7 +231,8 @@ default. On a Mac (M1 Pro, one frame every 100 ms, `tools/benchmark/results/nati
 
 - Use it with the default model. The other packages gain nothing: the two LCNets were slower with
   CoreML than on the CPU, and CoreML refuses `makeacopy-docquad`.
-- A model CoreML refuses runs on the CPU, with a line in the device's log.
+- A model CoreML refuses runs on the CPU, with a line in the device's log. The detector's
+  `usesCoreML` says which one it was.
 - The fallback model always runs on the CPU. Android and the web ignore the option.
 - The example app's Self-test tab runs both ways on iOS and shows both timings.
 

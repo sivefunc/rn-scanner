@@ -25,14 +25,25 @@ const CORNERS = ['TL', 'TR', 'BR', 'BL']
 const HERE = Platform.OS === 'web' ? 'browser' : 'native'
 
 interface Outcome {
-  /** What ran the model: `CPU` or `CoreML` natively, ONNX Runtime's backend in a browser. */
+  /** What ran the model, as the detector reports it: CPU, CoreML or the browser's backend. */
   runner: string
   coreVersion: string
   loadMs: number
   /** First detection (includes warm-up) and a second one. */
   runs: FrameResult[]
+  /** Largest corner difference from the reference over both runs; infinite when one has no quad. */
   maxDiff: number
 }
+
+const diffOf = ({ quad }: FrameResult) =>
+  quad
+    ? Math.max(
+        ...quad.flatMap((p, i) => {
+          const e = EXPECTED.quad[i] as Point
+          return [Math.abs(p.x - e.x), Math.abs(p.y - e.y)]
+        }),
+      )
+    : Number.POSITIVE_INFINITY
 
 async function runSelfTest(coreML: boolean): Promise<Outcome> {
   const [modelPath, image] = await Promise.all([assetPath(MODEL), loadImage(PHOTO)])
@@ -44,22 +55,15 @@ async function runSelfTest(coreML: boolean): Promise<Outcome> {
   const loadMs = performance.now() - start
   try {
     const runs = [await detector.detectImage(image), await detector.detectImage(image)]
-    const quad = runs[1]?.quad
-    let maxDiff = Number.POSITIVE_INFINITY
-    if (quad) {
-      maxDiff = 0
-      quad.forEach((p, i) => {
-        const e = EXPECTED.quad[i] as Point
-        maxDiff = Math.max(maxDiff, Math.abs(p.x - e.x), Math.abs(p.y - e.y))
-      })
-    }
-    const { backend } = detector as { backend?: string | null }
+    // The web detector has `backend`, the native one `usesCoreML`.
+    const { backend, usesCoreML } = detector as { backend?: string | null; usesCoreML?: boolean }
+    const native = usesCoreML ? 'CoreML' : coreML ? 'CPU (CoreML refused the model)' : 'CPU'
     return {
-      runner: backend ?? (coreML ? 'CoreML' : 'CPU'),
+      runner: backend ?? native,
       coreVersion: detector.coreVersion,
       loadMs,
       runs,
-      maxDiff,
+      maxDiff: Math.max(...runs.map(diffOf)),
     }
   } finally {
     detector.release()
@@ -72,8 +76,7 @@ const ms = (n: number) => `${n.toFixed(1)} ms`
 /** What to run: on iOS the CPU, then CoreML; elsewhere there is one way to run the model. */
 const RUNS = Platform.OS === 'ios' ? [false, true] : [false]
 
-const passes = (o: Outcome) =>
-  !(o.runs[o.runs.length - 1] as FrameResult).error && o.maxDiff <= TOLERANCE
+const passes = (o: Outcome) => o.runs.every((r) => !r.error) && o.maxDiff <= TOLERANCE
 
 function Result({ outcome }: { outcome: Outcome }) {
   const last = outcome.runs[outcome.runs.length - 1] as FrameResult
@@ -83,7 +86,13 @@ function Result({ outcome }: { outcome: Outcome }) {
       <Text style={styles.line}>
         max |{HERE} − reference| = {outcome.maxDiff.toExponential(2)} (limit {TOLERANCE})
       </Text>
-      {last.error ? <Text style={[styles.line, styles.fail]}>{last.error}</Text> : null}
+      {outcome.runs.map((r, i) =>
+        r.error ? (
+          <Text key={String(i)} style={[styles.line, styles.fail]}>
+            run {i + 1}: {r.error}
+          </Text>
+        ) : null,
+      )}
       <View style={styles.row}>
         <Text style={[styles.cell, styles.head]}>corner</Text>
         <Text style={[styles.cell, styles.head]}>{HERE} x, y</Text>
