@@ -76,6 +76,7 @@ Bun 1.4.5 runs everything it can. Before pushing, run what CI runs:
 | `bun run web:build`                        | The web detector's worker as one script (`wasm/worker-source.js`); needs `wasm:build` first           |
 | `bun run model:fetch <model package>`      | Download the model from the manifest's `url`, check its sha256 (`bun run fetch` in a package does it) |
 | `bun run model:check <model package>`      | Whether a model package is ready for a PR: manifest, sha256, shapes, smoke and empty-scene checks     |
+| `bun tools/benchmark/src/native.ts ...`    | macOS: model files on the native ONNX Runtime, CPU against CoreML (tools/benchmark/README.md)         |
 | `bun run specs` (in `packages/rn-scanner`) | Regenerate Nitro's code in `nitrogen/generated` after a change to a `*.nitro.ts` spec                 |
 
 ### Example app and devices
@@ -127,6 +128,10 @@ Gotchas:
 - Adding a model: follow [docs/ADDING-A-MODEL.md](docs/ADDING-A-MODEL.md); `model:check` must
   pass, and CI's `wasm` job runs it on every package in `packages/models/` except
   `docaligner-fastvit-sa24` (an 83 MB optional model; check it by hand when its manifest changes).
+- CoreML (`coreML`, iOS, opt-in) is only fast when it takes a model whole: one operator it lacks
+  splits the graph and brings back most of the cost. The default model's file is rewritten for that
+  (`packages/models/docaligner-fastvit-t8/scripts/optimize/`). ONNX Runtime logs the number of
+  parts (`number of partitions supported by CoreML`) when there is more than one.
 - Model files (`*.onnx`) are never committed. A model package's `manifest.json` pins the file's
   sha256, and the library refuses a manifest without license or sha256.
 - iOS build of the example: `cd apps/example && bunx expo prebuild --platform ios`, then
@@ -147,8 +152,13 @@ Gotchas:
   NuGet; the newest version all three registries have). Web: `onnxruntime-web` (npm). Android:
   `onnxruntime-android` (Maven Central). iOS: the `onnxruntime.xcframework` inside the official NuGet
   package `Microsoft.ML.OnnxRuntime`, because the `onnxruntime-c` pod downloads from
-  `download.onnxruntime.ai`, which on 2026-11-29 failed TLS. Since about 2026-11-17 the
-  `microsoft/onnxruntime` GitHub repository returns 404. Change the version on all three together.
+  `download.onnxruntime.ai`, which on 2026-11-29 failed TLS. Change the version on all three
+  together: on 2026-12-14, 1.32.0 was on Maven and NuGet but npm's latest was still 1.31.1. The
+  `microsoft/onnxruntime` GitHub repository, gone from about 2026-11-17, was back on 2026-12-14; the
+  apps still take their files from the registries above, and only `tools/benchmark/native` uses its
+  release archive. The apps use Microsoft's builds as published (maintainer decision, 2026-12-14): a
+  CPU-only build of our own from that source is less than half the size on Android, but would have to
+  be hosted, trusted by the library's users and rebuilt for every version.
   Both native builds contain Microsoft's 1DS telemetry client (endpoint
   `mobile.events.data.microsoft.com`). By default `OrtSession` sets `ORT_DISABLE_TELEMETRY=1` before
   the first `Ort::Env` (creating it already uploads a `ProcessInfo` event, seen on the iOS

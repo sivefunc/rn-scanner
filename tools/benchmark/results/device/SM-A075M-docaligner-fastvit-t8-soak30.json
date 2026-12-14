@@ -1398,6 +1398,7 @@
       }
     ]
   },
+  "note": "made with version 1.0.0 of the model file (13.2 MB). Version 2.0.0 has not been run on the phone.",
   "soak": {
     "minutes": 30,
     "passed": true,
