@@ -295,7 +295,7 @@ view.
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `SM-A075M-docaligner-fastvit-t8.json`              | 120 s, 2026-12-14: version 2.0.0 of the model file, ONNX Runtime's threads sleep between operators |
 | `SM-A075M-docaligner-fastvit-t8-before-2.0.0.json` | 120 s, the same hour: the app as of 2026-12-02, version 1.0.0 of the model file, threads spinning  |
-| `SM-A075M-docaligner-fastvit-t8-soak30.json`       | 30 minutes, 2026-12-02, version 1.0.0: no crash, same PID. Not repeated with version 2.0.0         |
+| `SM-A075M-docaligner-fastvit-t8-soak30.json`       | 30 minutes, 2026-12-14, version 2.0.0, threads sleeping: no crash, same PID                        |
 
 - The two 120 s runs differ in CPU time, not reliably in speed: in three runs of each, taking turns,
   version 1.0.0's inference p50 went from 100 to 111 ms by itself and version 2.0.0's stayed within
@@ -303,6 +303,11 @@ view.
 - Detections per second stay at 5 in both. The camera seems to have given about 10 frames a second
   (the lighter models also stop at 10), probably for the dark scene, and a detection that takes over
   100 ms then misses every second frame.
+- The soak ended with the phone at 40.6 °C and the detection rate it began with. Memory rose by
+  about 7 MB between its third and its last minutes, in a sawtooth, as in the soak of version 1.0.0
+  (2026-12-02, in the git history).
+- `cpuPercent` of the two 120 s files includes the few seconds between starting the script and the
+  run, with the same model; `device.ts` has since left them out.
 - The model runs on every frame whether or not a page is there, so the timings do not depend on it;
   the quality checks do, and these runs do not measure them.
 - A soak writes the same file name as a plain run: rename it to `-soak<minutes>` before the next run.
