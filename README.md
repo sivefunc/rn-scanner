@@ -44,8 +44,9 @@ photo and compares its corners with the ones the web pipeline gives on desktop (
 ## Install
 
 Nothing is on npm yet: use the packages from this repository at a release tag (`v0.1.0`; the
-example app links them as Bun workspaces). The library is `packages/rn-scanner`; a model comes in its own package. The default
-model is DocAligner FastViT-T8, `packages/models/docaligner-fastvit-t8` (see [Models](#models)).
+example app links them as Bun workspaces). The library is `packages/rn-scanner`; a model comes in
+its own package. The default model is DocAligner FastViT-T8, `packages/models/docaligner-fastvit-t8`
+(see [Models](#models)).
 
 1. The library's peer dependencies (versions the example app uses):
 
