@@ -1,5 +1,7 @@
 #include "OrtSession.hpp"
 
+#include <onnxruntime_session_options_config_keys.h>
+
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -109,6 +111,15 @@ Ort::SessionOptions sessionOptions(int intraOpThreads) {
   Ort::SessionOptions options;
   options.SetIntraOpNumThreads(intraOpThreads);
   options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
+#ifdef __ANDROID__
+  // ONNX Runtime's threads busy-wait for the next operator by default. On a budget phone with the
+  // camera running, sleeping instead took the app from 144 % to 118 % of a core at the same
+  // detection rate (tools/benchmark/README.md, "Recorded runs"). ONNX Runtime recommends it on
+  // devices (onnxruntime_session_options_config_keys.h), but its Android build has spinning on. On
+  // a Mac each run took longer without it, so Apple platforms keep the default until an iPhone is
+  // measured.
+  options.AddConfigEntry(kOrtSessionOptionsConfigAllowIntraOpSpinning, "0");
+#endif
   return options;
 }
 
