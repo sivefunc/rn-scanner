@@ -1,9 +1,9 @@
 {
   "id": "docaligner-fastvit-t8",
-  "version": "1.0.0",
-  "file": "fastvit_t8_h_e_bifpn_256_fp32.onnx",
-  "sha256": "950070fd4a46e25d46db7c35d0ed77612d9063f70d4543c7c504f0da6a943a89",
-  "url": "https://github.com/sivefunc/rn-scanner/releases/download/models-docaligner-fastvit-t8-v1/fastvit_t8_h_e_bifpn_256_fp32.onnx",
+  "version": "2.0.0",
+  "file": "fastvit_t8_h_e_bifpn_256_fp16_weights.onnx",
+  "sha256": "835d62532121c8f119aa8ecd5c4a6115c6b9263621b8974d0acccef9c224757a",
+  "url": "https://github.com/sivefunc/rn-scanner/releases/download/models-docaligner-fastvit-t8-v2/fastvit_t8_h_e_bifpn_256_fp16_weights.onnx",
   "format": "onnx",
   "license": {
     "code": "Apache-2.0",
