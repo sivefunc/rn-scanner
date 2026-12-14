@@ -57,9 +57,8 @@ class OrtSession {
 
   /// The input buffer, `inputSize()` floats laid out as `Spec::inputShape`; fill it before `run`.
   float* input() { return input_.data(); }
-  /// Whether the model was loaded with CoreML: false without `Spec::coreML`, and when CoreML
-  /// refused the model and it runs on the CPU. With true, ONNX Runtime may still run operators
-  /// CoreML lacks on the CPU.
+  /// Whether CoreML runs the model or parts of it, as ONNX Runtime divided it: false without
+  /// `Spec::coreML`, when CoreML refused the model, and when it took no part of it.
   bool usesCoreML() const { return usesCoreML_; }
   /// Number of floats in `input()`.
   size_t inputSize() const { return input_.size(); }

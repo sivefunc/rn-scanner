@@ -123,7 +123,9 @@ Ort::SessionOptions sessionOptions(int intraOpThreads) {
   return options;
 }
 
-// Sets `usesCoreML` to whether the session was made with CoreML.
+// Sets `usesCoreML` to whether CoreML got at least one part of the model. A session made with
+// CoreML does not say so by itself: ONNX Runtime gives the operators CoreML does not take to the
+// CPU, all of them if need be, without an error.
 Ort::Session openSession(const Ort::Env& env, const std::string& modelPath,
                          const OrtSession::Spec& spec, bool& usesCoreML) {
   usesCoreML = false;
@@ -135,8 +137,14 @@ Ort::Session openSession(const Ort::Env& env, const std::string& modelPath,
       // uses, which would split it between CoreML and the CPU.
       // https://onnxruntime.ai/docs/execution-providers/CoreML-ExecutionProvider.html
       options.AppendExecutionProvider("CoreML", {{"ModelFormat", "MLProgram"}});
+      options.AddConfigEntry(kOrtSessionOptionsRecordEpGraphAssignmentInfo, "1");
       Ort::Session session(env, modelPath.c_str(), options);
-      usesCoreML = true;
+      for (const auto& part : session.GetEpGraphAssignmentInfo()) {
+        if (part.GetEpName() == "CoreMLExecutionProvider") usesCoreML = true;
+      }
+      if (!usesCoreML) {
+        std::fprintf(stderr, "[rn-scanner] CoreML takes no part of this model, using the CPU\n");
+      }
       return session;
     } catch (const Ort::Exception& e) {
       // CoreML refuses some models when it compiles them (makeacopy-docquad, for one). They still

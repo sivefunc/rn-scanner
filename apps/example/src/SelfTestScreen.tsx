@@ -57,7 +57,7 @@ async function runSelfTest(coreML: boolean): Promise<Outcome> {
     const runs = [await detector.detectImage(image), await detector.detectImage(image)]
     // The web detector has `backend`, the native one `usesCoreML`.
     const { backend, usesCoreML } = detector as { backend?: string | null; usesCoreML?: boolean }
-    const native = usesCoreML ? 'CoreML' : coreML ? 'CPU (CoreML refused the model)' : 'CPU'
+    const native = usesCoreML ? 'CoreML' : coreML ? 'CPU (CoreML did not take the model)' : 'CPU'
     return {
       runner: backend ?? native,
       coreVersion: detector.coreVersion,

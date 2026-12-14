@@ -202,6 +202,9 @@ if (!bench) {
       : `no ${BENCH_TAG.trim()} line within ${WAIT_LIMIT_MS / 60_000} minutes`,
   )
 }
+// A soak reports a restart as its failure. A plain run has nothing to report then: its timings, CPU
+// time and memory would be of different processes.
+if (soakMin === null && pidChanged) fail('the app restarted or closed during the run: run it again')
 const { provider, ...summary } = bench as { provider: string }
 const pss = memory.map((m) => m.pssKb)
 // Only the samples taken during the app's run, like its timings: before it, another model may have
@@ -213,8 +216,8 @@ const report = {
   package: appId,
   provider,
   ...summary,
-  // The whole app's CPU time over the run, in % of one core (8 cores: up to 800). Null when the app
-  // restarted meanwhile: the samples are the first process's, the timings may be another's.
+  // The whole app's CPU time over the run, in % of one core (8 cores: up to 800). Null with fewer
+  // than two samples in it, or when the app restarted during a soak (`soak.pidChanged`).
   cpuPercent:
     !pidChanged && cpuFirst && cpuLast && cpuLast.atS > cpuFirst.atS
       ? Math.round((100 * (cpuLast.usedS - cpuFirst.usedS)) / (cpuLast.atS - cpuFirst.atS))

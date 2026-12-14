@@ -45,8 +45,8 @@ class HybridDocumentDetector : public HybridDocumentDetectorSpec {
   /// Version of the C++ core compiled into this module (`RNSCANNER_CORE_VERSION`).
   std::string getCoreVersion() override;
 
-  /// Whether the main model runs with CoreML (`OrtSession::usesCoreML`); false with no model
-  /// loaded. Never waits for a detection.
+  /// Whether CoreML runs the main model or parts of it (`OrtSession::usesCoreML`); false with no
+  /// model loaded. Never waits for a detection.
   bool getUsesCoreML() override;
 
   /// Loads `modelPath` with the tensors `model` describes, and the fallback model when one is

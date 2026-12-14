@@ -32,9 +32,9 @@ export interface DocumentDetector extends HybridObject<{ ios: 'c++'; android: 'c
   /** Version of the C++ core compiled into the native module, semantic versioning ("0.0.0"). */
   readonly coreVersion: string
   /**
-   * Whether the main model runs with CoreML. False until `configure` has resolved, without
-   * `DetectorOptions.coreML`, on Android, and when CoreML refused the model, which then runs on
-   * the CPU.
+   * Whether CoreML runs the main model or parts of it. False until `configure` has resolved,
+   * without `DetectorOptions.coreML`, on Android, and when CoreML refused the model or took no part
+   * of it, which then runs on the CPU.
    */
   readonly usesCoreML: boolean
 
