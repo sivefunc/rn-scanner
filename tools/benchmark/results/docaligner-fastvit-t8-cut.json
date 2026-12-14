@@ -1,6 +1,6 @@
 {
   "provider": "docaligner-fastvit-t8",
-  "modelSha256": "950070fd4a46e25d46db7c35d0ed77612d9063f70d4543c7c504f0da6a943a89",
+  "modelSha256": "835d62532121c8f119aa8ecd5c4a6115c6b9263621b8974d0acccef9c224757a",
   "dataset": "cut",
   "every": 1,
   "frames": 114,
@@ -8,20 +8,20 @@
   "meanJI": 0.085782,
   "meanJIByBackground": {
     "checker": 0.129886,
-    "gradient": 0.060675,
+    "gradient": 0.060676,
     "noise": 0,
-    "wood": 0.065198
+    "wood": 0.065199
   },
   "cornerErrPct": {
-    "p50": 9.047483,
-    "p95": 16.547538
+    "p50": 9.047407,
+    "p95": 16.547518
   },
   "falsePositiveRate": null,
   "groups": {
     "0.15 0.2": {
       "frames": 20,
       "found": 3,
-      "meanJI": 0.124188,
+      "meanJI": 0.12419,
       "meanVisibleShare": 0.872733
     },
     "0.15 0.35": {
@@ -45,7 +45,7 @@
     "0.3 0.35": {
       "frames": 20,
       "found": 4,
-      "meanJI": 0.118153,
+      "meanJI": 0.118154,
       "meanVisibleShare": 0.712962
     },
     "0.3 0.5": {
@@ -57,5 +57,5 @@
   },
   "trainingData": "SmartDoc 2015, MIDV-500/2019/2020, CORD, synthetic (per DocAligner docs; not covered by the weights license)",
   "runtime": "onnxruntime-web 1.31.1, wasm backend, 1 thread; Bun 1.4.5",
-  "date": "2026-12-03"
+  "date": "2026-12-14"
 }

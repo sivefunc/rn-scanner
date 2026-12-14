@@ -76,6 +76,7 @@ namespace margelo::nitro::rnscanner {
     public:
       // Properties
       virtual std::string getCoreVersion() = 0;
+      virtual bool getUsesCoreML() = 0;
 
     public:
       // Methods

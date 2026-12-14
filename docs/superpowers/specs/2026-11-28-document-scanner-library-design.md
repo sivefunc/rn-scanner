@@ -131,8 +131,10 @@ warp, enhance. Built three ways: into the RN module (Android CMake, iOS podspec)
 - All per-frame buffers (plane copies, input tensor, output tensors via ORT IoBinding) are
   allocated once per session and reused.
 - ORT: C++ API, CPU execution provider by default, graph optimization `all`, intra-op threads
-  configurable. Other execution providers (XNNPACK, CoreML EP) are opt-in per model manifest,
-  never assumed (XNNPACK was ~40% slower on a Helio G99-class device in a prototype).
+  configurable. Other execution providers are never assumed (XNNPACK was ~40% slower on a Helio
+  G99-class device in a prototype). The one offered is CoreML on iOS, opt-in by the app (`coreML`)
+  and for the main model only: it gains on the default model and loses on the others, and has not
+  been measured on an iPhone.
 - `AppleVisionDetector` (iOS only, C++ HybridObject, opt-in provider, never the default): same
   TS-facing contract, uses `VNDetectDocumentSegmentationRequest` on the frame's `CVPixelBuffer`.
   C++ like the default detector (approach A), so it shares the core's measurements, frame copy and
@@ -150,7 +152,7 @@ confidence semantics, recommended thresholds`.
 Adding a model = new manifest + file, no code, unless its output kind is new.
 Built-in providers are separate npm packages so apps only download what they use:
 
-- `rn-scanner-model-docaligner-fastvit-t8` (Apache-2.0 weights per docsaid.org/en/licensing; 13 MB),
+- `rn-scanner-model-docaligner-fastvit-t8` (Apache-2.0 weights per docsaid.org/en/licensing; 6.7 MB),
   the default.
 - Optional providers, measured in the same benchmark and listed in `docs/PROVIDERS.md` (maintainer
   decision, 2026-12-01): `rn-scanner-model-docaligner-lcnet100`, `-docaligner-fastvit-sa24`,

@@ -47,6 +47,7 @@ function useViewDetector(props: DocumentScannerViewProps) {
   const manifest = vision ? undefined : props.manifest
   const modelPath = vision ? undefined : props.modelPath
   const fallback = vision ? undefined : props.fallback
+  const coreML = vision ? false : (props.coreML ?? false)
   const pair = useMemo(
     () =>
       vision
@@ -58,11 +59,11 @@ function useViewDetector(props: DocumentScannerViewProps) {
     if (pair.vision) return pair.detector.start(DEFAULT_MIN_CONFIDENCE)
     // Set whenever `provider` is the model's (ModelDetectorProps).
     return pair.detector.configure(
-      detectorModel(manifest as ModelManifest),
+      detectorModel(manifest as ModelManifest, { coreML }),
       modelPath as string,
       detectorFallback(fallback),
     )
-  }, [pair, manifest, modelPath, fallback])
+  }, [pair, manifest, modelPath, fallback, coreML])
   return { detector: pair.detector, ...useFrameDetector(pair.detector, start) }
 }
 

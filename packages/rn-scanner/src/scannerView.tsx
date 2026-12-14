@@ -62,6 +62,8 @@ export interface ModelDetectorProps {
    * its identity stable: a new object reloads both models. Pages it found get its `detectorId`.
    */
   readonly fallback?: FallbackModel
+  /** iOS only, default false: runs the model with CoreML (see `DetectorOptions.coreML`). */
+  readonly coreML?: boolean
 }
 
 /**
@@ -77,6 +79,8 @@ export interface AppleVisionDetectorProps {
   readonly modelPath?: string
   /** Ignored, as `manifest`. */
   readonly fallback?: FallbackModel
+  /** Ignored, as `manifest`. */
+  readonly coreML?: boolean
 }
 
 /**

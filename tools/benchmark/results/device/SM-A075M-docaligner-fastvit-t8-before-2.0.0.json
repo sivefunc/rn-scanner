@@ -1,0 +1,189 @@
+{
+  "device": {
+    "model": "SM-A075M",
+    "android": "16"
+  },
+  "package": "dev.rnscanner.example",
+  "provider": "docaligner-fastvit-t8",
+  "platform": "android",
+  "detectionsPerS": 5,
+  "preprocessMs": {
+    "p50": 3.73,
+    "p95": 4.22
+  },
+  "inferMs": {
+    "p50": 111.34,
+    "p95": 122.31
+  },
+  "decodeMs": {
+    "p50": 0.12,
+    "p95": 0.13
+  },
+  "totalMs": {
+    "p50": 115.2,
+    "p95": 126.37
+  },
+  "cpuPercent": 144,
+  "memory": {
+    "source": "adb shell dumpsys meminfo, TOTAL PSS",
+    "everyS": 5,
+    "samples": 37,
+    "pssKb": {
+      "p50": 196533,
+      "max": 199323
+    },
+    "series": [
+      {
+        "tS": 0,
+        "pssKb": 179276
+      },
+      {
+        "tS": 6,
+        "pssKb": 185126
+      },
+      {
+        "tS": 11,
+        "pssKb": 185523
+      },
+      {
+        "tS": 16,
+        "pssKb": 186337
+      },
+      {
+        "tS": 22,
+        "pssKb": 187055
+      },
+      {
+        "tS": 27,
+        "pssKb": 188113
+      },
+      {
+        "tS": 32,
+        "pssKb": 188642
+      },
+      {
+        "tS": 38,
+        "pssKb": 189422
+      },
+      {
+        "tS": 43,
+        "pssKb": 190332
+      },
+      {
+        "tS": 48,
+        "pssKb": 191997
+      },
+      {
+        "tS": 54,
+        "pssKb": 192563
+      },
+      {
+        "tS": 59,
+        "pssKb": 193065
+      },
+      {
+        "tS": 64,
+        "pssKb": 195211
+      },
+      {
+        "tS": 70,
+        "pssKb": 193912
+      },
+      {
+        "tS": 75,
+        "pssKb": 195879
+      },
+      {
+        "tS": 80,
+        "pssKb": 196523
+      },
+      {
+        "tS": 86,
+        "pssKb": 196531
+      },
+      {
+        "tS": 91,
+        "pssKb": 196403
+      },
+      {
+        "tS": 96,
+        "pssKb": 196734
+      },
+      {
+        "tS": 102,
+        "pssKb": 196533
+      },
+      {
+        "tS": 107,
+        "pssKb": 196673
+      },
+      {
+        "tS": 113,
+        "pssKb": 196981
+      },
+      {
+        "tS": 118,
+        "pssKb": 197195
+      },
+      {
+        "tS": 123,
+        "pssKb": 196959
+      },
+      {
+        "tS": 129,
+        "pssKb": 199323
+      },
+      {
+        "tS": 134,
+        "pssKb": 197655
+      },
+      {
+        "tS": 139,
+        "pssKb": 198176
+      },
+      {
+        "tS": 145,
+        "pssKb": 197727
+      },
+      {
+        "tS": 150,
+        "pssKb": 198207
+      },
+      {
+        "tS": 156,
+        "pssKb": 198195
+      },
+      {
+        "tS": 161,
+        "pssKb": 198259
+      },
+      {
+        "tS": 166,
+        "pssKb": 198531
+      },
+      {
+        "tS": 172,
+        "pssKb": 198523
+      },
+      {
+        "tS": 177,
+        "pssKb": 198664
+      },
+      {
+        "tS": 182,
+        "pssKb": 199076
+      },
+      {
+        "tS": 188,
+        "pssKb": 199230
+      },
+      {
+        "tS": 193,
+        "pssKb": 199319
+      }
+    ]
+  },
+  "note": "the example app as installed on 2026-12-02: version 1.0.0 of the model file, ONNX Runtime threads spinning",
+  "soak": null,
+  "date": "2026-12-14"
+}

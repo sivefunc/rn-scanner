@@ -12,7 +12,7 @@ import {
 import { assetPath } from './assets'
 import { useCameraPermission, WEB_FILES } from './platform'
 
-const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp32.onnx')
+const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp16_weights.onnx')
 const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
 
 /** The app's words for each guidance; the library has none of its own. */

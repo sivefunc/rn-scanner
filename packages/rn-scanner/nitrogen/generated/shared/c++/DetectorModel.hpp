@@ -60,11 +60,12 @@ namespace margelo::nitro::rnscanner {
     std::vector<Corner> cornerOrder     SWIFT_PRIVATE;
     bool yx     SWIFT_PRIVATE;
     double threads     SWIFT_PRIVATE;
+    bool coreML     SWIFT_PRIVATE;
     bool cropToVisibleRegion     SWIFT_PRIVATE;
 
   public:
     DetectorModel() = default;
-    explicit DetectorModel(InputSpec input, std::string inputName, OutputKind outputKind, std::string outputName, double outputHeight, double outputWidth, double threshold, std::optional<std::string> presenceName, std::vector<Corner> cornerOrder, bool yx, double threads, bool cropToVisibleRegion): input(input), inputName(inputName), outputKind(outputKind), outputName(outputName), outputHeight(outputHeight), outputWidth(outputWidth), threshold(threshold), presenceName(presenceName), cornerOrder(cornerOrder), yx(yx), threads(threads), cropToVisibleRegion(cropToVisibleRegion) {}
+    explicit DetectorModel(InputSpec input, std::string inputName, OutputKind outputKind, std::string outputName, double outputHeight, double outputWidth, double threshold, std::optional<std::string> presenceName, std::vector<Corner> cornerOrder, bool yx, double threads, bool coreML, bool cropToVisibleRegion): input(input), inputName(inputName), outputKind(outputKind), outputName(outputName), outputHeight(outputHeight), outputWidth(outputWidth), threshold(threshold), presenceName(presenceName), cornerOrder(cornerOrder), yx(yx), threads(threads), coreML(coreML), cropToVisibleRegion(cropToVisibleRegion) {}
 
   public:
     friend bool operator==(const DetectorModel& lhs, const DetectorModel& rhs) = default;
@@ -91,6 +92,7 @@ namespace margelo::nitro {
         JSIConverter<std::vector<margelo::nitro::rnscanner::Corner>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "cornerOrder"))),
         JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "yx"))),
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "threads"))),
+        JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "coreML"))),
         JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "cropToVisibleRegion")))
       );
     }
@@ -107,6 +109,7 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "cornerOrder"), JSIConverter<std::vector<margelo::nitro::rnscanner::Corner>>::toJSI(runtime, arg.cornerOrder));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "yx"), JSIConverter<bool>::toJSI(runtime, arg.yx));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "threads"), JSIConverter<double>::toJSI(runtime, arg.threads));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "coreML"), JSIConverter<bool>::toJSI(runtime, arg.coreML));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "cropToVisibleRegion"), JSIConverter<bool>::toJSI(runtime, arg.cropToVisibleRegion));
       return obj;
     }
@@ -129,6 +132,7 @@ namespace margelo::nitro {
       if (!JSIConverter<std::vector<margelo::nitro::rnscanner::Corner>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "cornerOrder")))) return false;
       if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "yx")))) return false;
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "threads")))) return false;
+      if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "coreML")))) return false;
       if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "cropToVisibleRegion")))) return false;
       return true;
     }

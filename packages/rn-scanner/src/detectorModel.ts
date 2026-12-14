@@ -47,6 +47,16 @@ export interface DetectorOptions {
    * ONNX Runtime runs on one thread and this is ignored.
    */
   readonly threads?: number
+  /**
+   * iOS only, default false: runs the main model with Apple's CoreML, which picks the GPU, the
+   * Neural Engine or the CPU, instead of ONNX Runtime's CPU kernels. The corners are the same.
+   * For the default model: it was 2.7 times as fast on a Mac, with a tenth of the CPU time
+   * (`tools/benchmark/results/native-mac.json`), and has not been measured on an iPhone. The other model packages gain nothing from it (they
+   * were slower, or CoreML refused them). A model CoreML refuses runs on the CPU, with a line in
+   * the log (the detector's `usesCoreML` is then false); loading takes longer, because CoreML compiles the model. The fallback model always
+   * runs on the CPU. Ignored on Android and the web.
+   */
+  readonly coreML?: boolean
   /** Web only, and required there: the URLs of the WebAssembly files. Ignored on iOS and Android. */
   readonly web?: WebFiles
   /**
@@ -72,6 +82,7 @@ export function detectorModel(
     outputKind: output.kind,
     outputName: output.name,
     threads: options.threads ?? 2,
+    coreML: options.coreML ?? false,
     cropToVisibleRegion: input.crop === 'visible-preview',
   }
   if (output.kind === 'heatmap') {
@@ -98,7 +109,7 @@ export function detectorModel(
 
 /**
  * What a detector needs to load `fallback`, validated; undefined without one. The fallback runs
- * with the same `threads` as the main model.
+ * with the same `threads` as the main model, and never with CoreML.
  *
  * @throws ManifestError for an invalid manifest; RangeError when `afterMisses` is not a whole
  *         number of at least 1.
@@ -111,7 +122,7 @@ export function detectorFallback(
   const afterMisses = fallback.afterMisses ?? DEFAULT_FALLBACK_AFTER_MISSES
   createFallbackPolicy(afterMisses) // throws for an invalid value, before any model is loaded
   return {
-    model: detectorModel(fallback.manifest, options),
+    model: detectorModel(fallback.manifest, { ...options, coreML: false }),
     modelPath: fallback.modelPath,
     afterMisses,
   }

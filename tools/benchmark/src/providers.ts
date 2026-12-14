@@ -50,6 +50,8 @@ interface DeviceRun {
   inferMs: { p50: number; p95: number }
   totalMs: { p50: number; p95: number }
   memory: { pssKb: { p50: number } }
+  /** Added by hand when the run no longer describes the package as it is; a new run drops it. */
+  note?: string
 }
 
 /** Everything the page is made from. */
@@ -319,6 +321,9 @@ export function renderPage(inp: Inputs): string {
       }),
     ),
     '',
+    ...inp.models.flatMap((m) =>
+      m.device?.note ? [`Phone run of \`${m.facts.id}\`: ${m.device.note}`, ''] : [],
+    ),
   )
   const slow = inp.models.filter((m) => {
     const mac = inp.speed?.models[m.facts.id]?.inferMs.p50

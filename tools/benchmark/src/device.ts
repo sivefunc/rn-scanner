@@ -20,6 +20,8 @@ const USAGE =
 const BENCH_TAG = 'RNSCANNER_BENCH '
 /** Memory sampling period, milliseconds. */
 const MEMORY_EVERY_MS = 5000
+/** Length of the app's run, seconds (RUN_MS of apps/example/src/LiveDebugScreen.tsx). */
+const RUN_S = 120
 /** Without `--soak`: how long to wait for the line before giving up, milliseconds. */
 const WAIT_LIMIT_MS = 10 * 60_000
 
@@ -77,6 +79,23 @@ function totalPssKb(meminfo: string): number | null {
   return m ? Number(m[1]) : null
 }
 
+/**
+ * CPU time process `pid` has used so far, all threads, in seconds: `utime` and `stime` of
+ * `/proc/<pid>/stat`, in ticks of 1/100 s (USER_HZ, fixed on Android). They are the 14th and 15th
+ * fields, counted after the process name, which is in parentheses and may contain spaces. Null when
+ * the process is gone.
+ */
+async function cpuSeconds(pid: string): Promise<number | null> {
+  try {
+    const stat = await adb('shell', 'cat', `/proc/${pid}/stat`)
+    const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
+    const ticks = Number(fields[11]) + Number(fields[12])
+    return Number.isFinite(ticks) ? ticks / 100 : null
+  } catch {
+    return null
+  }
+}
+
 /** Nearest-rank percentile, as in apps/example/src/perf.ts. */
 function nearestRank(values: readonly number[], p: number): number | null {
   if (values.length === 0) return null
@@ -94,12 +113,16 @@ console.log(`${model} (Android ${android}), ${appId} PID ${firstPid}. Press "Run
 
 const startedAt = Date.now()
 const memory: { tS: number; pssKb: number }[] = []
+/** The first process's CPU time at every sample, both in seconds. */
+const cpu: { atS: number; usedS: number }[] = []
 const pids = new Set([firstPid])
 /** The app's PID at the last sample; null once it is gone. */
 let lastPid: string | null = firstPid
 /** Set by the logcat reader; an object so TypeScript does not narrow them to their first value. */
-const seen: { bench: Record<string, unknown> | null; crash: string | null } = {
+const seen: { bench: Record<string, unknown> | null; benchAtS: number; crash: string | null } = {
   bench: null,
+  /** When the line came, seconds: the end of the app's run. */
+  benchAtS: 0,
   crash: null,
 }
 
@@ -136,6 +159,7 @@ const readLogcat = (async () => {
       if (at >= 0 && !seen.bench) {
         try {
           seen.bench = JSON.parse(line.slice(at + BENCH_TAG.length).trim())
+          seen.benchAtS = Date.now() / 1000
         } catch {
           console.error(`Unreadable ${BENCH_TAG.trim()} line: ${line}`)
         }
@@ -159,6 +183,8 @@ while (Date.now() < deadline) {
     pids.add(pid)
     const pss = totalPssKb(await adb('shell', 'dumpsys', 'meminfo', appId))
     if (pss !== null) memory.push({ tS: Math.round((Date.now() - startedAt) / 1000), pssKb: pss })
+    const usedS = pid === firstPid ? await cpuSeconds(pid) : null
+    if (usedS !== null) cpu.push({ atS: Date.now() / 1000, usedS })
   }
   if (soakMin !== null && (seen.crash || pid !== firstPid)) break
   if (soakMin === null && seen.bench) break
@@ -176,13 +202,26 @@ if (!bench) {
       : `no ${BENCH_TAG.trim()} line within ${WAIT_LIMIT_MS / 60_000} minutes`,
   )
 }
+// A soak reports a restart as its failure. A plain run has nothing to report then: its timings, CPU
+// time and memory would be of different processes.
+if (soakMin === null && pidChanged) fail('the app restarted or closed during the run: run it again')
 const { provider, ...summary } = bench as { provider: string }
 const pss = memory.map((m) => m.pssKb)
+// Only the samples taken during the app's run, like its timings: before it, another model may have
+// been selected, and a soak goes on long after it.
+const duringRun = cpu.filter((c) => c.atS >= seen.benchAtS - RUN_S && c.atS <= seen.benchAtS)
+const [cpuFirst, cpuLast] = [duringRun[0], duringRun.at(-1)]
 const report = {
   device: { model, android },
   package: appId,
   provider,
   ...summary,
+  // The whole app's CPU time over the run, in % of one core (8 cores: up to 800). Null with fewer
+  // than two samples in it, or when the app restarted during a soak (`soak.pidChanged`).
+  cpuPercent:
+    !pidChanged && cpuFirst && cpuLast && cpuLast.atS > cpuFirst.atS
+      ? Math.round((100 * (cpuLast.usedS - cpuFirst.usedS)) / (cpuLast.atS - cpuFirst.atS))
+      : null,
   memory: {
     source: 'adb shell dumpsys meminfo, TOTAL PSS',
     everyS: MEMORY_EVERY_MS / 1000,

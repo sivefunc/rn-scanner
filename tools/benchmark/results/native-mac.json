@@ -1,0 +1,70 @@
+{
+  "machine": "Apple M1 Pro",
+  "os": "darwin 27.2.0",
+  "power": "AC Power",
+  "lowPowerMode": true,
+  "runtime": "onnxruntime 1.31.1 for macOS (Microsoft release archive)",
+  "threads": 2,
+  "frames": 40,
+  "gapMs": 100,
+  "rounds": 5,
+  "runs": {
+    "v1-cpu": {
+      "model": "upstream.onnx",
+      "modelSha256": "950070fd4a46e25d46db7c35d0ed77612d9063f70d4543c7c504f0da6a943a89",
+      "fileBytes": 13167814,
+      "provider": "cpu",
+      "loadMs": 37.33,
+      "inferMs": {
+        "p50": 31.84,
+        "p95": 33.61
+      },
+      "cpuMsPerFrame": 75.91,
+      "peakMemoryMb": 86.2,
+      "maxDifference": 0
+    },
+    "v2-cpu": {
+      "model": "fastvit_t8_h_e_bifpn_256_fp16_weights.onnx",
+      "modelSha256": "835d62532121c8f119aa8ecd5c4a6115c6b9263621b8974d0acccef9c224757a",
+      "fileBytes": 6739493,
+      "provider": "cpu",
+      "loadMs": 34.32,
+      "inferMs": {
+        "p50": 30.97,
+        "p95": 32.69
+      },
+      "cpuMsPerFrame": 73.55,
+      "peakMemoryMb": 81.8,
+      "maxDifference": 0.00086
+    },
+    "v1-coreml": {
+      "model": "upstream.onnx",
+      "modelSha256": "950070fd4a46e25d46db7c35d0ed77612d9063f70d4543c7c504f0da6a943a89",
+      "fileBytes": 13167814,
+      "provider": "coreml",
+      "loadMs": 2121.29,
+      "inferMs": {
+        "p50": 18.37,
+        "p95": 20.69
+      },
+      "cpuMsPerFrame": 41.76,
+      "peakMemoryMb": 172.8,
+      "maxDifference": 0.00000209
+    },
+    "v2-coreml": {
+      "model": "fastvit_t8_h_e_bifpn_256_fp16_weights.onnx",
+      "modelSha256": "835d62532121c8f119aa8ecd5c4a6115c6b9263621b8974d0acccef9c224757a",
+      "fileBytes": 6739493,
+      "provider": "coreml",
+      "loadMs": 443.55,
+      "inferMs": {
+        "p50": 11.27,
+        "p95": 13.77
+      },
+      "cpuMsPerFrame": 7.07,
+      "peakMemoryMb": 128.2,
+      "maxDifference": 0.00086
+    }
+  },
+  "date": "2026-12-14"
+}

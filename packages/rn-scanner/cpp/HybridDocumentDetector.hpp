@@ -1,6 +1,7 @@
 // The native document detector exposed to JavaScript as `DocumentDetector`.
 #pragma once
 
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -43,6 +44,10 @@ class HybridDocumentDetector : public HybridDocumentDetectorSpec {
 
   /// Version of the C++ core compiled into this module (`RNSCANNER_CORE_VERSION`).
   std::string getCoreVersion() override;
+
+  /// Whether CoreML runs the main model or parts of it (`OrtSession::usesCoreML`); false with no
+  /// model loaded. Never waits for a detection.
+  bool getUsesCoreML() override;
 
   /// Loads `modelPath` with the tensors `model` describes, and the fallback model when one is
   /// given, off the calling thread; replaces the models loaded before, then starts the frame worker
@@ -142,6 +147,8 @@ class HybridDocumentDetector : public HybridDocumentDetectorSpec {
   std::mutex mutex_;  // guards model_, fallback_, policy_ and the use of the models' tensors
   std::unique_ptr<Model> model_;
   std::unique_ptr<Model> fallback_;  // null without a fallback model
+  // Written with model_, read without the mutex: a detection holds that one for its whole run.
+  std::atomic<bool> usesCoreML_{false};
   ::rnscanner::FallbackPolicy policy_;
 
   std::mutex settingsMutex_;  // guards onResult_ and visibleRegion_
