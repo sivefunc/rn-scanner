@@ -186,6 +186,25 @@ shows them only as a ratio to the default model, for models with no phone run.
 bun tools/benchmark/src/speed.ts --name mac
 ```
 
+## Speed on the native runtime (macOS)
+
+`src/native.ts` runs model files on Microsoft's ONNX Runtime for macOS through the native module's own
+session code (`native/ort_bench.cpp`, `packages/rn-scanner/cpp/OrtSession.cpp`), on the CPU with two
+threads as the apps do, or with CoreML. It is for the before and after of a change to a model file
+or to the session: load time, inference p50 and p95, CPU time per frame, peak memory, and the
+largest difference between each run's heatmaps and the first run's. The runs take turns over
+several rounds, each in its own process, with a pause between frames as a camera has.
+
+```sh
+gh release download models-docaligner-fastvit-t8-v1 --dir <dir>   # the file before version 2.0.0
+T8=packages/models/docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp16_weights.onnx
+bun tools/benchmark/src/native.ts --name mac --run v1-cpu=<dir>/fastvit_t8_h_e_bifpn_256_fp32.onnx \
+  --run v2-cpu=$T8 --run v1-coreml=<dir>/fastvit_t8_h_e_bifpn_256_fp32.onnx@coreml --run v2-coreml=$T8@coreml
+```
+
+It writes `results/native-<name>.json`. A Mac's numbers, not a phone's: a Mac has a faster GPU than an
+iPhone, and no Android phone has CoreML.
+
 ## Providers page
 
 `bun run providers:report` writes `docs/PROVIDERS.md` and its charts (`docs/providers-sizes.svg`,
@@ -258,7 +277,8 @@ bun tools/benchmark/src/device.ts --serial <adb serial> --package dev.rnscanner.
 - It clears logcat, waits for the line (up to 10 minutes) and samples `dumpsys meminfo` TOTAL PSS
   every 5 s meanwhile.
 - It writes `results/device/<device model>-<provider>.json`: the device and Android version, the
-  timings from the app, memory (p50, max and every sample, KiB) and the date.
+  timings from the app, its CPU time over the run in % of one core (`cpuPercent`), memory (p50, max
+  and every sample, KiB) and the date.
 - `--soak N` keeps watching for N minutes from the start and fails (exit 1, `soak.passed: false`)
   on a crash of the app in logcat (`FATAL EXCEPTION`, `Fatal signal`, `SIGABRT`) or a change of its
   PID.
@@ -268,11 +288,26 @@ same timings; memory there is not measured.
 
 ### Recorded runs
 
-| File                                         | What                                                                            |
-| -------------------------------------------- | ------------------------------------------------------------------------------- |
-| `SM-A075M-docaligner-fastvit-t8.json`        | 120 s on a Samsung Galaxy A07 (Android 16), release build, battery not charging |
-| `SM-A075M-docaligner-fastvit-t8-soak30.json` | 30 minutes in the same session, live screen: no crash, same PID                 |
+All on a Samsung Galaxy A07 (SM-A075M, Android 16), release build, battery not charging, no page in
+view.
 
-Both runs had no page in view. The model runs on every frame whether or not a page is there, so
-the timings do not depend on it; the quality checks do, and these runs do not measure them. A soak
-writes the same file name as a plain run: rename it to `-soak<minutes>` before the next run.
+| File                                               | What                                                                                               |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `SM-A075M-docaligner-fastvit-t8.json`              | 120 s, 2026-12-14: version 2.0.0 of the model file, ONNX Runtime's threads sleep between operators |
+| `SM-A075M-docaligner-fastvit-t8-before-2.0.0.json` | 120 s, the same hour: the app as of 2026-12-02, version 1.0.0 of the model file, threads spinning  |
+| `SM-A075M-docaligner-fastvit-t8-soak30.json`       | 30 minutes, 2026-12-14, version 2.0.0, threads sleeping: no crash, same PID                        |
+
+- The two 120 s runs differ in CPU time, not reliably in speed: in three runs of each, taking turns,
+  version 1.0.0's inference p50 went from 100 to 111 ms by itself and version 2.0.0's stayed within
+  105 to 106 ms. The battery saver was on and the scene was dark.
+- Detections per second stay at 5 in both. The camera seems to have given about 10 frames a second
+  (the lighter models also stop at 10), probably for the dark scene, and a detection that takes over
+  100 ms then misses every second frame.
+- The soak ended with the phone at 40.6 °C and the detection rate it began with. Memory rose by
+  about 7 MB between its third and its last minutes, in a sawtooth, as in the soak of version 1.0.0
+  (2026-12-02, in the git history).
+- `cpuPercent` of the two 120 s files includes the few seconds between starting the script and the
+  run, with the same model; `device.ts` has since left them out.
+- The model runs on every frame whether or not a page is there, so the timings do not depend on it;
+  the quality checks do, and these runs do not measure them.
+- A soak writes the same file name as a plain run: rename it to `-soak<minutes>` before the next run.

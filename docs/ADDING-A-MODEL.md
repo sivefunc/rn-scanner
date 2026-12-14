@@ -38,7 +38,7 @@ Expected: three SPDX ids or names, each with a URL. If any is missing, stop here
 ## 2. Get an ONNX file
 
 The model must be a single ONNX file with a **batch of 1**, opset 17, float32 input and output.
-The batch dimension may be fixed at 1 or symbolic (the default T8 declares `batch_size`): the
+The batch dimension may be fixed at 1 or symbolic (`docaligner-lcnet100` declares `batch_size`): the
 library always runs one image, and `model:check` accepts both. Every other dimension is fixed: the
 input size is the manifest's, with no other dynamic axes.
 
@@ -54,7 +54,10 @@ opset_version=17, input_names=["img"], output_names=["heatmap"])`, without `dyna
   `convert.py` handles the layer types DocQuadNet-256 uses and refuses others, and `check.py`
   runs both models on the same frames.
 - **Already ONNX upstream:** use the file as published, unmodified, and record where it came from
-  (URL and the upstream commit) in `NOTICE`.
+  (URL and the upstream commit) in `NOTICE`. A file may be rewritten to be smaller or to suit a
+  runtime, without retraining, when a committed script does it, `NOTICE` says what changed, and the
+  benchmark gives the same accuracy as the original:
+  [packages/models/docaligner-fastvit-t8/scripts/optimize](../packages/models/docaligner-fastvit-t8/scripts/optimize/README.md).
 
 If the model's last layer gives logits and the decoder expects 0..1 (the `heatmap` kind does),
 append a `Sigmoid` to the graph and say so in the package `README.md`.
@@ -203,8 +206,8 @@ minutes (it draws 100 synthetic scenes). The checks:
 Expected, on T8:
 
 ```text
-ok    1 manifest  docaligner-fastvit-t8 1.0.0, output heatmap
-ok    2 sha256    fastvit_t8_h_e_bifpn_256_fp32.onnx matches
+ok    1 manifest  docaligner-fastvit-t8 2.0.0, output heatmap
+ok    2 sha256    fastvit_t8_h_e_bifpn_256_fp16_weights.onnx matches
 ok    3 model     loads in onnxruntime-web; 'img' and 'heatmap' have the manifest's shapes
 ok    4 smoke     median corner error 0.46 % of the diagonal (limit 5 %), 34 of 50 easy pages found
 ok    5 empty     0 of 50 scenes with no page found (limit 20 %)

@@ -8,7 +8,7 @@ A detector provider is a model package in `packages/models/`: its manifest and a
 
 | Package                                                                       | Model                      | Output    | Input              | License (code / weights) | File                                                            | npm package                                                    |
 | ----------------------------------------------------------------------------- | -------------------------- | --------- | ------------------ | ------------------------ | --------------------------------------------------------------- | -------------------------------------------------------------- |
-| [`docaligner-fastvit-t8`](../packages/models/docaligner-fastvit-t8) (default) | DocAligner FastViT-T8      | `heatmap` | 256x256, stretch   | Apache-2.0 / Apache-2.0  | 13.2 MB, from rn-scanner's GitHub release                       | `rn-scanner-model-docaligner-fastvit-t8` (not published yet)   |
+| [`docaligner-fastvit-t8`](../packages/models/docaligner-fastvit-t8) (default) | DocAligner FastViT-T8      | `heatmap` | 256x256, stretch   | Apache-2.0 / Apache-2.0  | 6.7 MB, from rn-scanner's GitHub release                        | `rn-scanner-model-docaligner-fastvit-t8` (not published yet)   |
 | [`docaligner-lcnet100`](../packages/models/docaligner-lcnet100)               | DocAligner LC100           | `heatmap` | 256x256, stretch   | Apache-2.0 / Apache-2.0  | 4.8 MB, from rn-scanner's GitHub release                        | `rn-scanner-model-docaligner-lcnet100` (not published yet)     |
 | [`docaligner-fastvit-sa24`](../packages/models/docaligner-fastvit-sa24)       | DocAligner FastViT-SA24    | `heatmap` | 256x256, stretch   | Apache-2.0 / Apache-2.0  | 83.1 MB, from DocAligner's own download (docsaid.org)           | `rn-scanner-model-docaligner-fastvit-sa24` (not published yet) |
 | [`makeacopy-docquad`](../packages/models/makeacopy-docquad)                   | MakeACopy DocQuadNet-256   | `heatmap` | 256x256, letterbox | Apache-2.0 / Apache-2.0  | 13.0 MB, from rn-scanner's GitHub release (converted from NCNN) | `rn-scanner-model-makeacopy-docquad` (not published yet)       |
@@ -70,19 +70,19 @@ The `cut` dataset: pages at 0.2, 0.35 and 0.5 of the frame with 15 % or 30 % of 
 
 ## Speed and memory
 
-Phone: the example app's live screen for 120 s on a budget Android phone (SM-A075M, Android 16), release build, from `tools/benchmark/results/device/`. Memory is the whole app's (PSS). Mac: inference per frame on Apple M1 Pro (Battery Power), 40 synthetic frames, `onnxruntime-web` wasm with one thread (`results/speed-mac.json`), shown only as a ratio to the default model: a Mac, not a phone. iPhone: not measured.
+Phone: the example app's live screen for 120 s on a budget Android phone (SM-A075M, Android 16), release build, from `tools/benchmark/results/device/`. Memory is the whole app's (PSS). Mac: inference per frame on Apple M1 Pro (AC Power), 40 synthetic frames, `onnxruntime-web` wasm with one thread (`results/speed-mac.json`), shown only as a ratio to the default model: a Mac, not a phone. iPhone: not measured.
 
 | Package                                                                       | Phone: inference p50 | Phone: total p95 | Phone: detections/s | Phone: memory p50 | Mac, not a phone: inference vs the default |
 | ----------------------------------------------------------------------------- | -------------------- | ---------------- | ------------------- | ----------------- | ------------------------------------------ |
-| [`docaligner-fastvit-t8`](../packages/models/docaligner-fastvit-t8) (default) | 111 ms               | 126 ms           | 5.0                 | 188 MiB           | 1.00x                                      |
-| [`docaligner-lcnet100`](../packages/models/docaligner-lcnet100)               | 120 ms               | 138 ms           | 5.0                 | 226 MiB           | 0.85x                                      |
-| [`docaligner-fastvit-sa24`](../packages/models/docaligner-fastvit-sa24)       | not measured         | not measured     | not measured        | not measured      | 3.85x                                      |
-| [`makeacopy-docquad`](../packages/models/makeacopy-docquad)                   | 67 ms                | 85 ms            | 9.8                 | 198 MiB           | 0.78x                                      |
-| [`docaligner-lcnet050`](../packages/models/docaligner-lcnet050)               | 11 ms                | 17 ms            | 10.0                | 174 MiB           | 0.10x                                      |
+| [`docaligner-fastvit-t8`](../packages/models/docaligner-fastvit-t8) (default) | 106 ms               | 122 ms           | 5.0                 | 173 MiB           | 1.00x                                      |
+| [`docaligner-lcnet100`](../packages/models/docaligner-lcnet100)               | 120 ms               | 138 ms           | 5.0                 | 226 MiB           | 0.87x                                      |
+| [`docaligner-fastvit-sa24`](../packages/models/docaligner-fastvit-sa24)       | not measured         | not measured     | not measured        | not measured      | 3.93x                                      |
+| [`makeacopy-docquad`](../packages/models/makeacopy-docquad)                   | 67 ms                | 85 ms            | 9.8                 | 198 MiB           | 0.79x                                      |
+| [`docaligner-lcnet050`](../packages/models/docaligner-lcnet050)               | 11 ms                | 17 ms            | 10.0                | 174 MiB           | 0.11x                                      |
 
 The Mac's ratios do not carry over to the phone as they are: `docaligner-lcnet100` is faster than the default on one and slower on the other.
 
-`docaligner-fastvit-sa24` takes 3.85 times the default model's inference time on the Mac. If the phone kept that ratio (not measured), it would run a few frames per second at most on the budget phone above: too slow for a live preview there; it suits still images.
+`docaligner-fastvit-sa24` takes 3.93 times the default model's inference time on the Mac. If the phone kept that ratio (not measured), it would run a few frames per second at most on the budget phone above: too slow for a live preview there; it suits still images.
 
 ## Training data
 

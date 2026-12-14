@@ -60,17 +60,18 @@ export function useDocumentDetector({
   manifest,
   modelPath,
   threads,
+  coreML,
   fallback,
 }: UseDocumentDetectorOptions): DocumentDetectorState {
   const detector = useMemo(() => createDocumentDetector(), [])
   const start = useCallback(() => {
-    const options = threads ? { threads } : {}
+    const options = { ...(threads ? { threads } : {}), ...(coreML ? { coreML } : {}) }
     return detector.configure(
       detectorModel(manifest, options),
       modelPath,
       detectorFallback(fallback, options),
     )
-  }, [detector, manifest, modelPath, threads, fallback])
+  }, [detector, manifest, modelPath, threads, coreML, fallback])
   return { detector, ...useFrameDetector(detector, start) }
 }
 

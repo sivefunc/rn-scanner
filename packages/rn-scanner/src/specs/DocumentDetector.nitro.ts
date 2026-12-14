@@ -31,10 +31,17 @@ export type {
 export interface DocumentDetector extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
   /** Version of the C++ core compiled into the native module, semantic versioning ("0.0.0"). */
   readonly coreVersion: string
+  /**
+   * Whether CoreML runs the main model or parts of it. False until `configure` has resolved,
+   * without `DetectorOptions.coreML`, on Android, and when CoreML refused the model or took no part
+   * of it, which then runs on the CPU.
+   */
+  readonly usesCoreML: boolean
 
   /**
-   * Loads the model with ONNX Runtime (CPU) and allocates its tensors, off the JS thread, then
-   * starts the thread that processes camera frames. Replaces any model loaded before.
+   * Loads the model with ONNX Runtime (on the CPU, or on iOS with CoreML when `model.coreML` is
+   * set) and allocates its tensors, off the JS thread, then starts the thread that processes
+   * camera frames. Replaces any model loaded before.
    *
    * @param model     What the model expects, from its manifest.
    * @param modelPath Absolute path of the `.onnx` file on the device (no `file://` prefix).

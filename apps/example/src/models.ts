@@ -15,7 +15,7 @@ export interface ModelChoice {
 export const MODELS: readonly ModelChoice[] = [
   {
     manifest: require('rn-scanner-model-docaligner-fastvit-t8/manifest.json'),
-    model: require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp32.onnx'),
+    model: require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp16_weights.onnx'),
   },
   {
     manifest: require('rn-scanner-model-docaligner-lcnet050/manifest.json'),

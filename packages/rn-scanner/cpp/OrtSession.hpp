@@ -1,5 +1,5 @@
 // One ONNX Runtime session: a model with one float input and one or more float outputs, run on the
-// CPU.
+// CPU, or with CoreML on Apple platforms when asked to.
 #pragma once
 
 #include <onnxruntime_cxx_api.h>
@@ -36,11 +36,14 @@ class OrtSession {
     std::vector<Output> outputs;
     /// Threads ONNX Runtime uses inside one operator (intra-op), at least 1.
     int intraOpThreads = 2;
+    /// Apple platforms: run the model with CoreML; a model CoreML refuses runs on the CPU. Ignored
+    /// elsewhere.
+    bool coreML = false;
   };
 
-  /// Turns ONNX Runtime's telemetry off, loads the model with the CPU execution provider and full
-  /// graph optimization (`ORT_ENABLE_ALL`) and allocates the tensors. Takes tens to hundreds of
-  /// milliseconds.
+  /// Turns ONNX Runtime's telemetry off, loads the model with full graph optimization
+  /// (`ORT_ENABLE_ALL`) on the CPU, or with CoreML (`Spec::coreML`), and allocates the tensors.
+  /// Takes tens to hundreds of milliseconds; with CoreML, which compiles the model, up to seconds.
   ///
   /// @param modelPath Absolute path of the `.onnx` file.
   /// @throws Ort::Exception if ONNX Runtime cannot load the model; std::invalid_argument for no
@@ -54,6 +57,9 @@ class OrtSession {
 
   /// The input buffer, `inputSize()` floats laid out as `Spec::inputShape`; fill it before `run`.
   float* input() { return input_.data(); }
+  /// Whether CoreML runs the model or parts of it, as ONNX Runtime divided it: false without
+  /// `Spec::coreML`, when CoreML refused the model, and when it took no part of it.
+  bool usesCoreML() const { return usesCoreML_; }
   /// Number of floats in `input()`.
   size_t inputSize() const { return input_.size(); }
   /// The buffer of output `i` (in the order of `Spec::outputs`), laid out as the shape it matched;
@@ -69,6 +75,8 @@ class OrtSession {
  private:
   Spec spec_;
   Ort::Env env_;
+  // Before session_: set while that one is constructed.
+  bool usesCoreML_ = false;
   Ort::Session session_;
   Ort::MemoryInfo memoryInfo_;
   std::vector<float> input_;

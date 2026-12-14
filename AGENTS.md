@@ -23,6 +23,10 @@ changing it.
 - **Coordinates.** Quads are normalized to the upright image, ordered TL, TR, BR, BL, everywhere.
 - **Parity.** iOS, Android and Web run the same C++ core and the same model by default; behavior
   must not differ by platform. Platform-only detectors (Apple Vision) are opt-in providers.
+- **Proposals rest on evidence.** Before proposing how the detector should behave, check what the
+  reference scanners do (FairScan, MakeACopy and others; cite the code file or doc), say which part
+  is a new idea, back it with numbers from a committed script on real data, and make non-obvious
+  behavior configurable.
 - **Tests where a defect would be silent:** pixel math, coordinates, corner order, decoding, state
   machines, native-vs-wasm parity. No test ceremony beyond that.
 - **Releases.** Semantic versioning, changelog, the Android 16 KB ELF check and a 30-minute soak
@@ -42,6 +46,9 @@ changing it.
   automatic reviews). Spend it on code, one PR at a time. For a stack of PRs, open one draft PR
   with the whole stack against `main`, have it reviewed once, fix on the stack, close the draft.
   PRs that only format or edit docs merge on green CI.
+- A CodeRabbit review covers at most 100 files after path filters: split a bigger stack into
+  review-only drafts of 100 files or fewer, triggered at least 65 minutes apart. Check every
+  comment against the code before fixing it, and answer the wrong ones with evidence.
 - Stacked PRs merge bottom-up with merge commits (not squash or rebase, which would duplicate the
   lower commits in the PRs above). Merged branches are deleted, so the next PR retargets to `main`.
 - A release: bump the version in `packages/rn-scanner/package.json` and
@@ -51,6 +58,13 @@ changing it.
   `android` and `ios` jobs; the GitHub release, with the changelog section, is created only when
   both pass. Nothing is published to npm yet (the packages are `private`).
 - `.coderabbit.yaml` holds the review rules per path; keep it in sync with this file.
+- Docs move with the code: the last task of every plan, and any PR that adds a command, a package
+  or a workflow rule, updates `README.md` (what works, layout, commands) and this file.
+- When a block of work is merged and pushed, delete `node_modules` and build output in that
+  checkout (`build*/`, the generated `apps/example/android` and `apps/example/ios`,
+  `packages/rn-scanner/ios/onnxruntime/`) before leaving it idle; reinstall when work resumes.
+  First check that no commit exists only locally: `git log --all --not --remotes --oneline` in
+  every clone and worktree. Never delete `.env` files or `.superpowers/`.
 
 ## Commands
 
@@ -68,6 +82,7 @@ Bun 1.4.5 runs everything it can. Before pushing, run what CI runs:
 | `bun run web:build`                        | The web detector's worker as one script (`wasm/worker-source.js`); needs `wasm:build` first           |
 | `bun run model:fetch <model package>`      | Download the model from the manifest's `url`, check its sha256 (`bun run fetch` in a package does it) |
 | `bun run model:check <model package>`      | Whether a model package is ready for a PR: manifest, sha256, shapes, smoke and empty-scene checks     |
+| `bun tools/benchmark/src/native.ts ...`    | macOS: model files on the native ONNX Runtime, CPU against CoreML (tools/benchmark/README.md)         |
 | `bun run specs` (in `packages/rn-scanner`) | Regenerate Nitro's code in `nitrogen/generated` after a change to a `*.nitro.ts` spec                 |
 
 ### Example app and devices
@@ -84,6 +99,9 @@ Bun 1.4.5 runs everything it can. Before pushing, run what CI runs:
   Metro and web servers you started.
 - Emulator and simulator timings run on the host's CPU and change with its load and power mode:
   they are not device numbers. Speed claims come from a device.
+- Speed and memory are quoted from the committed device results
+  (`tools/benchmark/results/device/`) when they exist. A host number scaled to a device is an
+  estimate: label it as one, and never use it in place of a device measurement.
 - The iOS simulator and an emulator without a camera can only run the Self-test and Replay tabs.
 
 Gotchas:
@@ -116,6 +134,10 @@ Gotchas:
 - Adding a model: follow [docs/ADDING-A-MODEL.md](docs/ADDING-A-MODEL.md); `model:check` must
   pass, and CI's `wasm` job runs it on every package in `packages/models/` except
   `docaligner-fastvit-sa24` (an 83 MB optional model; check it by hand when its manifest changes).
+- CoreML (`coreML`, iOS, opt-in) is only fast when it takes a model whole: one operator it lacks
+  splits the graph and brings back most of the cost. The default model's file is rewritten for that
+  (`packages/models/docaligner-fastvit-t8/scripts/optimize/`). ONNX Runtime logs the number of
+  parts (`number of partitions supported by CoreML`) when there is more than one.
 - Model files (`*.onnx`) are never committed. A model package's `manifest.json` pins the file's
   sha256, and the library refuses a manifest without license or sha256.
 - iOS build of the example: `cd apps/example && bunx expo prebuild --platform ios`, then
@@ -136,8 +158,13 @@ Gotchas:
   NuGet; the newest version all three registries have). Web: `onnxruntime-web` (npm). Android:
   `onnxruntime-android` (Maven Central). iOS: the `onnxruntime.xcframework` inside the official NuGet
   package `Microsoft.ML.OnnxRuntime`, because the `onnxruntime-c` pod downloads from
-  `download.onnxruntime.ai`, which on 2026-11-29 failed TLS. Since about 2026-11-17 the
-  `microsoft/onnxruntime` GitHub repository returns 404. Change the version on all three together.
+  `download.onnxruntime.ai`, which on 2026-11-29 failed TLS. Change the version on all three
+  together: on 2026-12-14, 1.32.0 was on Maven and NuGet but npm's latest was still 1.31.1. The
+  `microsoft/onnxruntime` GitHub repository, gone from about 2026-11-17, was back on 2026-12-14; the
+  apps still take their files from the registries above, and only `tools/benchmark/native` uses its
+  release archive. The apps use Microsoft's builds as published (maintainer decision, 2026-12-14): a
+  CPU-only build of our own from that source is less than half the size on Android, but would have to
+  be hosted, trusted by the library's users and rebuilt for every version.
   Both native builds contain Microsoft's 1DS telemetry client (endpoint
   `mobile.events.data.microsoft.com`). By default `OrtSession` sets `ORT_DISABLE_TELEMETRY=1` before
   the first `Ort::Env` (creating it already uploads a `ProcessInfo` event, seen on the iOS
