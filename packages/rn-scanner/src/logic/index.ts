@@ -31,6 +31,7 @@ export {
   type Stabilizer,
   type StabilizerOptions,
 } from './stabilizer'
+export { createRefocus } from './refocus'
 export {
   cropAround,
   DEFAULT_REDETECT_MARGIN,
