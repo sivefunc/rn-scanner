@@ -78,20 +78,26 @@ function useRefocus(
   enabled: boolean,
 ) {
   const refocus = useMemo(createRefocus, [])
-  // Runs for every detection: `failing` is a new array in each state.
+  const seen = useRef<ScannerState['failing'] | null>(null)
   useEffect(() => {
+    // Every detection of a page brings a new array. After a missed one the scanner repeats the last
+    // state, array included: the page may be gone, so that neither asks nor counts as blurred.
+    if (failing === seen.current) return
+    seen.current = failing
     if (!refocus.update(failing, performance.now()) || !enabled || !viewQuad) return
     if (!controller?.device.supportsFocusMetering) return
     const x = viewQuad.reduce((sum, p) => sum + p.x, 0) / 4
     const y = viewQuad.reduce((sum, p) => sum + p.y, 0) / 4
     const focus = async () => {
       const point = previewView.current?.createMeteringPoint(x, y)
+      if (!point) return
+      refocus.asked(performance.now())
       // Focus only: metering the exposure on white paper would darken the image. `locked` is what
       // starts a scan on Android: with the default, CameraX 1.7 moves the focus area and leaves the
       // lens where it is (`FocusMeteringControl.kt`, a locking mode without AF). The camera goes
       // back to its continuous autofocus 5 s later (VisionCamera's `autoResetAfter`); on iOS the
       // exposure is held for those 5 s too.
-      if (point) await controller.focusTo(point, { modes: ['AF'], adaptiveness: 'locked' })
+      await controller.focusTo(point, { modes: ['AF'], adaptiveness: 'locked' })
     }
     // A scan that finds nothing, or that the camera stops, changes nothing: it is asked again.
     focus().catch(() => {})

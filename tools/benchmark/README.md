@@ -340,4 +340,6 @@ so it is never captured. The view's `refocus` prop asks for a new scan then. Run
   a lens that is a little off then counts as blurred, and the same fault happens often. They compare
   `refocus` on and off; they are not the speed of captures with the default limit.
 - With `refocus` on, a request made the page sharp again in about a second.
+- A `captureMs` above 7000 in these files is wrong: the example then counted from the page before. That
+  is fixed since; `waitMs`, which the table uses, is not affected.
 - Not measured on an iPhone.

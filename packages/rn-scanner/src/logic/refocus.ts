@@ -18,10 +18,12 @@ const RETRY_MS = 4000
 /** Watches the scanner's states; see {@link createRefocus}. */
 export interface Refocus {
   /**
-   * Notes the problems of a new state (`ScannerState.failing`) at `tMs` (milliseconds,
-   * non-decreasing). True when the camera should focus on the page now.
+   * Notes the problems of a new detection (`ScannerState.failing`) at `tMs` (milliseconds,
+   * non-decreasing). True when the camera should focus on the page now, until `asked` is called.
    */
   update(failing: readonly Guidance[], tMs: number): boolean
+  /** Notes that the camera was asked at `tMs`: the next request is due 4 s later at the earliest. */
+  asked(tMs: number): void
 }
 
 /**
@@ -39,9 +41,10 @@ export function createRefocus(): Refocus {
         return false
       }
       since ??= tMs
-      if (tMs - since < BLURRED_MS || tMs - askedMs < RETRY_MS) return false
+      return tMs - since >= BLURRED_MS && tMs - askedMs >= RETRY_MS
+    },
+    asked(tMs) {
       askedMs = tMs
-      return true
     },
   }
 }

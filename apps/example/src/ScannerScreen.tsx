@@ -117,6 +117,8 @@ function Scanner({ modelPath }: { modelPath: string }) {
             ms={ms}
             onDone={() => {
               opened.current = performance.now()
+              // A state that still said "capturing" after the page came must not start the next time.
+              started.current = null
               setPage(null)
               // Auto-capture pauses after each automatic capture until it is re-armed.
               scanner.current?.rearm()

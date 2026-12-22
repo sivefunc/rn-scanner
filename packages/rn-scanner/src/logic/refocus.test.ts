@@ -6,7 +6,11 @@ import { createRefocus } from './refocus'
 function asks(failingAt: (tMs: number) => Guidance[], endMs: number): number[] {
   const refocus = createRefocus()
   const times: number[] = []
-  for (let t = 0; t <= endMs; t += 100) if (refocus.update(failingAt(t), t)) times.push(t)
+  for (let t = 0; t <= endMs; t += 100) {
+    if (!refocus.update(failingAt(t), t)) continue
+    refocus.asked(t)
+    times.push(t)
+  }
   return times
 }
 
@@ -32,4 +36,15 @@ test('other problems do not hide the blur; no page, no request', () => {
 test('two requests are 4 s apart, also when the page was sharp in between', () => {
   // Sharp at 2 s only: blurred again from 2.1 s, so 3.6 s would be due by the first rule.
   expect(asks((t) => (t === 2000 ? [] : ['blurred']), 6000)).toEqual([1500, 5500])
+})
+
+test('a request that could not be made does not start the 4 s', () => {
+  const refocus = createRefocus()
+  refocus.update(['blurred'], 0)
+  expect(refocus.update(['blurred'], 1500)).toBe(true)
+  // Not asked: the camera was not ready.
+  expect(refocus.update(['blurred'], 1600)).toBe(true)
+  refocus.asked(1600)
+  expect(refocus.update(['blurred'], 5500)).toBe(false)
+  expect(refocus.update(['blurred'], 5600)).toBe(true)
 })

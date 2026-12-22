@@ -64,12 +64,19 @@ interface Capture {
   readonly quadSource: string
 }
 
-async function nextCapture(): Promise<Capture | null> {
+/** The app's PID; empty when it is not running (`pidof` exits 1 then, adb's own failures throw). */
+const pidOf = async () => (await adb('shell', `pidof ${appId}; true`)).trim()
+
+/** The app's first capture logged after `since` (the phone's clock); null after `LIMIT_MS`. */
+async function nextCapture(since: string): Promise<Capture | null> {
   const until = Date.now() + LIMIT_MS
   while (Date.now() < until) {
-    const log = await adb('logcat', '-d', '-s', 'ReactNativeJS:V')
+    const log = await adb('logcat', '-d', '-T', since, '--pid', pid, '-s', 'ReactNativeJS:V')
     const line = log.split('\n').find((l) => l.includes(TAG))
-    if (line) return JSON.parse(line.slice(line.indexOf(TAG) + TAG.length)) as Capture
+    if (line) {
+      const capture = JSON.parse(line.slice(line.indexOf(TAG) + TAG.length)) as Capture
+      return capture.waitMs <= LIMIT_MS ? capture : null
+    }
     await Bun.sleep(500)
   }
   return null
@@ -77,17 +84,23 @@ async function nextCapture(): Promise<Capture | null> {
 
 const model = (await adb('shell', 'getprop', 'ro.product.model')).trim()
 const android = (await adb('shell', 'getprop', 'ro.build.version.release')).trim()
-const pid = (await adb('shell', 'pidof', appId)).trim()
+const pid = await pidOf()
+if (!pid) {
+  console.error(`${appId} is not running`)
+  process.exit(1)
+}
 const captures: (Capture | null)[] = []
 for (let i = 0; i < count; i++) {
   const button = await scanAgain()
   if (!button) {
     console.error('No captured page on the screen: open the Scanner tab with the page in view')
-    process.exit(1)
+    if (i === 0) process.exit(1)
+    // The app stopped or was left: what was measured until then is still written.
+    break
   }
-  await adb('logcat', '-c')
+  const since = (await adb('shell', 'date', '+%s.%3N')).trim()
   await adb('shell', 'input', 'tap', ...button)
-  const capture = await nextCapture()
+  const capture = await nextCapture(since)
   captures.push(capture)
   console.log(`${i + 1}: ${capture ? `${(capture.waitMs / 1000).toFixed(1)} s` : 'no page'}`)
   if (!capture) break
@@ -105,7 +118,7 @@ const report = {
   notTaken: captures.filter((c) => c === null).length,
   waitMs: { p50: rank(50), p90: rank(90), max: waits.at(-1) ?? null },
   over10s: waits.filter((w) => w > 10_000).length,
-  sameProcess: (await adb('shell', 'pidof', appId)).trim() === pid,
+  sameProcess: (await pidOf()) === pid,
   each: captures,
   date: new Date().toISOString().slice(0, 10),
 }
