@@ -9,6 +9,7 @@ import {
   type WebFiles,
 } from './detectorModel'
 import type { ModelManifest } from './manifest'
+import { NOT_LOADED, RELEASED } from './resultError'
 import type {
   DetectorFallback,
   DetectorModel,
@@ -74,9 +75,10 @@ export class WebDocumentDetector {
 
   /**
    * Starts the worker if needed, then loads the WebAssembly core and the model in it. Replaces
-   * any model loaded before, which keeps working while this one loads and stays when this one
-   * fails, as on iOS and Android. Calls are ordered: one superseded by a later `configure` before
-   * it finished rejects without replacing anything (a `release` rejects it too).
+   * any model loaded before, which keeps working while this one downloads (detections wait only
+   * while ONNX Runtime prepares it) and stays when this one fails, as on iOS and Android. Calls are
+   * ordered: one superseded by a later `configure` before it finished stops downloading and rejects
+   * without replacing anything (a `release` rejects it too).
    *
    * @param model     What the model expects, from its manifest (`loadDetector` builds it).
    * @param modelPath URL of the `.onnx` file; a relative URL is resolved against the page.
@@ -112,8 +114,8 @@ export class WebDocumentDetector {
       },
       [],
     )) as Configured
-    // The worker answers configures in the order they were made and replaces its model only for
-    // the newest, so a reply that resolves is the model the worker now runs.
+    // The worker replaces its model only for the newest configure and rejects the others, so a
+    // reply that resolves is the model the worker now runs.
     this.coreVersion = value.coreVersion
     this.backend = value.backend
     this.configured = true
@@ -135,13 +137,13 @@ export class WebDocumentDetector {
       // `configured` too: a worker that never loaded a model has no engine.
       const worker = this.worker
       if (!worker || !this.configured) {
-        return failure('no model is loaded: call configure() first', NO_FRAME)
+        return failure(NOT_LOADED, NO_FRAME)
       }
       const bitmap = await toBitmap(image)
       // Released (or replaced) while the image was read: a request now would start a new worker.
       if (this.worker !== worker) {
         bitmap.close()
-        return failure('rn-scanner: the detector was released', NO_FRAME)
+        return failure(RELEASED, NO_FRAME)
       }
       return (await this.request({ type: 'detect', id: 0, image: bitmap, crop }, [
         bitmap,
@@ -163,11 +165,11 @@ export class WebDocumentDetector {
    */
   async warpImage(image: WebImage, quad: Quad, filter: PageFilter): Promise<WarpedImage> {
     const worker = this.worker
-    if (!worker) throw new Error('rn-scanner: no model is loaded: call configure() first')
+    if (!worker) throw new Error(`rn-scanner: ${NOT_LOADED}`)
     const bitmap = await toBitmap(image)
     if (this.worker !== worker) {
       bitmap.close()
-      throw new Error('rn-scanner: the detector was released')
+      throw new Error(RELEASED)
     }
     return (await this.request({ type: 'warp', id: 0, image: bitmap, quad, filter }, [
       bitmap,
@@ -186,7 +188,6 @@ export class WebDocumentDetector {
       frame.close()
       return false
     }
-    this.frameInFlight = true
     const request: WorkerRequest = {
       type: 'frame',
       frame,
@@ -194,6 +195,8 @@ export class WebDocumentDetector {
       visible: this.visible,
     }
     worker.postMessage(request, [frame])
+    // After the call: when it throws, no answer will come to clear this.
+    this.frameInFlight = true
     return true
   }
 
@@ -226,7 +229,7 @@ export class WebDocumentDetector {
     this.worker = null
     this.configured = false
     this.frameInFlight = false
-    this.failAll(new Error('rn-scanner: the detector was released'))
+    this.failAll(new Error(RELEASED))
   }
 
   private ensureWorker(): Worker {

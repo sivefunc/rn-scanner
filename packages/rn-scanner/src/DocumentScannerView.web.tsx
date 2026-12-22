@@ -59,8 +59,21 @@ const sizeOf = (image: WebImage): Size =>
     : { width: image.naturalWidth, height: image.naturalHeight }
 
 /**
- * Plays the camera in `video` while `active`, and gives the frame size once known. Failures
- * (no permission, no camera, an insecure page) go to `onError`.
+ * Turns the torch of a camera track on or off: a camera constraint in Chrome on Android. A camera
+ * without a torch may ignore the constraint without an error, so its capabilities are read after.
+ *
+ * @throws (rejects) when the torch cannot be turned on.
+ */
+async function applyTorch(track: MediaStreamTrack, on: boolean): Promise<void> {
+  await track.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] })
+  const { torch } = (track.getCapabilities?.() ?? {}) as { torch?: boolean }
+  if (on && !torch) throw new Error('this camera has no torch')
+}
+
+/**
+ * Plays the camera in `video` while `active`, and gives the frame size once known. The torch
+ * stays as asked for when the camera restarts, as on iOS and Android. Failures (no permission, no
+ * camera, an insecure page, no torch) go to `onError`.
  */
 function useCameraStream(
   video: HTMLVideoElement | null,
@@ -71,6 +84,17 @@ function useCameraStream(
   const track = useRef<MediaStreamTrack | null>(null)
   const latestOnError = useRef(onError)
   latestOnError.current = onError
+  // What the app asked for: each start of the camera gives a new track, with its torch off.
+  const torch = useRef(false)
+  const updateTorch = useCallback((t: MediaStreamTrack) => {
+    applyTorch(t, torch.current).catch((e: unknown) => {
+      // Not tried again on the next start, which would report it again. A track that was stopped
+      // meanwhile says nothing about the torch.
+      if (track.current !== t) return
+      torch.current = false
+      latestOnError.current(toError(e))
+    })
+  }, [])
 
   useEffect(() => {
     if (!video || !active) return
@@ -92,6 +116,7 @@ function useCameraStream(
           if (stopped) return stop(s)
           stream = s
           track.current = s.getVideoTracks()[0] ?? null
+          if (track.current && torch.current) updateTorch(track.current)
           video.srcObject = s
           video.play().catch(() => {})
         },
@@ -107,17 +132,15 @@ function useCameraStream(
       track.current = null
       video.srcObject = null
     }
-  }, [video, active])
+  }, [video, active, updateTorch])
 
-  // The torch is a camera constraint in Chrome on Android; elsewhere applying it fails.
-  const setTorch = useCallback((on: boolean) => {
-    const t = track.current
-    if (!t) return
-    const torch = { torch: on } as MediaTrackConstraintSet
-    t.applyConstraints({ advanced: [torch] }).catch((e: unknown) =>
-      latestOnError.current(toError(e)),
-    )
-  }, [])
+  const setTorch = useCallback(
+    (on: boolean) => {
+      torch.current = on
+      if (track.current) updateTorch(track.current)
+    },
+    [updateTorch],
+  )
 
   return { preview, setTorch }
 }
