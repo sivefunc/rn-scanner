@@ -10,7 +10,7 @@
   "scripts": {
     "fmt": "bun fmt --no-script",
     "fmt:check": "bun fmt --no-script --check",
-    "lint": "biome lint",
+    "lint": "bun lint --no-script",
     "check": "bun check && bun check --no-script -p apps/example && bun check --no-script -p apps/example/tsconfig.web.json",
     "test": "bun test --pass-with-no-tests",
     "cpp:test": "cmake -S cpp/core -B build -G Ninja && cmake --build build && ctest --test-dir build --output-on-failure",
@@ -24,7 +24,6 @@
     "providers:report": "bun tools/benchmark/src/providers.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
-    "@types/bun": "1.4.5"
+    "@types/bun": "1.5.0"
   }
 }

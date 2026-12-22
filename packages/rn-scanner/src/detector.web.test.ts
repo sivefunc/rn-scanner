@@ -20,6 +20,7 @@ class FakeWorker {
   onerror: ((event: unknown) => void) | null = null
   readonly sent: WorkerRequest[] = []
   constructor() {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- the tests drive the instance
     latestWorker = this
   }
   postMessage(message: WorkerRequest) {

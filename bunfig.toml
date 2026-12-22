@@ -1,6 +1,10 @@
-# Formatting (bun fmt). Lint is Biome, see biome.json.
+# Formatting (bun fmt).
 [fmt]
 printWidth = 100
 singleQuote = true
 semi = false
 trailingComma = "all"
+
+# Lint (bun lint): its recommended rules, React hooks included, plus this one.
+[lint.rules]
+"eqeqeq" = "error"

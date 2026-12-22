@@ -13,11 +13,13 @@ add_subdirectory(../../../../cpp/core "${CMAKE_CURRENT_BINARY_DIR}/rnscanner_cor
 
 # Same test framework and version as the core's tests (cpp/core/CMakeLists.txt).
 include(FetchContent)
+if(POLICY CMP0135)
+  cmake_policy(SET CMP0135 NEW)
+endif()
 FetchContent_Declare(
   doctest
-  GIT_REPOSITORY https://github.com/doctest/doctest.git
-  GIT_TAG v2.4.11
-  GIT_SHALLOW TRUE
+  URL https://github.com/doctest/doctest/archive/refs/tags/v2.5.3.tar.gz
+  URL_HASH SHA256=174ebc4e769928959614789c5b4e9c3d0a0f81a62bb608756b127bfebfb21331
   SOURCE_SUBDIR no-cmake-project)
 FetchContent_MakeAvailable(doctest)
 
