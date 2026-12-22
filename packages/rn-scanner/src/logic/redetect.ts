@@ -60,9 +60,12 @@ export function cropAround(quad: Quad, margin: number): Rect {
  * margin)` and then the whole photo, `whole-photo` the whole photo, `off` nothing; then the live
  * quad, then the whole photo. `detect(crop)` runs the detector on the photo (the whole of it
  * without `crop`) and resolves to the quad it found, or null. Searches around the live quad only
- * when there is one. All quads are normalized in the photo; the live quad is clamped to it
- * (mapped from a frame of another aspect ratio, a corner can fall just outside), so `Page.quad`
- * is the crop that is saved.
+ * when there is one. All quads are normalized in the photo and clamped to it, so `Page.quad` is
+ * the crop that is saved: a corner can fall just outside in a live quad (mapped from a frame of
+ * another aspect ratio) and in a detected one (a letterbox model's peak in the border).
+ *
+ * @throws (rejects) with the error of `detect` when it failed and nothing else gives a quad: the
+ *   whole photo would look like a page that was not found.
  */
 export async function findPageQuad(
   mode: RedetectMode,
@@ -70,13 +73,25 @@ export async function findPageQuad(
   live: Quad | null,
   detect: (crop?: Rect) => Promise<Quad | null>,
 ): Promise<{ quad: Quad; source: QuadSource }> {
+  let error: unknown
+  const search = async (crop?: Rect) => {
+    try {
+      const quad = await detect(crop)
+      return quad && clampQuad(quad)
+    } catch (e) {
+      error ??= e
+      return null
+    }
+  }
   if (mode === 'around-live' && live) {
-    const quad = await detect(cropAround(live, margin))
+    const quad = await search(cropAround(live, margin))
     if (quad) return { quad, source: 'around-live' }
   }
   if (mode !== 'off') {
-    const quad = await detect()
+    const quad = await search()
     if (quad) return { quad, source: 'whole-photo' }
   }
-  return live ? { quad: clampQuad(live), source: 'live' } : { quad: WHOLE, source: 'none' }
+  if (live) return { quad: clampQuad(live), source: 'live' }
+  if (error !== undefined) throw error
+  return { quad: WHOLE, source: 'none' }
 }

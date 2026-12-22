@@ -25,6 +25,7 @@ import type { Size } from './logic'
 import type { ModelManifest } from './manifest'
 import { Overlay, type OverlayStyle } from './Overlay'
 import type { CaptureOptions, CaptureSettings, Page } from './page'
+import { resultError } from './resultError'
 import type { ScannerOptions, ScannerState } from './scanner'
 import type { FrameResult, PageFilter } from './types'
 import { type ScannerDetector, useDocumentScanner } from './useDocumentScanner'
@@ -33,9 +34,9 @@ import { type ScannerDetector, useDocumentScanner } from './useDocumentScanner'
 export interface DocumentScannerViewRef {
   /**
    * Takes a picture now and turns it into a page (see `Page`). A call while a capture is running
-   * returns that capture's promise. Rejects when the photo cannot be taken, read or saved. A page
-   * taken this way pauses auto-capture as an automatic one does (see `rearm`), so the page left
-   * in view is not taken again by itself.
+   * returns that capture's promise. Rejects when the photo cannot be taken, read or saved, or when
+   * the detector fails on it and no page was in view. A page taken this way pauses auto-capture as
+   * an automatic one does (see `rearm`), so the page left in view is not taken again by itself.
    */
   capture(): Promise<Page>
   /**
@@ -133,7 +134,10 @@ export interface ScannerViewBaseProps<I> {
   readonly onDetection?: (state: ScannerState) => void
   /** Called with the page of every auto-capture. Pages of `ref.capture()` come from its promise. */
   readonly onCapture?: (page: Page) => void
-  /** Called when the model cannot be loaded, the camera fails, or an auto-capture fails. */
+  /**
+   * Called when the model cannot be loaded or fails while it runs (once, not on every frame), the
+   * camera fails, or an auto-capture fails.
+   */
   readonly onError?: (error: Error) => void
   /** Style of the view; give it a size (for example `flex: 1`). */
   readonly style?: StyleProp<ViewStyle>
@@ -288,6 +292,12 @@ export function useScannerCore<I>(
   useEffect(() => {
     if (error) latest.current.onError?.(new Error(error))
   }, [error])
+  // A model that fails gives the same error on every frame: reported when it starts, and again only
+  // if the detector worked in between.
+  const failing = resultError(result)
+  useEffect(() => {
+    if (failing) latest.current.onError?.(new Error(failing))
+  }, [failing])
 
   return state
 }
