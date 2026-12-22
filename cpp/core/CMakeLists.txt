@@ -19,13 +19,16 @@ endif()
 
 if(RNSCANNER_BUILD_TESTS)
   include(FetchContent)
+  # Extracted files get the extraction time, so a new version rebuilds what depends on it.
+  if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+  endif()
   # doctest is a test-only dependency. Its own CMakeLists declares a minimum CMake version that
   # CMake 4 rejects, and only the header is needed, so it is fetched without being configured.
   FetchContent_Declare(
     doctest
-    GIT_REPOSITORY https://github.com/doctest/doctest.git
-    GIT_TAG v2.4.11
-    GIT_SHALLOW TRUE
+    URL https://github.com/doctest/doctest/archive/refs/tags/v2.5.3.tar.gz
+    URL_HASH SHA256=174ebc4e769928959614789c5b4e9c3d0a0f81a62bb608756b127bfebfb21331
     SOURCE_SUBDIR no-cmake-project)
   FetchContent_MakeAvailable(doctest)
 
