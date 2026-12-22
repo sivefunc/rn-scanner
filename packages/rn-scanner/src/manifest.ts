@@ -135,7 +135,7 @@ export function parseManifest(json: unknown): ModelManifest {
   if (std.some((v) => v === 0)) throw new ManifestError('input.std', 'must not contain 0')
 
   const url = string(root.url, 'url')
-  // A pattern, not the URL class: React Native's global URL (Libraries/Blob/URL.js, 0.88.1) has no
+  // A pattern, not the URL class: React Native's global URL (Libraries/Blob/URL.js, 0.88.2) has no
   // `canParse` and does not validate, and this runs in every app that loads a model.
   if (!HTTPS_URL.test(url)) {
     throw new ManifestError('url', 'must be an https: URL')

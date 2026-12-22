@@ -232,10 +232,8 @@ docs/PROVIDERS.md         generated from tools/benchmark results; lists third-pa
                           license notes and integration steps (we never redistribute them)
 ```
 
-Tooling: Bun 1.4.5+ (install, scripts, `bun test`, `bun build`, `bun fmt` for formatting,
-`bun check` for type checking). Lint: `bun lint` is documented but canary-only as of Bun 1.4.5
-(oven-sh/bun#46438); until it ships in a release, Biome in lint-only mode (maintainer decision,
-2026-11-28); switch to `bun lint` in a small PR once released.
+Tooling: Bun 1.5+ (install, scripts, `bun test`, `bun build`, `bun fmt` for formatting,
+`bun check` for type checking, `bun lint`).
 Emscripten for `core.wasm`, CMake/Gradle/Xcode/Metro where Bun can't replace them. CI on GitHub
 Actions with `oven-sh/setup-bun`: `bun fmt --check`, lint, `bun check`, `bun test` (TS + core via
 WASM), host C++ tests, Android example build + 16 KB ELF check, iOS example build.
