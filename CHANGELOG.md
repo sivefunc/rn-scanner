@@ -36,7 +36,9 @@ repository's model releases (FastViT-SA24 from docsaid.org, its authors' site).
 - **`coreML` option** (iOS, off by default): runs the main model with CoreML. A model CoreML does not
   take runs on the CPU, and the detector's `usesCoreML` says which one it was.
 - **`useDocumentScanner`**, the headless hook, and **`<DocumentScannerView>`**, the ready-made view
-  with camera, outline overlay, guidance, auto-capture and the straightened page.
+  with camera, outline overlay, guidance, auto-capture and the straightened page. Its `onError`
+  reports a model that cannot be loaded or that fails while it runs, camera and torch errors, and
+  failed automatic captures.
 - **Replay source**: still images through the same steps as the camera, for tests and demos.
 - **Web**: the detector in a Web Worker (core in WebAssembly, ONNX Runtime Web) and a webcam view.
 - **Apple Vision provider** (iOS, opt-in): `useAppleVisionDetector`, `provider="apple-vision"`.
@@ -52,8 +54,9 @@ repository's model releases (FastViT-SA24 from docsaid.org, its authors' site).
 
 - Not run on a real iPhone: live frames, photo capture, Apple Vision and `coreML` there are
   unchecked.
-- The 30-minute run on a budget Android phone passed with no page in view; a long run with a page has
-  not been done.
+- The 30-minute run on a budget Android phone passed with no page in view, before the update to React
+  Native 0.88.2 and the fixes of the last code review; a long run with a page has not been done.
+- The torch on the web is not checked on a real phone.
 - The default model loses pages that fill more than about half of the frame (docs/PROVIDERS.md).
 - Thresholds other than the calibrated ones come from the design, not from measurements.
 
