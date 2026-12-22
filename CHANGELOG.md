@@ -8,7 +8,7 @@ in a minor version.
 The packages are not published to npm: install them from this repository at a release tag (README,
 "Install").
 
-## [0.1.0] - 2026-12-14
+## [0.1.0] - 2026-12-22
 
 The first version. The library package is `rn-scanner` 0.1.0. The model packages have their own
 versions (the default model 2.0.0, the others 1.0.0) and download their `.onnx` file from this
@@ -39,13 +39,16 @@ repository's model releases (FastViT-SA24 from docsaid.org, its authors' site).
   with camera, outline overlay, guidance, auto-capture and the straightened page. Its `onError`
   reports a model that cannot be loaded or that fails while it runs, camera and torch errors, and
   failed automatic captures.
+- **`refocus`** (iOS and Android, on by default): the view asks the camera to focus again on a page
+  that is held still but stays blurred, because a camera's own autofocus can settle at a wrong
+  distance and stay there.
 - **Replay source**: still images through the same steps as the camera, for tests and demos.
 - **Web**: the detector in a Web Worker (core in WebAssembly, ONNX Runtime Web) and a webcam view.
 - **Apple Vision provider** (iOS, opt-in): `useAppleVisionDetector`, `provider="apple-vision"`.
 - **Fallback model** (off by default): a second model runs after a number of frames without a page.
 - **Benchmark** (`tools/benchmark`): SmartDoc 2015, a synthetic set, page sizes and cut pages;
-  device runs over adb, with speed, memory and CPU use; model files on the CPU and with CoreML on a
-  Mac; calibration of the thresholds; the providers table in
+  device runs over adb, with speed, memory, CPU use and the time automatic captures take; model
+  files on the CPU and with CoreML on a Mac; calibration of the thresholds; the providers table in
   [docs/PROVIDERS.md](docs/PROVIDERS.md).
 - **`model:check`** and the guide to add a model ([docs/ADDING-A-MODEL.md](docs/ADDING-A-MODEL.md)).
 - **Example app** (Expo) with Scanner, Live camera, Replay and Self-test tabs.
@@ -54,8 +57,9 @@ repository's model releases (FastViT-SA24 from docsaid.org, its authors' site).
 
 - Not run on a real iPhone: live frames, photo capture, Apple Vision and `coreML` there are
   unchecked.
-- The 30-minute run on a budget Android phone passed with no page in view, before the update to React
-  Native 0.88.2 and the fixes of the last code review; a long run with a page has not been done.
+- Tested on one phone, a budget Android one. The 30-minute run with a page in view passed before
+  `refocus` was added and was not repeated with it; 20 automatic captures in a row were
+  (tools/benchmark/README.md, "Captures").
 - The torch on the web is not checked on a real phone.
 - The default model loses pages that fill more than about half of the frame (docs/PROVIDERS.md).
 - Thresholds other than the calibrated ones come from the design, not from measurements.
