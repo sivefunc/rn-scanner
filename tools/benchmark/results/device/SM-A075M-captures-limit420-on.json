@@ -1,0 +1,120 @@
+{
+  "device": {
+    "model": "SM-A075M",
+    "android": "16"
+  },
+  "package": "dev.rnscanner.example",
+  "label": "limit420-on",
+  "captures": 20,
+  "notTaken": 0,
+  "waitMs": {
+    "p50": 3464.532001003623,
+    "p90": 5839.972385004163,
+    "max": 7975.264077991247
+  },
+  "over10s": 0,
+  "sameProcess": true,
+  "each": [
+    {
+      "waitMs": 5720.068308010697,
+      "captureMs": 976.1033080071211,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 5935.724000006914,
+      "captureMs": 995.6848459988832,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 3464.532001003623,
+      "captureMs": 979.4403080046177,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 3029.2937700003386,
+      "captureMs": 7318.048924013972,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 3143.712999999523,
+      "captureMs": 945.9563080072403,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 3740.381538003683,
+      "captureMs": 1020.1504610031843,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 5839.972385004163,
+      "captureMs": 938.4416150003672,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 3477.6147689968348,
+      "captureMs": 986.3959229886532,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 3301.1934620141983,
+      "captureMs": 965.3649230003357,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 5467.635769993067,
+      "captureMs": 984.1302309930325,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 5705.292538002133,
+      "captureMs": 962.2024610042572,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 3313.206692993641,
+      "captureMs": 978.0443079918623,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 3657.3142310082912,
+      "captureMs": 951.0224609971046,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 5253.400385007262,
+      "captureMs": 950.4889230132103,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 3309.812077000737,
+      "captureMs": 980.6975380033255,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 3423.7620770037174,
+      "captureMs": 902.0371540039778,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 2917.90307700634,
+      "captureMs": 972.1280770003796,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 7975.264077991247,
+      "captureMs": 959.9114619940519,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 3363.67046199739,
+      "captureMs": 7288.257539004087,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 3290.441462010145,
+      "captureMs": 951.3023850023746,
+      "quadSource": "around-live"
+    }
+  ],
+  "date": "2026-12-22"
+}

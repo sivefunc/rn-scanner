@@ -1,0 +1,51 @@
+{
+  "device": {
+    "model": "SM-A075M",
+    "android": "16"
+  },
+  "package": "dev.rnscanner.example",
+  "label": "limit80-off",
+  "captures": 7,
+  "notTaken": 1,
+  "waitMs": {
+    "p50": 7953.995770007372,
+    "p90": 78291.06177400053,
+    "max": 78291.06177400053
+  },
+  "over10s": 2,
+  "sameProcess": true,
+  "each": [
+    {
+      "waitMs": 8981.560616001487,
+      "captureMs": 935.0446930080652,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 55452.53177200258,
+      "captureMs": 968.7298460006714,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 78291.06177400053,
+      "captureMs": 947.2138459980488,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 3278.5246929973364,
+      "captureMs": 8308.576307997108,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 7953.995770007372,
+      "captureMs": 953.9520000070333,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 3295.433538004756,
+      "captureMs": 940.6996920108795,
+      "quadSource": "around-live"
+    },
+    null
+  ],
+  "date": "2026-12-22"
+}

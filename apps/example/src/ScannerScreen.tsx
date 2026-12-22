@@ -68,9 +68,16 @@ function Scanner({ modelPath }: { modelPath: string }) {
   // When the current capture started (auto: the countdown ended; manual: the button), for its time.
   const started = useRef<number | null>(null)
   const [ms, setMs] = useState<number | null>(null)
+  // When the camera last started: the tab opened, or "Scan again".
+  const opened = useRef(performance.now())
 
   const onPage = useCallback((p: Page) => {
-    setMs(started.current === null ? null : performance.now() - started.current)
+    const now = performance.now()
+    const captureMs = started.current === null ? null : now - started.current
+    setMs(captureMs)
+    // Read by tools/benchmark/src/captures.ts, release builds included (logcat, ReactNativeJS).
+    const line = { waitMs: now - opened.current, captureMs, quadSource: p.quadSource }
+    console.log(`RNSCANNER_CAPTURE ${JSON.stringify(line)}`)
     started.current = null
     setPage(p)
   }, [])
@@ -109,6 +116,7 @@ function Scanner({ modelPath }: { modelPath: string }) {
             page={page}
             ms={ms}
             onDone={() => {
+              opened.current = performance.now()
               setPage(null)
               // Auto-capture pauses after each automatic capture until it is re-armed.
               scanner.current?.rearm()
