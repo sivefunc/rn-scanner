@@ -4,11 +4,13 @@
 // detector.web.ts starts as a module worker.
 //
 // Requests run one at a time, in the order they arrive: ONNX Runtime runs one session call at a
-// time, and the core's buffers are shared.
+// time, and the core's buffers are shared. Only the downloads of a `configure` run beside them, so
+// the model loaded before keeps detecting however long they take.
 
 import * as ort from 'onnxruntime-web'
 import factory from '../../wasm/core.js'
-import type { DetectorFallback, DetectorModel, FrameResult } from '../types'
+import { NOT_LOADED } from '../resultError'
+import type { DetectorModel, FrameResult } from '../types'
 import { instantiateCore } from './core'
 import {
   checkModelShapes,
@@ -26,11 +28,13 @@ let engine: Engine | null = null
 // WebAssembly memory and WebGPU buffers are not garbage-collected: sessions that newer models
 // replace are released explicitly.
 let current: { release(): Promise<void> }[] = []
-let queue: Promise<void> = Promise.resolve()
-// The id of the newest configure request that has arrived, set as it arrives (before the queue
-// reaches it): a configure that a newer one has superseded neither loads nor replaces `engine`,
-// as native's LoadGate (HybridDocumentDetector.cpp). Ids grow with each request of the detector.
+let queue: Promise<unknown> = Promise.resolve()
+// The id of the newest configure request that has arrived, set as it arrives: a configure that a
+// newer one has superseded neither loads nor replaces `engine`, as native's LoadGate
+// (HybridDocumentDetector.cpp). Ids grow with each request of the detector.
 let newestConfigure = 0
+// Stops the downloads of the newest configure when another one supersedes it.
+let downloads = new AbortController()
 const SUPERSEDED = 'superseded by a later configure() or release()'
 
 // One canvas for every image, resized when the size changes. Drawing into a 2D canvas and reading
@@ -63,8 +67,15 @@ function readPixels(source: VideoFrame | ImageBitmap): Pixels {
   }
 }
 
-async function fetchBytes(url: string): Promise<ArrayBuffer> {
-  const response = await fetch(url)
+/** Runs `f` after the requests before it; the ones after it wait until it settles. */
+function inTurn<T>(f: () => Promise<T>): Promise<T> {
+  const run = queue.then(f)
+  queue = run.catch(() => {})
+  return run
+}
+
+async function fetchBytes(url: string, signal: AbortSignal): Promise<ArrayBuffer> {
+  const response = await fetch(url, { signal })
   if (!response.ok) throw new Error(`cannot fetch ${url}: HTTP ${response.status}`)
   return response.arrayBuffer()
 }
@@ -109,27 +120,32 @@ function runOf(session: ort.InferenceSession, model: DetectorModel): RunModel {
   }
 }
 
-async function configure(
-  id: number,
-  model: DetectorModel,
-  modelUrl: string,
-  files: { coreWasm: string; ortWasm: string },
-  fallback: DetectorFallback | undefined,
+type ConfigureRequest = Extract<WorkerRequest, { type: 'configure' }>
+type Downloads = Awaited<ReturnType<typeof download>>
+
+/** The files of a `configure`; rejects when `signal` aborts. */
+function download({ modelUrl, files, fallback }: ConfigureRequest, signal: AbortSignal) {
+  // ONNX Runtime's build imported above inlines its JavaScript glue; its .wasm is fetched here and
+  // handed over, so it never resolves a path of its own (against `import.meta.url`, a `blob:` URL
+  // here) and a server's MIME type for .wasm does not matter.
+  return Promise.all([
+    fetchBytes(files.ortWasm, signal),
+    fetchBytes(files.coreWasm, signal),
+    fetchBytes(modelUrl, signal),
+    // The second model is fetched and loaded only when a fallback is set: it costs its memory.
+    fallback ? fetchBytes(fallback.modelPath, signal) : null,
+  ])
+}
+
+/** Makes the sessions and the engine of a `configure` and replaces the previous ones. In turn. */
+async function load(
+  { id, model, files, fallback }: ConfigureRequest,
+  [ortWasm, coreWasm, modelBytes, fallbackBytes]: Downloads,
 ): Promise<Configured> {
   if (id !== newestConfigure) throw new Error(SUPERSEDED)
   // One thread: more need SharedArrayBuffer (a cross-origin isolated page) and start workers
   // from ONNX Runtime's own script URL, which this worker (a `blob:` URL) does not have.
   ort.env.wasm.numThreads = 1
-  // The build imported above inlines its JavaScript glue; its .wasm is fetched here and handed
-  // over, so ONNX Runtime never resolves a path of its own (against `import.meta.url`, a `blob:`
-  // URL here) and a server's MIME type for .wasm does not matter.
-  const [ortWasm, coreWasm, modelBytes, fallbackBytes] = await Promise.all([
-    fetchBytes(files.ortWasm),
-    fetchBytes(files.coreWasm),
-    fetchBytes(modelUrl),
-    // The second model is fetched and loaded only when a fallback is set: it costs its memory.
-    fallback ? fetchBytes(fallback.modelPath) : null,
-  ])
   ort.env.wasm.wasmBinary = ortWasm
   // Unused while `wasmBinary` is set; explicit so a path is never derived from this worker's own
   // `blob:` location.
@@ -190,7 +206,21 @@ const post = (message: WorkerMessage, transfer: Transferable[] = []) =>
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-async function handle(request: WorkerRequest): Promise<void> {
+/** Downloads beside the other requests, then loads in turn. Answers the request. */
+async function configure(request: ConfigureRequest): Promise<void> {
+  const { id } = request
+  newestConfigure = id
+  downloads.abort()
+  downloads = new AbortController()
+  try {
+    const files = await download(request, downloads.signal)
+    post({ type: 'reply', id, value: await inTurn(() => load(request, files)) })
+  } catch (e) {
+    post({ type: 'reply', id, error: id === newestConfigure ? messageOf(e) : SUPERSEDED })
+  }
+}
+
+async function handle(request: Exclude<WorkerRequest, ConfigureRequest>): Promise<void> {
   switch (request.type) {
     case 'frame': {
       const { frame, visible, timestampMs } = request
@@ -199,20 +229,11 @@ async function handle(request: WorkerRequest): Promise<void> {
         const pixels = readPixels(frame)
         result = engine
           ? await engine.detectFrame(pixels, visible, timestampMs)
-          : failure('no model is loaded: call configure() first', info(pixels, timestampMs))
+          : failure(NOT_LOADED, info(pixels, timestampMs))
       } catch (e) {
         result = failure(messageOf(e), info(null, timestampMs))
       }
       post({ type: 'frame', result })
-      return
-    }
-    case 'configure': {
-      const { id, model, modelUrl, files, fallback } = request
-      try {
-        post({ type: 'reply', id, value: await configure(id, model, modelUrl, files, fallback) })
-      } catch (e) {
-        post({ type: 'reply', id, error: messageOf(e) })
-      }
       return
     }
     case 'detect': {
@@ -221,7 +242,7 @@ async function handle(request: WorkerRequest): Promise<void> {
         const pixels = readPixels(image)
         const value = engine
           ? await engine.detectImage(pixels, crop)
-          : failure('no model is loaded: call configure() first', info(pixels, 0))
+          : failure(NOT_LOADED, info(pixels, 0))
         post({ type: 'reply', id, value })
       } catch (e) {
         post({ type: 'reply', id, value: failure(messageOf(e), info(null, 0)) })
@@ -231,7 +252,7 @@ async function handle(request: WorkerRequest): Promise<void> {
     case 'warp': {
       const { id, image, quad, filter } = request
       try {
-        if (!engine) throw new Error('no model is loaded: call configure() first')
+        if (!engine) throw new Error(NOT_LOADED)
         const value = engine.warpImage(readPixels(image), quad, filter)
         post({ type: 'reply', id, value }, [value.buffer])
       } catch (e) {
@@ -255,6 +276,6 @@ function info(pixels: Pixels | null, timestampMs: number) {
 
 self.onmessage = (event: MessageEvent<WorkerRequest>) => {
   const request = event.data
-  if (request.type === 'configure') newestConfigure = request.id
-  queue = queue.then(() => handle(request))
+  if (request.type === 'configure') void configure(request)
+  else void inTurn(() => handle(request))
 }

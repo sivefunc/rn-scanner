@@ -38,7 +38,8 @@ async function jpeg(source: WebImage | ImageData, width: number, height: number)
  * Detection and warping run in the detector's worker.
  *
  * @param image A decoded, upright image.
- * @throws (rejects) when the image cannot be read or encoded.
+ * @throws (rejects) when the image cannot be read or encoded, or when the detector fails on it and
+ *   there is no live quad.
  */
 export async function pageFromImage(
   image: WebImage,
@@ -58,6 +59,7 @@ export async function pageFromImage(
     live,
     async (crop) => {
       const r = await detector.detectImage(image, crop)
+      if (r.error) throw new Error(r.error)
       if (r.found) byFallback = r.fallback
       return r.found ? r.quad : null
     },

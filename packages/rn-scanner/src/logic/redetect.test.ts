@@ -147,4 +147,32 @@ describe('findPageQuad', () => {
       { x: 0, y: 1 },
     ])
   })
+
+  test('a detected quad that sticks out of the photo is clamped to it', async () => {
+    // A letterbox model's peak in the border left of a 3:4 photo.
+    const [, tr, br, bl] = FOUND
+    const r = await findPageQuad('whole-photo', 0.15, null, async () => [
+      { x: -0.0104, y: 0.3 },
+      tr,
+      br,
+      bl,
+    ])
+    expect(r).toEqual({ quad: [{ x: 0, y: 0.3 }, tr, br, bl], source: 'whole-photo' })
+  })
+
+  test('a detector that fails rejects, unless something else gives the quad', async () => {
+    const failing = async (): Promise<Quad | null> => {
+      throw new Error('ONNX Runtime: out of memory')
+    }
+    await expect(findPageQuad('around-live', 0.15, null, failing)).rejects.toThrow('out of memory')
+    expect(await findPageQuad('around-live', 0.15, LIVE, failing)).toEqual({
+      quad: LIVE,
+      source: 'live',
+    })
+    const onCropOnly = async (crop?: Rect) => (crop ? failing() : FOUND)
+    expect(await findPageQuad('around-live', 0.15, LIVE, onCropOnly)).toEqual({
+      quad: FOUND,
+      source: 'whole-photo',
+    })
+  })
 })

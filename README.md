@@ -149,7 +149,7 @@ returns `pause()` for a page the app takes itself, and `reset()` to re-arm.
 | `filter`                              | `'color'`                                                         | The look of the page: `'color'`, `'gray'`, `'bw'`                                                           |
 | `capture`                             | `{ redetect: 'around-live', margin: 0.2, photoSize: 'document' }` | How a capture finds the page on the photo; see below                                                        |
 | `overlay`, `renderOverlay`            | the built-in overlay                                              | Colors and guidance texts of the built-in overlay, or a function that draws your own                        |
-| `onDetection`, `onCapture`, `onError` |                                                                   | Every scanner state; every auto-captured page; model, camera and capture errors                             |
+| `onDetection`, `onCapture`, `onError` |                                                                   | Every scanner state; every auto-captured page; model, camera, torch and capture errors                      |
 | `isActive`                            | `true`                                                            | `false` stops the camera, for example while the app shows a page                                            |
 | `web`                                 |                                                                   | Web only, required there: the WebAssembly files' URLs                                                       |
 

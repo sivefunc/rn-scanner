@@ -36,7 +36,11 @@ const JPEG_QUALITY = 90
 async function uprightImage(photo: Photo): Promise<Image> {
   const image = await photo.toImageAsync()
   if (Platform.OS === 'ios' && (photo.orientation !== 'up' || photo.isMirrored)) {
-    return image.rotateAsync(0, false)
+    try {
+      return await image.rotateAsync(0, false)
+    } finally {
+      image.dispose()
+    }
   }
   return image
 }
@@ -49,7 +53,8 @@ async function uprightImage(photo: Photo): Promise<Image> {
  * replay source's.
  *
  * @param image An upright image (RGBA or BGRA pixels).
- * @throws (rejects) when the image cannot be read or saved.
+ * @throws (rejects) when the image cannot be read or saved, or when the detector fails on it and
+ *   there is no live quad.
  */
 export async function pageFromImage(
   image: Image,
@@ -66,11 +71,14 @@ export async function pageFromImage(
     live,
     async (crop) => {
       const r = await detector.detectImage(image, crop)
+      if (r.error) throw new Error(r.error)
       if (r.found) byFallback = r.fallback
       return r.found ? r.quad : null
     },
   )
-  const [originalPath, croppedPath] = await Promise.all([
+  // Both awaited even when one fails: the caller may dispose `image` once this settles, and the
+  // other still reads its pixels.
+  const [original, cropped] = await Promise.allSettled([
     image.saveToTemporaryFileAsync('jpg', JPEG_QUALITY),
     detector.warpImage(image, quad, options.filter).then(async ({ buffer, width, height }) => {
       const page = await Images.loadFromRawPixelDataAsync({
@@ -79,12 +87,18 @@ export async function pageFromImage(
         height,
         pixelFormat: 'RGBA',
       })
-      return page.saveToTemporaryFileAsync('jpg', JPEG_QUALITY)
+      try {
+        return await page.saveToTemporaryFileAsync('jpg', JPEG_QUALITY)
+      } finally {
+        page.dispose()
+      }
     }),
   ])
+  if (original.status === 'rejected') throw original.reason
+  if (cropped.status === 'rejected') throw cropped.reason
   return {
-    originalUri: `file://${originalPath}`,
-    croppedUri: `file://${croppedPath}`,
+    originalUri: `file://${original.value}`,
+    croppedUri: `file://${cropped.value}`,
     quad,
     filter: options.filter,
     detectorId: pageDetectorId(options, source, byFallback),
@@ -93,10 +107,11 @@ export async function pageFromImage(
 }
 
 /**
- * Takes a photo with `photoOutput` and turns it into a page (see `pageFromImage`). The photo is
- * disposed before returning.
+ * Takes a photo with `photoOutput` and turns it into a page (see `pageFromImage`). The photo and
+ * the bitmaps made from it are disposed before returning, so their memory does not wait for the JS
+ * garbage collector.
  *
- * @throws (rejects) when the photo cannot be taken, read or saved.
+ * @throws (rejects) when the photo cannot be taken, read or saved, or when `pageFromImage` does.
  */
 export async function capturePage(
   photoOutput: CameraPhotoOutput,
@@ -105,7 +120,12 @@ export async function capturePage(
 ): Promise<Page> {
   const photo = await photoOutput.capturePhoto({}, {})
   try {
-    return await pageFromImage(await uprightImage(photo), detector, options)
+    const image = await uprightImage(photo)
+    try {
+      return await pageFromImage(image, detector, options)
+    } finally {
+      image.dispose()
+    }
   } finally {
     photo.dispose()
   }

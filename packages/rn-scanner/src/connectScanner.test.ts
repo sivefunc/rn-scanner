@@ -6,7 +6,7 @@ import {
   type ScannerOptions,
   type ScannerState,
 } from './scanner'
-import type { Quad } from './types'
+import type { Quad, Rect } from './types'
 import { connectScanner, type ResultSource } from './connectScanner'
 
 const PAGE: Quad = [
@@ -30,13 +30,16 @@ const result = (tMs: number): ScannerInput => ({
 /** A detector whose results the test emits. */
 function fakeDetector() {
   let onResult: (r: ScannerInput) => void = () => {}
+  const regions: Rect[] = []
   const detector = {
     setOnResult(f: (r: ScannerInput) => void) {
       onResult = f
     },
-    setVisibleRegion() {},
+    setVisibleRegion(r: Rect) {
+      regions.push(r)
+    },
   } satisfies ResultSource
-  return { detector, emit: (r: ScannerInput) => onResult(r) }
+  return { detector, regions, emit: (r: ScannerInput) => onResult(r) }
 }
 
 const settle = () => new Promise((r) => setTimeout(r, 0))
@@ -148,6 +151,63 @@ describe('connectScanner', () => {
       untilFired(d.emit, () => calls)
       await settle()
       expect(state.autoCapture.state).toBe(expected)
+    }
+  })
+
+  // A view that shows the middle 52 % of the frame's width, so PAGE (x 0.2 to 0.8) does not fit in it.
+  const NARROW = { width: 300, height: 1024, mode: 'cover' } as const
+  const WHOLE: Rect = { x: 0, y: 0, w: 1, h: 1 }
+
+  test('a scanner without a view gives a shared detector its whole frame back', () => {
+    const { detector, regions, emit } = fakeDetector()
+    const stop = connectScanner(
+      createScanner(),
+      detector,
+      () => ({ view: NARROW }),
+      () => {},
+    )
+    emit(result(0))
+    expect(regions).toHaveLength(1)
+    stop()
+    connectScanner(
+      createScanner(),
+      detector,
+      () => ({}),
+      () => {},
+    )
+    emit(result(33))
+    emit(result(66))
+    expect(regions.slice(1)).toEqual([WHOLE])
+  })
+
+  test('two scanners on one detector each judge the page against their own view', () => {
+    for (const narrowFirst of [true, false]) {
+      const { detector, emit } = fakeDetector()
+      const seen = { narrow: '', whole: '' }
+      const narrow = () =>
+        connectScanner(
+          createScanner(),
+          detector,
+          () => ({ view: NARROW }),
+          (s) => {
+            seen.narrow = s.guidance
+          },
+        )
+      const whole = () =>
+        connectScanner(
+          createScanner(),
+          detector,
+          () => ({}),
+          (s) => {
+            seen.whole = s.guidance
+          },
+        )
+      for (const connect of narrowFirst ? [narrow, whole] : [whole, narrow]) connect()
+      // Whatever region the frames were measured against: here, one that calls the page cut off.
+      for (let t = 0; t < 2000; t += 33) {
+        emit({ ...result(t), metrics: { coverage: 0.9, maxAngleDevDeg: 2, touchesEdge: true } })
+      }
+      expect(seen).toEqual({ narrow: 'too-close', whole: 'ready' })
     }
   })
 })
