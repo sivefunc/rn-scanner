@@ -60,7 +60,7 @@
     },
     "packages/rn-scanner": {
       "name": "rn-scanner",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "devDependencies": {
         "@types/react": "19.3.4",
         "jpeg-js": "0.4.4",
