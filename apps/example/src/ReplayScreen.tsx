@@ -93,7 +93,6 @@ function Replay({ manifest, modelPath, frames, onNextModel, position }: ReplayPr
   }, [])
 
   // `index` is a dependency on purpose: each frame gets its full time, also after "Next frame".
-  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
     if (!cycle || page || capturing) return
     const timer = setTimeout(() => setIndex((i) => (i + 1) % frames.length), DWELL_MS)

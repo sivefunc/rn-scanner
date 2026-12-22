@@ -20,9 +20,13 @@ class FakeWorker {
   onerror: ((event: unknown) => void) | null = null
   readonly sent: WorkerRequest[] = []
   constructor() {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- the tests drive the instance
     latestWorker = this
   }
+  /** Makes the next `postMessage` throw, as for a frame that cannot be transferred. */
+  refuses = false
   postMessage(message: WorkerRequest) {
+    if (this.refuses) throw new DOMException('cannot be cloned', 'DataCloneError')
     this.sent.push(message)
   }
   terminate() {}
@@ -101,4 +105,16 @@ describe('WebDocumentDetector.configure', () => {
     expect(d.enqueue(frame())).toBe(false)
     expect(d.backend).toBeNull()
   })
+})
+
+test('a frame the worker cannot be given does not count as in flight', async () => {
+  const d = await detector()
+  const first = d.configure(MODEL, 'a.onnx', FILES)
+  worker().reply(worker().configureIds()[0] ?? 0, { coreVersion: '1', backend: 'wasm' })
+  await first
+  worker().refuses = true
+  expect(() => d.enqueue(frame())).toThrow('cannot be cloned')
+  worker().refuses = false
+  expect(d.busy).toBe(false)
+  expect(d.enqueue(frame())).toBe(true)
 })

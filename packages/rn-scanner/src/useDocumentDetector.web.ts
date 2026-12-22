@@ -45,17 +45,22 @@ export function feedVideo(detector: WebDocumentDetector, video: HTMLVideoElement
   let stopped = false
   const onFrame = () => {
     if (stopped) return
-    if (!detector.busy && video.videoWidth > 0) {
-      if (typeof VideoFrame === 'function') {
-        detector.enqueue(new VideoFrame(video))
-      } else {
-        createImageBitmap(video).then(
-          (bitmap) => (stopped ? bitmap.close() : detector.enqueue(bitmap)),
-          () => {},
-        )
-      }
-    }
+    // Before the frame is read: one that cannot be must not end the loop.
     handle = video.requestVideoFrameCallback(onFrame)
+    if (detector.busy || video.videoWidth === 0) return
+    if (typeof VideoFrame === 'function') {
+      try {
+        detector.enqueue(new VideoFrame(video))
+      } catch {
+        // `new VideoFrame` throws while the video has no readable frame (its stream is being
+        // replaced, for one): the next frame is tried.
+      }
+    } else {
+      createImageBitmap(video).then(
+        (bitmap) => (stopped ? bitmap.close() : detector.enqueue(bitmap)),
+        () => {},
+      )
+    }
   }
   handle = video.requestVideoFrameCallback(onFrame)
   return () => {

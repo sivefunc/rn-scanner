@@ -8,6 +8,8 @@
 // Start the app on the live screen first, then this script, then press "Run 120 s". With
 // `--soak N` the script also watches for N minutes (counted from its start, so N >= 3 leaves room
 // for the run) and fails on a crash of the app in logcat (FATAL, SIGABRT) or a change of its PID.
+// A lost adb connection (wireless debugging drops now and then) is waited out, and says nothing
+// about the app; after `ADB_LOST_LIMIT_MS` the script gives up without writing a report.
 
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -24,6 +26,10 @@ const MEMORY_EVERY_MS = 5000
 const RUN_S = 120
 /** Without `--soak`: how long to wait for the line before giving up, milliseconds. */
 const WAIT_LIMIT_MS = 10 * 60_000
+/** How long adb may be unreachable before the script gives up, milliseconds. */
+const ADB_LOST_LIMIT_MS = 2 * 60_000
+/** Pause before logcat is started again after it ended, milliseconds. */
+const LOGCAT_RETRY_MS = 2000
 
 const { values: args } = parseArgs({
   options: {
@@ -48,7 +54,18 @@ const soakMin = args.soak === undefined ? null : Number(args.soak)
 if (soakMin !== null && !(soakMin > 0))
   fail(`--soak must be a positive number of minutes\n${USAGE}`)
 
-/** Runs `adb -s <serial> <args>` and returns its stdout; throws on a non-zero exit. */
+/** An adb command that exited with an error: `silent` when it printed nothing at all. */
+class AdbError extends Error {
+  constructor(
+    message: string,
+    readonly code: number,
+    readonly silent: boolean,
+  ) {
+    super(message)
+  }
+}
+
+/** Runs `adb -s <serial> <args>` and returns its stdout; throws an `AdbError` on a non-zero exit. */
 async function adb(...cmd: string[]): Promise<string> {
   const proc = Bun.spawn(['adb', '-s', serial, ...cmd], { stdout: 'pipe', stderr: 'pipe' })
   const [out, err, code] = await Promise.all([
@@ -56,16 +73,26 @@ async function adb(...cmd: string[]): Promise<string> {
     new Response(proc.stderr).text(),
     proc.exited,
   ])
-  if (code !== 0) throw new Error(`adb ${cmd.join(' ')} exited with ${code}: ${err.trim()}`)
+  if (code !== 0) {
+    throw new AdbError(
+      `adb ${cmd.join(' ')} exited with ${code}: ${err.trim()}`,
+      code,
+      out.trim() === '' && err.trim() === '',
+    )
+  }
   return out
 }
 
-/** The app's PID, or null when it is not running (`pidof` exits 1 then). */
+/**
+ * The app's PID, or null when it is not running: `pidof` then exits 1 and prints nothing. adb's own
+ * failures (no device, device offline) print a message and are thrown.
+ */
 async function pidOf(): Promise<string | null> {
   try {
     return (await adb('shell', 'pidof', appId)).trim() || null
-  } catch {
-    return null
+  } catch (e) {
+    if (e instanceof AdbError && e.code === 1 && e.silent) return null
+    throw e
   }
 }
 
@@ -121,7 +148,7 @@ let lastPid: string | null = firstPid
 /** Set by the logcat reader; an object so TypeScript does not narrow them to their first value. */
 const seen: { bench: Record<string, unknown> | null; benchAtS: number; crash: string | null } = {
   bench: null,
-  /** When the line came, seconds: the end of the app's run. */
+  /** When the line came, seconds: the end of the app's run. NaN when a restarted logcat gave it. */
   benchAtS: 0,
   crash: null,
 }
@@ -142,11 +169,13 @@ function namesApp(text: string): boolean {
 // (SIGABRT, SIGSEGV, ...). A crash of another process is ignored: the line itself or one of the
 // next three must name the app (a Java crash names the process on the line after, a native one
 // prints the PID and a truncated process name).
-const logcat = Bun.spawn(['adb', '-s', serial, 'logcat', '-v', 'brief'], {
-  stdout: 'pipe',
-  stderr: 'ignore',
-})
-const readLogcat = (async () => {
+// It ends when adb loses the device and is then started again: that prints the log from the clear
+// on once more, so nothing is missed, and what was already seen is not taken twice.
+const startLogcat = () =>
+  Bun.spawn(['adb', '-s', serial, 'logcat', '-v', 'brief'], { stdout: 'pipe', stderr: 'ignore' })
+let logcat = startLogcat()
+let watching = true
+async function readLog(restarted: boolean): Promise<void> {
   const decoder = new TextDecoder()
   let buffer = ''
   let crashContext: string[] = []
@@ -159,7 +188,7 @@ const readLogcat = (async () => {
       if (at >= 0 && !seen.bench) {
         try {
           seen.bench = JSON.parse(line.slice(at + BENCH_TAG.length).trim())
-          seen.benchAtS = Date.now() / 1000
+          seen.benchAtS = restarted ? Number.NaN : Date.now() / 1000
         } catch {
           console.error(`Unreadable ${BENCH_TAG.trim()} line: ${line}`)
         }
@@ -173,23 +202,53 @@ const readLogcat = (async () => {
       }
     }
   }
+}
+const readLogcat = (async () => {
+  await readLog(false)
+  while (watching) {
+    await Bun.sleep(LOGCAT_RETRY_MS)
+    if (!watching) return
+    logcat = startLogcat()
+    await readLog(true)
+  }
 })()
 
 const deadline = startedAt + (soakMin !== null ? soakMin * 60_000 : WAIT_LIMIT_MS)
-while (Date.now() < deadline) {
+/** Since when adb has not answered, or null while it does. */
+let lostAt: number | null = null
+/** One sample of the app: its PID, memory and CPU time. Throws when adb cannot reach the device. */
+async function sample(): Promise<void> {
   const pid = await pidOf()
   lastPid = pid
-  if (pid) {
-    pids.add(pid)
-    const pss = totalPssKb(await adb('shell', 'dumpsys', 'meminfo', appId))
-    if (pss !== null) memory.push({ tS: Math.round((Date.now() - startedAt) / 1000), pssKb: pss })
-    const usedS = pid === firstPid ? await cpuSeconds(pid) : null
-    if (usedS !== null) cpu.push({ atS: Date.now() / 1000, usedS })
+  if (!pid) return
+  pids.add(pid)
+  const pss = totalPssKb(await adb('shell', 'dumpsys', 'meminfo', appId))
+  if (pss !== null) memory.push({ tS: Math.round((Date.now() - startedAt) / 1000), pssKb: pss })
+  const usedS = pid === firstPid ? await cpuSeconds(pid) : null
+  if (usedS !== null) cpu.push({ atS: Date.now() / 1000, usedS })
+}
+// The last sample has to answer too: a soak that ends while adb is lost would not know its result.
+while (Date.now() < deadline || lostAt !== null) {
+  try {
+    await sample()
+    if (lostAt !== null) console.log('adb is back.')
+    lostAt = null
+  } catch (e) {
+    if (!(e instanceof AdbError)) throw e
+    if (lostAt === null) console.error(`adb lost the device, trying again (${e.message})`)
+    lostAt ??= Date.now()
+    if (Date.now() - lostAt > ADB_LOST_LIMIT_MS) {
+      logcat.kill()
+      fail(
+        `adb has not reached ${serial} for ${ADB_LOST_LIMIT_MS / 60_000} minutes: no report written`,
+      )
+    }
   }
-  if (soakMin !== null && (seen.crash || pid !== firstPid)) break
+  if (soakMin !== null && (seen.crash || lastPid !== firstPid)) break
   if (soakMin === null && seen.bench) break
   await Bun.sleep(MEMORY_EVERY_MS)
 }
+watching = false
 logcat.kill()
 await readLogcat.catch(() => {})
 

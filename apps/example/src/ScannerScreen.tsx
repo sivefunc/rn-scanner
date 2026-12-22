@@ -79,7 +79,11 @@ function Scanner({ modelPath }: { modelPath: string }) {
       started.current = performance.now()
     }
   }, [])
-  const onError = useCallback((e: Error) => setError(e.message), [])
+  const onError = useCallback((e: Error) => {
+    // A capture that failed must not lend its start to the next one.
+    started.current = null
+    setError(e.message)
+  }, [])
   const captureNow = () => {
     started.current = performance.now()
     scanner.current?.capture().then(onPage, onError)
