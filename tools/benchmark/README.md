@@ -333,13 +333,13 @@ so it is never captured. The view's `refocus` prop asks for a new scan then. Run
 | ------------------------------------- | --------------- | --------- | --------------------------------------------------- |
 | `SM-A075M-captures-limit80-off.json`  | 80 (default)    | off       | 6, of which two took 55 and 78 s; then none in 90 s |
 | `SM-A075M-captures-limit420-off.json` | 420             | off       | 3 in up to 3.5 s; then none in 90 s                 |
-| `SM-A075M-captures-limit420-on.json`  | 420             | on        | 20 of 20, median 3.5 s, longest 8.0 s               |
+| `SM-A075M-captures-limit420-on.json`  | 420             | on        | 20 of 20, median 3.3 s, longest 5.7 s               |
 
 - The first run is the fault as it happened. It did not come back with the default limit later that
   day, so the other two raise `minSharpness` to 420 for a page whose sharpness is about 550 in focus:
   a lens that is a little off then counts as blurred, and the same fault happens often. They compare
   `refocus` on and off; they are not the speed of captures with the default limit.
 - With `refocus` on, a request made the page sharp again in about a second.
-- A `captureMs` above 7000 in these files is wrong: the example then counted from the page before. That
-  is fixed since; `waitMs`, which the table uses, is not affected.
+- A `captureMs` above 7000 in the two files with `refocus` off is wrong: the example then counted from
+  the page before. That is fixed since; `waitMs`, which the table uses, is not affected.
 - Not measured on an iPhone.

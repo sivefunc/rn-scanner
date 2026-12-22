@@ -8,111 +8,111 @@
   "captures": 20,
   "notTaken": 0,
   "waitMs": {
-    "p50": 3464.532001003623,
-    "p90": 5839.972385004163,
-    "max": 7975.264077991247
+    "p50": 3281.3393080085516,
+    "p90": 5617.2424620091915,
+    "max": 5701.768922999501
   },
   "over10s": 0,
   "sameProcess": true,
   "each": [
     {
-      "waitMs": 5720.068308010697,
-      "captureMs": 976.1033080071211,
+      "waitMs": 3296.655155003071,
+      "captureMs": 973.127076998353,
       "quadSource": "around-live"
     },
     {
-      "waitMs": 5935.724000006914,
-      "captureMs": 995.6848459988832,
+      "waitMs": 5617.2424620091915,
+      "captureMs": 959.1018460094929,
       "quadSource": "around-live"
     },
     {
-      "waitMs": 3464.532001003623,
-      "captureMs": 979.4403080046177,
+      "waitMs": 5695.95315399766,
+      "captureMs": 943.4870000034571,
       "quadSource": "around-live"
     },
     {
-      "waitMs": 3029.2937700003386,
-      "captureMs": 7318.048924013972,
+      "waitMs": 5583.994153991342,
+      "captureMs": 985.6806149929762,
       "quadSource": "around-live"
     },
     {
-      "waitMs": 3143.712999999523,
-      "captureMs": 945.9563080072403,
+      "waitMs": 5701.768922999501,
+      "captureMs": 959.0864609926939,
       "quadSource": "around-live"
     },
     {
-      "waitMs": 3740.381538003683,
-      "captureMs": 1020.1504610031843,
+      "waitMs": 3812.21723100543,
+      "captureMs": 955.9443079978228,
       "quadSource": "around-live"
     },
     {
-      "waitMs": 5839.972385004163,
-      "captureMs": 938.4416150003672,
+      "waitMs": 3047.6276929974556,
+      "captureMs": 940.5116930007935,
       "quadSource": "around-live"
     },
     {
-      "waitMs": 3477.6147689968348,
-      "captureMs": 986.3959229886532,
+      "waitMs": 3235.6413080096245,
+      "captureMs": 937.1680000126362,
       "quadSource": "around-live"
     },
     {
-      "waitMs": 3301.1934620141983,
-      "captureMs": 965.3649230003357,
+      "waitMs": 3281.3393080085516,
+      "captureMs": 989.9406149983406,
       "quadSource": "around-live"
     },
     {
-      "waitMs": 5467.635769993067,
-      "captureMs": 984.1302309930325,
+      "waitMs": 3590.2292309999466,
+      "captureMs": 946.8446150124073,
       "quadSource": "around-live"
     },
     {
-      "waitMs": 5705.292538002133,
-      "captureMs": 962.2024610042572,
+      "waitMs": 3437.8023850023746,
+      "captureMs": 961.2593079954386,
       "quadSource": "around-live"
     },
     {
-      "waitMs": 3313.206692993641,
-      "captureMs": 978.0443079918623,
+      "waitMs": 3166.1221539974213,
+      "captureMs": 1002.6823839992285,
       "quadSource": "around-live"
     },
     {
-      "waitMs": 3657.3142310082912,
-      "captureMs": 951.0224609971046,
+      "waitMs": 3165.82053899765,
+      "captureMs": 947.7510769963264,
       "quadSource": "around-live"
     },
     {
-      "waitMs": 5253.400385007262,
-      "captureMs": 950.4889230132103,
+      "waitMs": 3253.2634620070457,
+      "captureMs": 953.3736150115728,
       "quadSource": "around-live"
     },
     {
-      "waitMs": 3309.812077000737,
-      "captureMs": 980.6975380033255,
+      "waitMs": 3200.925307005644,
+      "captureMs": 949.5351530015469,
       "quadSource": "around-live"
     },
     {
-      "waitMs": 3423.7620770037174,
-      "captureMs": 902.0371540039778,
+      "waitMs": 3291.4043850004673,
+      "captureMs": 993.5837699919939,
       "quadSource": "around-live"
     },
     {
-      "waitMs": 2917.90307700634,
-      "captureMs": 972.1280770003796,
+      "waitMs": 3213.23907700181,
+      "captureMs": 1051.170154005289,
       "quadSource": "around-live"
     },
     {
-      "waitMs": 7975.264077991247,
-      "captureMs": 959.9114619940519,
+      "waitMs": 3094.9793079942465,
+      "captureMs": 936.5340770035982,
       "quadSource": "around-live"
     },
     {
-      "waitMs": 3363.67046199739,
-      "captureMs": 7288.257539004087,
+      "waitMs": 3573.596614986658,
+      "captureMs": 1026.4260769933462,
       "quadSource": "around-live"
     },
     {
-      "waitMs": 3290.441462010145,
-      "captureMs": 951.3023850023746,
+      "waitMs": 3117.2981539964676,
+      "captureMs": 948.2319999933243,
       "quadSource": "around-live"
     }
   ],
