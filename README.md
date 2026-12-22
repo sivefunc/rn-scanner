@@ -52,10 +52,10 @@ model is DocAligner FastViT-T8, `packages/models/docaligner-fastvit-t8` (see [Mo
    | Package                                                                   | Version                         | For                                    |
    | ------------------------------------------------------------------------- | ------------------------------- | -------------------------------------- |
    | `react-native-vision-camera`                                              | 5.2.5                           | camera, frames, photos (iOS, Android)  |
-   | `react-native-vision-camera-worklets`, `react-native-worklets`            | 5.2.5, 0.13.0                   | VisionCamera's frame output            |
+   | `react-native-vision-camera-worklets`, `react-native-worklets`            | 5.2.5, 0.13.3                   | VisionCamera's frame output            |
    | `react-native-nitro-modules`, `react-native-nitro-image`                  | 0.37.2, 0.15.2                  | the native module and its still images |
    | `react-native-svg`                                                        | 15.16.0                         | the view's default overlay             |
-   | `onnxruntime-web`, `react-native-web`, `react-dom`, `@expo/metro-runtime` | 1.31.1, 0.21.4, 19.3.0, 58.0.17 | web only                               |
+   | `onnxruntime-web`, `react-native-web`, `react-dom`, `@expo/metro-runtime` | 1.31.1, 0.21.4, 19.3.0, 58.0.19 | web only                               |
 
 2. The model file. It is not in git; the model package downloads it from this repository's GitHub
    release and checks its sha256:
@@ -541,12 +541,13 @@ docs/superpowers/        design (specs/) and implementation plans (plans/)
 
 ## Development
 
-Requirements: [Bun](https://bun.com) 1.4.5, CMake ≥ 3.21, Ninja, a C++20 compiler, and
-[Emscripten](https://emscripten.org) 7.0.1 for the WebAssembly build.
+Requirements: [Bun](https://bun.com) 1.5.0, CMake ≥ 3.21, Ninja, a C++20 compiler, and
+[Emscripten](https://emscripten.org) 7.0.5 for the WebAssembly build.
 
 ```sh
 bun install
-bun run fmt:check && bun run lint && bun run check && bun run test   # what CI's js job runs
+bun run fmt:check && bun run lint && bun run check && bun run test   # with the next line, what CI's js job runs
+bun run providers:report --check                                      # docs/PROVIDERS.md matches the results
 bun run cpp:test                                                      # C++ core, native
 bun run native:test                                                   # native module's portable C++ (+ Apple Vision on macOS)
 bun run wasm:build && bun run wasm:test                               # C++ core as WebAssembly

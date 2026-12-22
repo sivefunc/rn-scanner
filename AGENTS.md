@@ -62,17 +62,20 @@ changing it.
 
 ## Commands
 
-Bun 1.4.5 runs everything it can. Before pushing, run what CI runs:
+Bun 1.5.0 runs everything it can. Before pushing, run the checks for what you changed; CI runs all of
+them on the PR. Its `js`, `cpp` and `wasm` jobs run `fmt:check` and the rows below, except `native.ts`
+and `specs`:
 
 | Command                                    | What it does                                                                                          |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
 | `bun run fmt` / `fmt:check`                | Format TS, JSON, YAML, Markdown (`bun fmt`; C++ uses `.clang-format`, CI checks with clang-format 18) |
-| `bun run lint`                             | Biome, lint only (`bun lint` is not in a Bun release yet)                                             |
+| `bun run lint`                             | `bun lint`: its recommended rules plus those in `bunfig.toml`                                         |
 | `bun run check`                            | Type check (`bun check`)                                                                              |
 | `bun run test`                             | All TS tests; wasm and model tests skip if their files are missing                                    |
+| `bun run providers:report --check`         | `docs/PROVIDERS.md` and its charts match the committed benchmark results (no flag: regenerates them)  |
 | `bun run cpp:test`                         | C++ core, native build + doctest                                                                      |
 | `bun run native:test`                      | Native module's platform-free C++, host build + doctest; on macOS also the Apple Vision runner        |
-| `bun run wasm:build` / `wasm:test`         | Core with Emscripten 7.0.1 (same version as CI); C++ suite and wrapper tests on it                    |
+| `bun run wasm:build` / `wasm:test`         | Core with Emscripten 7.0.5 (same version as CI); C++ suite and wrapper tests on it                    |
 | `bun run web:build`                        | The web detector's worker as one script (`wasm/worker-source.js`); needs `wasm:build` first           |
 | `bun run model:fetch <model package>`      | Download the model from the manifest's `url`, check its sha256 (`bun run fetch` in a package does it) |
 | `bun run model:check <model package>`      | Whether a model package is ready for a PR: manifest, sha256, shapes, smoke and empty-scene checks     |
@@ -153,9 +156,9 @@ Gotchas:
   `onnxruntime-android` (Maven Central). iOS: the `onnxruntime.xcframework` inside the official NuGet
   package `Microsoft.ML.OnnxRuntime`, because the `onnxruntime-c` pod downloads from
   `download.onnxruntime.ai`, which on 2026-11-29 failed TLS. Change the version on all three
-  together: on 2026-12-14, 1.32.0 was on Maven and NuGet but npm's latest was still 1.31.1. The
-  `microsoft/onnxruntime` GitHub repository, gone from about 2026-11-17, was back on 2026-12-14; the
-  apps still take their files from the registries above, and only `tools/benchmark/native` uses its
+  together: on 2026-12-22, 1.32.0 was on Maven and NuGet but npm's latest was still 1.31.1. The apps
+  take their files from these registries, not from the `microsoft/onnxruntime` GitHub repository,
+  which was unavailable for about four weeks in late 2026; only `tools/benchmark/native` uses its
   release archive. The apps use Microsoft's builds as published (maintainer decision, 2026-12-14): a
   CPU-only build of our own from that source is less than half the size on Android, but would have to
   be hosted, trusted by the library's users and rebuilt for every version.
@@ -176,12 +179,16 @@ Gotchas:
   missing from `libonnxruntime.so`). The AAR's INTERNET and ACCESS_NETWORK_STATE stay (React Native
   apps have them by default). The iOS static library needs CoreML, sqlite3 and zlib from the system
   (podspec). Recheck all of this on a version bump.
+- **Expo decides the native versions.** React Native, React, `react-native-worklets`,
+  `react-native-svg`, `react-native-web` and TypeScript stay at what the installed Expo SDK expects,
+  even when npm has newer ones: `bunx expo install --check` in `apps/example` says which.
 - Pin exact versions **and hashes**: `bun.lock` integrity (npm), a sha256 check of the AAR in
   `packages/rn-scanner/android/build.gradle` (Maven; it runs in every app's build, while Gradle's
   `verification-metadata.xml` would belong to the app's root project; the runtime dependency is
   declared `strictly`, so another version in the app fails resolution instead of replacing the
   checked library), the sha256 of the .nupkg in
-  `packages/rn-scanner/ios/onnxruntime.rb` (NuGet). A changed file fails the build instead of being used. Unpinned pods float silently.
+  `packages/rn-scanner/ios/onnxruntime.rb` (NuGet), and the sha256 of doctest's archive in the two test
+  `CMakeLists.txt`. A changed file fails the build instead of being used. Unpinned pods float silently.
   Binaries are never committed.
 
 ## Agent skills
