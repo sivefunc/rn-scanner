@@ -2,12 +2,14 @@
 // overlay and capture, in one view. The app chooses the overlay's look (or draws its own) and
 // receives pages. The parts shared with the web are in scannerView.tsx.
 
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { type Image, NativeNitroImage } from 'react-native-nitro-image'
 import { callback } from 'react-native-nitro-modules'
 import {
+  type CameraController,
   NativePreviewView,
+  type PreviewView,
   type Size,
   type TorchMode,
   useCamera,
@@ -17,10 +19,11 @@ import {
 import { capturePage, pageFromImage, photoResolution } from './capture'
 import { createDocumentDetector } from './detector'
 import { detectorFallback, detectorModel } from './detectorModel'
-import { visibleRegion } from './logic'
+import { createRefocus, visibleRegion } from './logic'
 import type { ModelManifest } from './manifest'
 import type { CaptureOptions } from './page'
 import { createAppleVisionDetector, DEFAULT_MIN_CONFIDENCE } from './providers/appleVision'
+import type { ScannerState } from './scanner'
 import {
   containerStyle,
   renderOverlayOf,
@@ -67,8 +70,42 @@ function useViewDetector(props: DocumentScannerViewProps) {
   return { detector: pair.detector, ...useFrameDetector(pair.detector, start) }
 }
 
+/** Focuses the camera on the page when it stays blurred (see `createRefocus`), while `enabled`. */
+function useRefocus(
+  controller: CameraController | undefined,
+  previewView: RefObject<PreviewView | null>,
+  { failing, viewQuad }: ScannerState,
+  enabled: boolean,
+) {
+  const refocus = useMemo(createRefocus, [])
+  const seen = useRef<ScannerState['failing'] | null>(null)
+  useEffect(() => {
+    // Every detection of a page brings a new array. After a missed one the scanner repeats the last
+    // state, array included: the page may be gone, so that neither asks nor counts as blurred.
+    if (failing === seen.current) return
+    seen.current = failing
+    if (!refocus.update(failing, performance.now()) || !enabled || !viewQuad) return
+    if (!controller?.device.supportsFocusMetering) return
+    const x = viewQuad.reduce((sum, p) => sum + p.x, 0) / 4
+    const y = viewQuad.reduce((sum, p) => sum + p.y, 0) / 4
+    const focus = async () => {
+      const point = previewView.current?.createMeteringPoint(x, y)
+      if (!point) return
+      refocus.asked(performance.now())
+      // Focus only: metering the exposure on white paper would darken the image. `locked` is what
+      // starts a scan on Android: with the default, CameraX 1.7 moves the focus area and leaves the
+      // lens where it is (`FocusMeteringControl.kt`, a locking mode without AF). The camera goes
+      // back to its continuous autofocus 5 s later (VisionCamera's `autoResetAfter`); on iOS the
+      // exposure is held for those 5 s too.
+      await controller.focusTo(point, { modes: ['AF'], adaptiveness: 'locked' })
+    }
+    // A scan that finds nothing, or that the camera stops, changes nothing: it is asked again.
+    focus().catch(() => {})
+  }, [refocus, controller, previewView, failing, viewQuad, enabled])
+}
+
 function CameraScanner(props: DocumentScannerViewProps) {
-  const { isActive = true, onError, style, capture } = props
+  const { isActive = true, onError, style, capture, refocus = true } = props
   const { detector, frameOutput, result, error } = useViewDetector(props)
   // 4:3 like the frames (`useDocumentDetector`) and Android's preview, so the photo shows what the
   // user and the detector saw and the live quad maps to it unchanged. usePhotoOutput compares the
@@ -107,7 +144,7 @@ function CameraScanner(props: DocumentScannerViewProps) {
   const latestOnError = useRef(onError)
   latestOnError.current = onError
   const onCameraError = useCallback((e: Error) => latestOnError.current?.(e), [])
-  useCamera({
+  const controller = useCamera({
     device: 'back',
     isActive,
     outputs,
@@ -115,10 +152,20 @@ function CameraScanner(props: DocumentScannerViewProps) {
     torchMode: torch,
     onError: onCameraError,
   })
+  const previewView = useRef<PreviewView | null>(null)
+  const previewRef = useMemo(
+    () =>
+      callback((v: PreviewView) => {
+        previewView.current = v
+      }),
+    [],
+  )
+  useRefocus(controller, previewView, state, refocus)
 
   return (
     <View style={[containerStyle, style]} onLayout={onLayout}>
       <NativePreviewView
+        hybridRef={previewRef}
         style={StyleSheet.absoluteFill}
         previewOutput={previewOutput}
         resizeMode="cover"

@@ -1,0 +1,36 @@
+{
+  "device": {
+    "model": "SM-A075M",
+    "android": "16"
+  },
+  "package": "dev.rnscanner.example",
+  "label": "limit420-off",
+  "captures": 4,
+  "notTaken": 1,
+  "waitMs": {
+    "p50": 3153.5873849987984,
+    "p90": 3482,
+    "max": 3482
+  },
+  "over10s": 0,
+  "sameProcess": true,
+  "each": [
+    {
+      "waitMs": 3482,
+      "captureMs": 993.5104619860649,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 3143.8637690097094,
+      "captureMs": 7299.953923001885,
+      "quadSource": "around-live"
+    },
+    {
+      "waitMs": 3153.5873849987984,
+      "captureMs": 957.2685390114784,
+      "quadSource": "around-live"
+    },
+    null
+  ],
+  "date": "2026-12-22"
+}

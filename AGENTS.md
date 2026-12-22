@@ -120,6 +120,11 @@ Gotchas:
   (`src/web/urls.ts`), and the worker sets ONNX Runtime's `env.wasm.wasmPaths` itself. A new file
   the worker fetches goes the same way. The worker is prebuilt with Bun because Metro rejects ONNX
   Runtime Web's dynamic `import()`.
+- `./gradlew :app:assembleRelease` does not bundle the JavaScript again when only
+  `packages/rn-scanner/src` changed (the task says UP-TO-DATE), and the APK keeps the old code:
+  force it with `./gradlew :app:createBundleReleaseJsAndAssets --rerun :app:assembleRelease`.
+- VisionCamera's `focusTo` starts no focus scan on Android unless `adaptiveness` is `'locked'`: with
+  its default the call succeeds and the lens stays where it is (VisionCamera 5.2.5, CameraX 1.7).
 - The static web export (`expo export --platform web`) has asset paths under
   `__node_modules/.bun/`; a static server that hides dot-directories answers 404 for ONNX
   Runtime's `.wasm`. `bunx expo serve` serves it.

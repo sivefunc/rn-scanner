@@ -289,13 +289,14 @@ same timings; memory there is not measured.
 ### Recorded runs
 
 All on a Samsung Galaxy A07 (SM-A075M, Android 16), release build, battery not charging, no page in
-view.
+view except in the last one.
 
 | File                                               | What                                                                                               |
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `SM-A075M-docaligner-fastvit-t8.json`              | 120 s, 2026-12-14: version 2.0.0 of the model file, ONNX Runtime's threads sleep between operators |
 | `SM-A075M-docaligner-fastvit-t8-before-2.0.0.json` | 120 s, the same hour: the app as of 2026-12-02, version 1.0.0 of the model file, threads spinning  |
 | `SM-A075M-docaligner-fastvit-t8-soak30.json`       | 30 minutes, 2026-12-14, version 2.0.0, threads sleeping: no crash, same PID                        |
+| `SM-A075M-docaligner-fastvit-t8-page-soak30.json`  | 30 minutes, 2026-12-22, a printed page in view all the time: no crash, same PID                    |
 
 - The two 120 s runs differ in CPU time, not reliably in speed: in three runs of each, taking turns,
   version 1.0.0's inference p50 went from 100 to 111 ms by itself and version 2.0.0's stayed within
@@ -306,8 +307,40 @@ view.
 - The soak ended with the phone at 40.6 °C and the detection rate it began with. Memory rose by
   about 7 MB between its third and its last minutes, in a sawtooth, as in the soak of version 1.0.0
   (2026-12-02, in the git history).
+- The soak with a page ended at 39.9 °C with the page still found. Memory rose by about 13 MB between
+  its fourth and its last minute.
 - `cpuPercent` of the two 120 s files includes the few seconds between starting the script and the
   run, with the same model; `device.ts` has since left them out.
 - The model runs on every frame whether or not a page is there, so the timings do not depend on it;
   the quality checks do, and these runs do not measure them.
 - A soak writes the same file name as a plain run: rename it to `-soak<minutes>` before the next run.
+
+### Captures
+
+`captures.ts` times automatic captures on a phone that stands still over a page, from "Scan again"
+to the page, and gives up on one after 90 s:
+
+```sh
+# Open the example's Scanner tab with the page in view and wait for a captured page first.
+bun tools/benchmark/src/captures.ts --serial <adb serial> --package dev.rnscanner.example --label <name> [--count 20]
+```
+
+It is there for the camera's focus. On the Galaxy A07 the continuous autofocus sometimes settles at a
+wrong distance, reports that it is focused and stays there: the page is found but never sharp enough,
+so it is never captured. The view's `refocus` prop asks for a new scan then. Runs of 2026-12-22:
+
+| File                                  | Sharpness limit | `refocus` | Captures                                            |
+| ------------------------------------- | --------------- | --------- | --------------------------------------------------- |
+| `SM-A075M-captures-limit80-off.json`  | 80 (default)    | off       | 6, of which two took 55 and 78 s; then none in 90 s |
+| `SM-A075M-captures-limit420-off.json` | 420             | off       | 3 in up to 3.5 s; then none in 90 s                 |
+| `SM-A075M-captures-limit420-on.json`  | 420             | on        | 20 of 20, median 3.3 s, longest 5.7 s               |
+| `SM-A075M-captures-limit80-on.json`   | 80 (default)    | on        | 20 of 20, median 2.9 s, longest 3.4 s               |
+
+- The first run is the fault as it happened. It did not come back with the default limit later that
+  day, so the two that follow raise `minSharpness` to 420 for a page whose sharpness is about 550 in focus:
+  a lens that is a little off then counts as blurred, and the same fault happens often. They compare
+  `refocus` on and off; they are not the speed of captures with the default limit.
+- With `refocus` on, a request made the page sharp again in about a second.
+- A `captureMs` above 7000 in the two files with `refocus` off is wrong: the example then counted from
+  the page before. That is fixed since; `waitMs`, which the table uses, is not affected.
+- Not measured on an iPhone.

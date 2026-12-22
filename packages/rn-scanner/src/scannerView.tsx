@@ -114,6 +114,13 @@ export interface ScannerViewBaseProps<I> {
    * each automatic capture until `ref.rearm()`.
    */
   readonly autoCapture?: ScannerOptions['autoCapture']
+  /**
+   * iOS and Android, default true: asks the camera to focus on the page when it is held still but
+   * stays blurred for 1.5 s, and again every 4 s until it is sharp. The camera's own autofocus can
+   * settle at a wrong distance and stay there, and a blurred page is never captured by itself.
+   * Ignored on the web, where the browser focuses.
+   */
+  readonly refocus?: boolean
   /** Quality limits for `ready` (see `ScannerOptions.quality`). Default `'balanced'`. */
   readonly quality?: ScannerOptions['quality']
   /** The look of captured pages. Default `'color'`. */
