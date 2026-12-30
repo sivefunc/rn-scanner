@@ -2,10 +2,12 @@
 // The worker's ordering: what a model that is still downloading may hold up. The core, the engine
 // and ONNX Runtime are fakes; their own tests run the real ones.
 import { afterAll, beforeAll, expect, mock, test } from 'bun:test'
-import type { DetectorModel } from '../types'
+import type { DetectorModel, FrameResult } from '../types'
 import type { WorkerMessage, WorkerRequest } from './protocol'
 
 const released: string[] = []
+/** What the fake engine says a detection took. */
+const ENGINE_MS = 2
 mock.module('onnxruntime-web', () => ({
   env: { wasm: {} },
   Tensor: class {},
@@ -24,7 +26,11 @@ mock.module('./engine', () => ({
   outputNames: () => [],
   failure: (error: string) => ({ found: false, error }),
   createEngine: (_core: unknown, model: DetectorModel) => ({
-    detectImage: async () => ({ found: true, detectedBy: model.outputName }),
+    detectImage: async () => ({
+      found: true,
+      detectedBy: model.outputName,
+      timings: { copyMs: 0, totalMs: ENGINE_MS },
+    }),
   }),
 }))
 
@@ -46,7 +52,15 @@ const globals = {
       : Promise.resolve(new Response(url)),
   OffscreenCanvas: class {
     getContext() {
-      return { clearRect() {}, drawImage() {}, getImageData: () => ({ data: [] }) }
+      return {
+        clearRect() {},
+        drawImage() {},
+        // Slow enough to show in `copyMs`.
+        getImageData() {
+          Bun.sleepSync(1)
+          return { data: [] }
+        },
+      }
     }
   },
 }
@@ -103,4 +117,14 @@ test('a model that never downloads holds up neither detection nor a later model'
   detect(5)
   expect(await answer(5)).toMatchObject({ value: { detectedBy: 'b' } })
   expect(released).toEqual(['a'])
+})
+
+test("a detection's total includes the time its pixels took to read", async () => {
+  configure(6, 'c')
+  await answer(6)
+  detect(7)
+  const reply = (await answer(7)) as { value: FrameResult }
+  const { copyMs, totalMs } = reply.value.timings
+  expect(copyMs).toBeGreaterThan(0.5)
+  expect(totalMs).toBe(ENGINE_MS + copyMs)
 })
