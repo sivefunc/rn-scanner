@@ -21,7 +21,7 @@ import {
   type Pixels,
   type RunModel,
 } from './engine'
-import type { Configured, WorkerMessage, WorkerRequest } from './protocol'
+import type { Configured, SharedTime, WorkerMessage, WorkerRequest } from './protocol'
 
 let engine: Engine | null = null
 // The ONNX Runtime sessions behind `engine`: the model's, and the fallback's if any. Their
@@ -72,12 +72,6 @@ function timedPixels(source: VideoFrame | ImageBitmap): { pixels: Pixels; copyMs
   const start = performance.now()
   const pixels = readPixels(source)
   return { pixels, copyMs: performance.now() - start }
-}
-
-/** `result` with the time its pixels took to read, which the engine did not see. */
-function withCopy(result: FrameResult, copyMs: number): FrameResult {
-  const { timings } = result
-  return { ...result, timings: { ...timings, copyMs, totalMs: timings.totalMs + copyMs } }
 }
 
 /** Runs `f` after the requests before it; the ones after it wait until it settles. */
@@ -233,33 +227,46 @@ async function configure(request: ConfigureRequest): Promise<void> {
   }
 }
 
+/**
+ * Reads the pixels of `source` and runs `detect` on them. Never rejects: problems come back as an
+ * error result. `copyMs` and `totalMs` are set here, because the engine sees neither the reading nor
+ * what came before it: making the bitmap, and waiting for this thread and for its turn.
+ */
+async function detection(
+  source: VideoFrame | ImageBitmap,
+  timestampMs: number,
+  startedAt: SharedTime,
+  detect: (engine: Engine, pixels: Pixels) => Promise<FrameResult>,
+): Promise<FrameResult> {
+  let copyMs = 0
+  let result: FrameResult
+  try {
+    const read = timedPixels(source)
+    copyMs = read.copyMs
+    result = engine
+      ? await detect(engine, read.pixels)
+      : failure(NOT_LOADED, info(read.pixels, timestampMs))
+  } catch (e) {
+    result = failure(messageOf(e), info(null, timestampMs))
+  }
+  const totalMs = performance.timeOrigin + performance.now() - startedAt
+  return { ...result, timings: { ...result.timings, copyMs, totalMs } }
+}
+
 async function handle(request: Exclude<WorkerRequest, ConfigureRequest>): Promise<void> {
   switch (request.type) {
     case 'frame': {
-      const { frame, visible, timestampMs } = request
-      let result: FrameResult
-      try {
-        const { pixels, copyMs } = timedPixels(frame)
-        result = engine
-          ? withCopy(await engine.detectFrame(pixels, visible, timestampMs), copyMs)
-          : failure(NOT_LOADED, info(pixels, timestampMs))
-      } catch (e) {
-        result = failure(messageOf(e), info(null, timestampMs))
-      }
+      const { frame, visible, timestampMs, startedAt } = request
+      const result = await detection(frame, timestampMs, startedAt, (e, pixels) =>
+        e.detectFrame(pixels, visible, timestampMs),
+      )
       post({ type: 'frame', result })
       return
     }
     case 'detect': {
-      const { id, image, crop } = request
-      try {
-        const { pixels, copyMs } = timedPixels(image)
-        const value = engine
-          ? withCopy(await engine.detectImage(pixels, crop), copyMs)
-          : failure(NOT_LOADED, info(pixels, 0))
-        post({ type: 'reply', id, value })
-      } catch (e) {
-        post({ type: 'reply', id, value: failure(messageOf(e), info(null, 0)) })
-      }
+      const { id, image, crop, startedAt } = request
+      const value = await detection(image, 0, startedAt, (e, pixels) => e.detectImage(pixels, crop))
+      post({ type: 'reply', id, value })
       return
     }
     case 'warp': {

@@ -6,8 +6,6 @@ import type { DetectorModel, FrameResult } from '../types'
 import type { WorkerMessage, WorkerRequest } from './protocol'
 
 const released: string[] = []
-/** What the fake engine says a detection took. */
-const ENGINE_MS = 2
 mock.module('onnxruntime-web', () => ({
   env: { wasm: {} },
   Tensor: class {},
@@ -26,11 +24,7 @@ mock.module('./engine', () => ({
   outputNames: () => [],
   failure: (error: string) => ({ found: false, error }),
   createEngine: (_core: unknown, model: DetectorModel) => ({
-    detectImage: async () => ({
-      found: true,
-      detectedBy: model.outputName,
-      timings: { copyMs: 0, totalMs: ENGINE_MS },
-    }),
+    detectImage: async () => ({ found: true, detectedBy: model.outputName }),
   }),
 }))
 
@@ -86,10 +80,12 @@ const configure = (id: number, name: string) =>
     files: { coreWasm: 'core', ortWasm: 'ort' },
     fallback: undefined,
   })
-const detect = (id: number) =>
+/** Asks for a detection that started `agoMs` ago. */
+const detect = (id: number, agoMs = 0) =>
   send({
     type: 'detect',
     id,
+    startedAt: performance.timeOrigin + performance.now() - agoMs,
     image: { width: 1, height: 1, close() {} } as unknown as ImageBitmap,
     crop: undefined,
   })
@@ -119,12 +115,13 @@ test('a model that never downloads holds up neither detection nor a later model'
   expect(released).toEqual(['a'])
 })
 
-test("a detection's total includes the time its pixels took to read", async () => {
+test("a detection's total counts from its start, with the waits and the reading", async () => {
   configure(6, 'c')
   await answer(6)
-  detect(7)
+  detect(7, 100)
   const reply = (await answer(7)) as { value: FrameResult }
   const { copyMs, totalMs } = reply.value.timings
   expect(copyMs).toBeGreaterThan(0.5)
-  expect(totalMs).toBe(ENGINE_MS + copyMs)
+  expect(totalMs).toBeGreaterThanOrEqual(100 + copyMs)
+  expect(totalMs).toBeLessThan(1000)
 })

@@ -1,6 +1,7 @@
 #include "detectorCommon.hpp"
 
 #include <pthread.h>
+#include <time.h>
 
 #include <VisionCamera/HybridFramePlaneSpec.hpp>
 #include <algorithm>
@@ -108,6 +109,17 @@ void withJvm(F&& f) {
   return ::rnscanner::Enhance::Color;
 }
 
+/// Now on the clock of JavaScript's `performance.now()`, milliseconds. On Apple React Native reads
+/// mach_absolute_time (react/timing/primitives.h), which stops while the device sleeps, and
+/// CLOCK_UPTIME_RAW is that clock in nanoseconds; libc++'s steady clock there does not stop.
+double jsNowMs() {
+#ifdef __APPLE__
+  return static_cast<double>(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) * 1e-6;
+#else
+  return std::chrono::duration<double, std::milli>(Clock::now().time_since_epoch()).count();
+#endif
+}
+
 }  // namespace
 
 double msSince(Clock::time_point start) {
@@ -115,9 +127,7 @@ double msSince(Clock::time_point start) {
 }
 
 DetectionTimings startTimings(Clock::time_point start, double copyMs) {
-  const double startMs =
-      std::chrono::duration<double, std::milli>(start.time_since_epoch()).count();
-  return DetectionTimings(startMs, copyMs, 0, 0, 0, 0, 0);
+  return DetectionTimings(jsNowMs() - msSince(start), copyMs, 0, 0, 0, 0, 0);
 }
 
 void nameThisThread(const char* name) {

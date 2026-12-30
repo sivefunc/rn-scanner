@@ -41,7 +41,7 @@ double msSince(Clock::time_point start);
 
 /// `DetectionTimings` of a detection that started at `start` and spent `copyMs` getting its pixels;
 /// the other steps are 0 until they run. `startMs` is on the clock of JavaScript's
-/// `performance.now()`: React Native's is the steady clock too (react/timing/primitives.h).
+/// `performance.now()`, which on Apple is not `Clock`.
 DetectionTimings startTimings(Clock::time_point start, double copyMs);
 
 /// Names the calling thread, up to 15 characters, for profilers and `top -H`.
@@ -56,18 +56,21 @@ FrameResult failure(std::string message, const FrameInfo& frame = FrameInfo(0, 0
 /// Runs a still-image detection, `detect()`, and turns an exception it throws into an error
 /// result, so `detectImage` resolves as documented instead of rejecting. Reporting
 /// std::bad_alloc needs no heap memory: "out of memory" fits std::string's inline buffer.
-/// `start` is when `detectImage` was called: the result's `totalMs` counts from it.
+/// `start` is when `detectImage` was called: every result's `totalMs` counts from it, errors too.
 template <typename Detect>
 FrameResult stillResult(Clock::time_point start, Detect&& detect) {
+  FrameResult result;
   try {
-    FrameResult result = detect();
-    if (result.timings.startMs > 0) result.timings.totalMs = msSince(start);
-    return result;
+    result = detect();
   } catch (const std::bad_alloc&) {
-    return failure("out of memory");
+    result = failure("out of memory");
   } catch (const std::exception& e) {
-    return failure(e.what());
+    result = failure(e.what());
   }
+  // An error result made before the first step, or after an exception, has no timings yet.
+  if (result.timings.startMs == 0) result.timings = startTimings(start, 0);
+  result.timings.totalMs = msSince(start);
+  return result;
 }
 
 /// `setVisibleRegion`'s region in the core's floats. Throws std::invalid_argument for a

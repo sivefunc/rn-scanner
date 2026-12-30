@@ -5,6 +5,13 @@
 import type { WebFiles } from '../detectorModel'
 import type { DetectorFallback, DetectorModel, FrameResult, PageFilter, Quad, Rect } from '../types'
 
+/**
+ * A moment both threads can compare, milliseconds: `performance.timeOrigin + performance.now()`.
+ * Each thread's `performance.now()` counts from its own start, and `timeOrigin` is that start on a
+ * clock they share (https://www.w3.org/TR/hr-time-3/#sec-time-origin).
+ */
+export type SharedTime = number
+
 /** What the main thread asks of the worker. Requests with an `id` get one `Reply` each. */
 export type WorkerRequest =
   | {
@@ -22,12 +29,14 @@ export type WorkerRequest =
       readonly type: 'frame'
       readonly frame: VideoFrame | ImageBitmap
       readonly timestampMs: number
+      readonly startedAt: SharedTime
       readonly visible: Rect
     }
   | {
       readonly type: 'detect'
       readonly id: number
       readonly image: ImageBitmap
+      readonly startedAt: SharedTime
       readonly crop: Rect | undefined
     }
   | {

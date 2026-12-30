@@ -156,9 +156,11 @@ export class WebDocumentDetector {
         bitmap.close()
         return failure(RELEASED, NO_FRAME)
       }
-      const result = (await this.request({ type: 'detect', id: 0, image: bitmap, crop }, [
-        bitmap,
-      ])) as FrameResult
+      const startedAt = performance.timeOrigin + startMs
+      const result = (await this.request(
+        { type: 'detect', id: 0, image: bitmap, startedAt, crop },
+        [bitmap],
+      )) as FrameResult
       return withStart(result, startMs)
     } catch (e) {
       return failure(e instanceof Error ? e.message : String(e), NO_FRAME)
@@ -205,6 +207,7 @@ export class WebDocumentDetector {
       type: 'frame',
       frame,
       timestampMs: this.frameStartMs,
+      startedAt: performance.timeOrigin + this.frameStartMs,
       visible: this.visible,
     }
     worker.postMessage(request, [frame])
