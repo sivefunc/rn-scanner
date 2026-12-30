@@ -17,6 +17,7 @@
 #include <variant>
 #include <vector>
 
+#include "DetectionTimings.hpp"
 #include "FrameMailbox.hpp"
 #include "FrameResult.hpp"
 #include "PageFilter.hpp"
@@ -38,6 +39,14 @@ constexpr ::rnscanner::Rect kWholeImage{0.f, 0.f, 1.f, 1.f};
 /// Milliseconds since `start`, steady clock.
 double msSince(Clock::time_point start);
 
+/// `DetectionTimings` of a detection that started at `start` and spent `copyMs` getting its pixels;
+/// the other steps are 0 until they run. `startMs` is on the clock of JavaScript's
+/// `performance.now()`: React Native's is the steady clock too (react/timing/primitives.h).
+DetectionTimings startTimings(Clock::time_point start, double copyMs);
+
+/// Names the calling thread, up to 15 characters, for profilers and `top -H`.
+void nameThisThread(const char* name);
+
 /// Turns `out` into an error result in place (`fallback` false); keeps its timings and frame.
 void setFailure(FrameResult& out, std::string message);
 
@@ -47,10 +56,13 @@ FrameResult failure(std::string message, const FrameInfo& frame = FrameInfo(0, 0
 /// Runs a still-image detection, `detect()`, and turns an exception it throws into an error
 /// result, so `detectImage` resolves as documented instead of rejecting. Reporting
 /// std::bad_alloc needs no heap memory: "out of memory" fits std::string's inline buffer.
+/// `start` is when `detectImage` was called: the result's `totalMs` counts from it.
 template <typename Detect>
-FrameResult stillResult(Detect&& detect) {
+FrameResult stillResult(Clock::time_point start, Detect&& detect) {
   try {
-    return detect();
+    FrameResult result = detect();
+    if (result.timings.startMs > 0) result.timings.totalMs = msSince(start);
+    return result;
   } catch (const std::bad_alloc&) {
     return failure("out of memory");
   } catch (const std::exception& e) {
@@ -86,8 +98,9 @@ std::optional<std::string> readPixels(margelo::nitro::image::HybridImageSpec& im
 std::vector<uint8_t> lumaOf(const ::rnscanner::ImageView& view);
 
 /// Camera thread: copies an 8-bit YUV 4:2:0 frame's planes into `slot` (`planesToImageView`) with
-/// its timestamp, mirroring and range. False when the frame is invalid, closed meanwhile or of
-/// another format. Does not throw; allocates only when a plane is larger than any before.
+/// its timestamp, mirroring, range and how long the copy took. False when the frame is invalid,
+/// closed meanwhile or of another format. Does not throw; allocates only when a plane is larger
+/// than any before.
 bool copyFrame(margelo::nitro::camera::HybridFrameSpec& frame,
                ::rnscanner::FrameMailbox::Slot& slot) noexcept;
 

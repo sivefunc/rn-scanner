@@ -1,5 +1,7 @@
 #include "detectorCommon.hpp"
 
+#include <pthread.h>
+
 #include <VisionCamera/HybridFramePlaneSpec.hpp>
 #include <algorithm>
 #include <array>
@@ -112,6 +114,20 @@ double msSince(Clock::time_point start) {
   return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
 }
 
+DetectionTimings startTimings(Clock::time_point start, double copyMs) {
+  const double startMs =
+      std::chrono::duration<double, std::milli>(start.time_since_epoch()).count();
+  return DetectionTimings(startMs, copyMs, 0, 0, 0, 0, 0);
+}
+
+void nameThisThread(const char* name) {
+#ifdef __APPLE__
+  pthread_setname_np(name);
+#else
+  pthread_setname_np(pthread_self(), name);
+#endif
+}
+
 void setFailure(FrameResult& out, std::string message) {
   out.found = false;
   out.quad = QuadOrNull(nitro::null);
@@ -125,7 +141,7 @@ void setFailure(FrameResult& out, std::string message) {
 
 FrameResult failure(std::string message, const FrameInfo& frame) {
   FrameResult r;
-  r.timings = DetectionTimings(0, 0, 0);
+  r.timings = DetectionTimings(0, 0, 0, 0, 0, 0, 0);
   r.frame = frame;
   setFailure(r, std::move(message));
   return r;
@@ -224,6 +240,7 @@ std::vector<uint8_t> lumaOf(const ::rnscanner::ImageView& view) {
 
 bool copyFrame(margelo::nitro::camera::HybridFrameSpec& frame,
                ::rnscanner::FrameMailbox::Slot& slot) noexcept {
+  slot.startedAt = Clock::now();
   try {
     using margelo::nitro::camera::PixelFormat;
     if (!frame.getIsValid()) return false;
@@ -254,6 +271,7 @@ bool copyFrame(margelo::nitro::camera::HybridFrameSpec& frame,
     slot.timestampMs = frame.getTimestamp() * kTimestampToMs;
     slot.mirrored = frame.getIsMirrored();
     slot.videoRange = format == PixelFormat::YUV_420_8_BIT_VIDEO;
+    slot.copyMs = msSince(slot.startedAt);
     return true;
   } catch (...) {
     // A frame closed under us makes VisionCamera's getters throw: drop it, do not throw into
@@ -302,8 +320,13 @@ void measureDetection(bool found, const ::rnscanner::Quad& quad, int width, int 
 
 WarpedImage warp(margelo::nitro::image::HybridImageSpec& image,
                  const std::tuple<Point, Point, Point, Point>& quad, PageFilter filter) {
+  WarpTimings timings(0, 0, 0);
+  auto start = Clock::now();
   ImagePixels pixels;
   if (auto error = readPixels(image, pixels)) throw std::runtime_error(*error);
+  timings.copyMs = msSince(start);
+
+  start = Clock::now();
   const ::rnscanner::Quad q = toCore(quad);
   const auto [w, h] = ::rnscanner::warpSize(q, pixels.view.width, pixels.view.height);
   if (w <= 0 || h <= 0) throw std::invalid_argument("the quad is not finite");
@@ -325,8 +348,12 @@ WarpedImage warp(margelo::nitro::image::HybridImageSpec& image,
     if (bgra) std::swap(px[0], px[2]);
     px[3] = 255;
   }
+  timings.warpMs = msSince(start);
+
+  start = Clock::now();
   ::rnscanner::enhance(dst, toCore(filter));
-  return WarpedImage(buffer, w, h);
+  timings.filterMs = msSince(start);
+  return WarpedImage(buffer, w, h, timings);
 }
 
 }  // namespace margelo::nitro::rnscanner

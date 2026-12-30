@@ -76,8 +76,11 @@ function Scanner({ modelPath }: { modelPath: string }) {
     const captureMs = started.current === null ? null : now - started.current
     setMs(captureMs)
     // Read by tools/benchmark/src/captures.ts, release builds included (logcat, ReactNativeJS).
-    const line = { waitMs: now - opened.current, captureMs, quadSource: p.quadSource }
-    console.log(`RNSCANNER_CAPTURE ${JSON.stringify(line)}`)
+    const { quadSource, timings } = p
+    const line = { waitMs: now - opened.current, captureMs, quadSource, timings }
+    // Two decimals: the line stays well under logcat's limit of about 4 KB.
+    const round = (_: string, v: unknown) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v)
+    console.log(`RNSCANNER_CAPTURE ${JSON.stringify(line, round)}`)
     started.current = null
     setPage(p)
   }, [])

@@ -44,6 +44,14 @@ async function toBitmap(image: WebImage): Promise<ImageBitmap> {
 }
 
 /**
+ * `result` with the time its detection started. Set here: the worker's `performance.now()` counts
+ * from another origin than the page's.
+ */
+function withStart(result: FrameResult, startMs: number): FrameResult {
+  return { ...result, timings: { ...result.timings, startMs } }
+}
+
+/**
  * The web document detector. Create it with `useDocumentDetector()` for a camera, or
  * `loadDetector()`. Detections run one at a time in its worker, in the order they were asked
  * for. Use it from the main thread.
@@ -60,6 +68,8 @@ export class WebDocumentDetector {
   private worker: Worker | null = null
   private configured = false
   private frameInFlight = false
+  /** When the frame in flight was handed over: its result's `timings.startMs`. */
+  private frameStartMs = 0
   private nextId = 1
   private readonly pending = new Map<
     number,
@@ -139,15 +149,17 @@ export class WebDocumentDetector {
       if (!worker || !this.configured) {
         return failure(NOT_LOADED, NO_FRAME)
       }
+      const startMs = performance.now()
       const bitmap = await toBitmap(image)
       // Released (or replaced) while the image was read: a request now would start a new worker.
       if (this.worker !== worker) {
         bitmap.close()
         return failure(RELEASED, NO_FRAME)
       }
-      return (await this.request({ type: 'detect', id: 0, image: bitmap, crop }, [
+      const result = (await this.request({ type: 'detect', id: 0, image: bitmap, crop }, [
         bitmap,
       ])) as FrameResult
+      return withStart(result, startMs)
     } catch (e) {
       return failure(e instanceof Error ? e.message : String(e), NO_FRAME)
     }
@@ -188,10 +200,11 @@ export class WebDocumentDetector {
       frame.close()
       return false
     }
+    this.frameStartMs = performance.now()
     const request: WorkerRequest = {
       type: 'frame',
       frame,
-      timestampMs: performance.now(),
+      timestampMs: this.frameStartMs,
       visible: this.visible,
     }
     worker.postMessage(request, [frame])
@@ -268,7 +281,7 @@ export class WebDocumentDetector {
   private receive(message: WorkerMessage): void {
     if (message.type === 'frame') {
       this.frameInFlight = false
-      this.onResult?.(message.result)
+      this.onResult?.(withStart(message.result, this.frameStartMs))
       return
     }
     const call = this.pending.get(message.id)

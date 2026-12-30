@@ -349,8 +349,24 @@ export async function findPage(modelPath: string, photoPath: string) {
 ```
 
 `detectImage` never rejects for a missing page: `found` is false and `quad` null. `warpImage`
-returns `{ buffer, width, height }`; `pageFromImage` does the whole capture (search, warp, JPEG
+returns `{ buffer, width, height, timings }`; `pageFromImage` does the whole capture (search, warp, JPEG
 files) for an image that did not come from the camera.
+
+### Where the time goes
+
+Every result says how long each of its steps took, in milliseconds, on every platform:
+
+- `FrameResult.timings` (`DetectionTimings`): getting the pixels, preprocess, the model, decode, the
+  quality measurements, and the whole from start to result. What the total has over the steps is
+  waiting. `startMs` is on the clock of `performance.now()`, so a listener can also tell how long the
+  result took to reach JavaScript.
+- `Page.timings` (`CaptureTimings`): the photo, decoding it, finding the page on it, straightening it
+  and saving both files. The whole photo is saved while the page is straightened, so these add up to
+  more than `totalMs`.
+- `WarpedImage.timings` (`WarpTimings`): reading the image, the warp and the filter.
+
+Measured on a budget phone, step by step, also inside the model:
+[tools/benchmark/README.md](tools/benchmark/README.md), "Where the time goes".
 
 ## Web
 

@@ -8,6 +8,24 @@ in a minor version.
 The packages are not published to npm: install them from this repository at a release tag (README,
 "Install").
 
+## [Unreleased]
+
+### Added
+
+- **Timings of every step.** `DetectionTimings` also has the copy of the frame (`copyMs`), the quality
+  measurements (`measureMs`), the total with its waits (`totalMs`) and the start on the clock of
+  `performance.now()` (`startMs`). A captured `Page` says how long each step of the capture took
+  (`Page.timings`, `CaptureTimings`), and `warpImage` its own (`WarpTimings`).
+- **Benchmark:** the device run times the way from the camera to the screen and the CPU time of every
+  thread, the capture run every step of a capture, and `profile.ts` the default model operator by
+  operator on the phone.
+
+### Changed
+
+- The detector's thread is named `rnscanner`, so profilers show it.
+- The device run's `totalMs` is now measured from the copy to the result, waits included; before, it
+  was the sum of preprocess, inference and decode.
+
 ## [0.1.0] - 2026-12-22
 
 The first version. The library package is `rn-scanner` 0.1.0. The model packages have their own

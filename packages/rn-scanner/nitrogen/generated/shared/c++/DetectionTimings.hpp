@@ -39,13 +39,17 @@ namespace margelo::nitro::rnscanner {
    */
   struct DetectionTimings final {
   public:
+    double startMs     SWIFT_PRIVATE;
+    double copyMs     SWIFT_PRIVATE;
     double preprocessMs     SWIFT_PRIVATE;
     double inferMs     SWIFT_PRIVATE;
     double decodeMs     SWIFT_PRIVATE;
+    double measureMs     SWIFT_PRIVATE;
+    double totalMs     SWIFT_PRIVATE;
 
   public:
     DetectionTimings() = default;
-    explicit DetectionTimings(double preprocessMs, double inferMs, double decodeMs): preprocessMs(preprocessMs), inferMs(inferMs), decodeMs(decodeMs) {}
+    explicit DetectionTimings(double startMs, double copyMs, double preprocessMs, double inferMs, double decodeMs, double measureMs, double totalMs): startMs(startMs), copyMs(copyMs), preprocessMs(preprocessMs), inferMs(inferMs), decodeMs(decodeMs), measureMs(measureMs), totalMs(totalMs) {}
 
   public:
     friend bool operator==(const DetectionTimings& lhs, const DetectionTimings& rhs) = default;
@@ -61,16 +65,24 @@ namespace margelo::nitro {
     static inline margelo::nitro::rnscanner::DetectionTimings fromJSI(jsi::Runtime& runtime, const jsi::Value& arg) {
       jsi::Object obj = arg.asObject(runtime);
       return margelo::nitro::rnscanner::DetectionTimings(
+        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "startMs"))),
+        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "copyMs"))),
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "preprocessMs"))),
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "inferMs"))),
-        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "decodeMs")))
+        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "decodeMs"))),
+        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "measureMs"))),
+        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "totalMs")))
       );
     }
     static inline jsi::Value toJSI(jsi::Runtime& runtime, const margelo::nitro::rnscanner::DetectionTimings& arg) {
       jsi::Object obj(runtime);
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "startMs"), JSIConverter<double>::toJSI(runtime, arg.startMs));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "copyMs"), JSIConverter<double>::toJSI(runtime, arg.copyMs));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "preprocessMs"), JSIConverter<double>::toJSI(runtime, arg.preprocessMs));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "inferMs"), JSIConverter<double>::toJSI(runtime, arg.inferMs));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "decodeMs"), JSIConverter<double>::toJSI(runtime, arg.decodeMs));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "measureMs"), JSIConverter<double>::toJSI(runtime, arg.measureMs));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "totalMs"), JSIConverter<double>::toJSI(runtime, arg.totalMs));
       return obj;
     }
     static inline bool canConvert(jsi::Runtime& runtime, const jsi::Value& value) {
@@ -81,9 +93,13 @@ namespace margelo::nitro {
       if (!nitro::isPlainObject(runtime, obj)) {
         return false;
       }
+      if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "startMs")))) return false;
+      if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "copyMs")))) return false;
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "preprocessMs")))) return false;
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "inferMs")))) return false;
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "decodeMs")))) return false;
+      if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "measureMs")))) return false;
+      if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "totalMs")))) return false;
       return true;
     }
   };

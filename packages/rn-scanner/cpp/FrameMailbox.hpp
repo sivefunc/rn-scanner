@@ -1,6 +1,7 @@
 // One-slot hand-off of camera frames from the camera thread to the detector's worker thread.
 #pragma once
 
+#include <chrono>
 #include <condition_variable>
 #include <mutex>
 
@@ -24,6 +25,9 @@ class FrameMailbox {
     AdaptedFrame frame;
     /// Capture time, milliseconds of the camera clock.
     double timestampMs = 0;
+    /// When the camera thread started on the frame, and how long copying it took, milliseconds.
+    std::chrono::steady_clock::time_point startedAt;
+    double copyMs = 0;
     /// The frame's `getIsMirrored()`.
     bool mirrored = false;
     /// Video-range YUV (luma 16..235) rather than full range.

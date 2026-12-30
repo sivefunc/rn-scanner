@@ -67,6 +67,19 @@ function readPixels(source: VideoFrame | ImageBitmap): Pixels {
   }
 }
 
+/** The pixels of `source` (`readPixels`) and how long reading them took, milliseconds. */
+function timedPixels(source: VideoFrame | ImageBitmap): { pixels: Pixels; copyMs: number } {
+  const start = performance.now()
+  const pixels = readPixels(source)
+  return { pixels, copyMs: performance.now() - start }
+}
+
+/** `result` with the time its pixels took to read, which the engine did not see. */
+function withCopy(result: FrameResult, copyMs: number): FrameResult {
+  const { timings } = result
+  return { ...result, timings: { ...timings, copyMs, totalMs: timings.totalMs + copyMs } }
+}
+
 /** Runs `f` after the requests before it; the ones after it wait until it settles. */
 function inTurn<T>(f: () => Promise<T>): Promise<T> {
   const run = queue.then(f)
@@ -226,9 +239,9 @@ async function handle(request: Exclude<WorkerRequest, ConfigureRequest>): Promis
       const { frame, visible, timestampMs } = request
       let result: FrameResult
       try {
-        const pixels = readPixels(frame)
+        const { pixels, copyMs } = timedPixels(frame)
         result = engine
-          ? await engine.detectFrame(pixels, visible, timestampMs)
+          ? withCopy(await engine.detectFrame(pixels, visible, timestampMs), copyMs)
           : failure(NOT_LOADED, info(pixels, timestampMs))
       } catch (e) {
         result = failure(messageOf(e), info(null, timestampMs))
@@ -239,9 +252,9 @@ async function handle(request: Exclude<WorkerRequest, ConfigureRequest>): Promis
     case 'detect': {
       const { id, image, crop } = request
       try {
-        const pixels = readPixels(image)
+        const { pixels, copyMs } = timedPixels(image)
         const value = engine
-          ? await engine.detectImage(pixels, crop)
+          ? withCopy(await engine.detectImage(pixels, crop), copyMs)
           : failure(NOT_LOADED, info(pixels, 0))
         post({ type: 'reply', id, value })
       } catch (e) {
@@ -253,7 +266,9 @@ async function handle(request: Exclude<WorkerRequest, ConfigureRequest>): Promis
       const { id, image, quad, filter } = request
       try {
         if (!engine) throw new Error(NOT_LOADED)
-        const value = engine.warpImage(readPixels(image), quad, filter)
+        const { pixels, copyMs } = timedPixels(image)
+        const warped = engine.warpImage(pixels, quad, filter)
+        const value = { ...warped, timings: { ...warped.timings, copyMs } }
         post({ type: 'reply', id, value }, [value.buffer])
       } catch (e) {
         post({ type: 'reply', id, error: messageOf(e) })

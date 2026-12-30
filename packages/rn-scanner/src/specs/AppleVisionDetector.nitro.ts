@@ -20,8 +20,9 @@ import type { FrameResult, PageFilter, Quad, Rect, WarpedImage } from '../types'
  * - `quad` starts at the corner at the top left of the image (Vision names corners by position,
  *   as the built-in model does), so a page upside down in the image comes out straightened upside
  *   down.
- * - `timings`: `preprocessMs` is copying a camera frame into Vision's buffer (0 for still
- *   images), `inferMs` is Vision's request, `decodeMs` checking its corners.
+ * - `timings`: `preprocessMs` is copying a camera frame, already out of the camera's buffers, into
+ *   Vision's own (0 for still images), `inferMs` is Vision's request, `decodeMs` checking its
+ *   corners.
  * Metrics and photometrics are measured by the same code as `DocumentDetector`'s.
  *
  * Implemented in C++ (ios/HybridAppleVisionDetector.cpp; Vision is called in ios/visionRunner.mm),

@@ -1,6 +1,6 @@
 // Which native bitmaps a capture frees, and when, against fakes of the native modules.
 import { beforeEach, expect, mock, test } from 'bun:test'
-import type { CaptureOptions, Page } from './page'
+import { type CaptureOptions, NO_DETECTION, type Page } from './page'
 
 const log: string[] = []
 let fail: { save?: boolean; detect?: string } = {}
@@ -31,10 +31,16 @@ const photoOutput = {
   }),
 }
 const detector = {
-  detectImage: async () => ({ found: false, quad: null, error: fail.detect }),
+  detectImage: async () => ({
+    found: false,
+    quad: null,
+    error: fail.detect,
+    timings: { ...NO_DETECTION, inferMs: 7 },
+  }),
   warpImage: async () => {
     if (fail.save) throw new Error('cannot warp')
-    return { buffer: new ArrayBuffer(4), width: 1, height: 1 }
+    const timings = { copyMs: 1, warpMs: 2, filterMs: 3 }
+    return { buffer: new ArrayBuffer(4), width: 1, height: 1, timings }
   },
 }
 const options: CaptureOptions = { filter: 'color', detectorId: 'test', live: null }
@@ -54,6 +60,10 @@ beforeEach(() => {
 test('every bitmap of a capture is freed, after its last use', async () => {
   const page = await capture()
   expect(page).toMatchObject({ originalUri: 'file:///upright.jpg', croppedUri: 'file:///page.jpg' })
+  // One search (no live quad), its time and the warp's as the detector gave them.
+  expect(page.timings.find.inferMs).toBe(7)
+  expect(page.timings.warp).toEqual({ copyMs: 1, warpMs: 2, filterMs: 3 })
+  expect(page.timings.totalMs).toBeGreaterThanOrEqual(page.timings.saveOriginalMs)
   expect([...log].sort()).toEqual([
     'page freed',
     'page saved',

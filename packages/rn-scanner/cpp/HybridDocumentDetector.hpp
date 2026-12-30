@@ -18,6 +18,7 @@
 #include "HybridDocumentDetectorSpec.hpp"
 #include "LoadGate.hpp"
 #include "OrtSession.hpp"
+#include "detectorCommon.hpp"
 
 namespace margelo::nitro::rnscanner {
 
@@ -125,11 +126,13 @@ class HybridDocumentDetector : public HybridDocumentDetectorSpec {
   /// Loads one model (session and tensors) as `model` describes it. Throws when it cannot.
   static std::unique_ptr<Model> load(const DetectorModel& model, const std::string& modelPath);
 
-  FrameResult detect(margelo::nitro::image::HybridImageSpec& image,
-                     const std::optional<Rect>& crop);
+  /// `detectImage` on its own thread; `start` is when it was called.
+  FrameResult detect(margelo::nitro::image::HybridImageSpec& image, const std::optional<Rect>& crop,
+                     Clock::time_point start);
   /// Runs the model or models and the measurements on `in`, writing every field of `out` but
-  /// `frame`. A camera frame (`cameraFrame`) picks the models by `policy_` and updates it; a still
-  /// image runs the fallback only when the main model finds nothing. Locks `mutex_`.
+  /// `frame`, and adding the time of its steps to `out.timings`, which the caller starts
+  /// (`startTimings`). A camera frame (`cameraFrame`) picks the models by `policy_` and updates it;
+  /// a still image runs the fallback only when the main model finds nothing. Locks `mutex_`.
   /// Allocation-free once `out.peaks` has a capacity of 4 (error results allocate).
   void analyze(const Input& in, FrameResult& out, bool cameraFrame);
   /// Preprocesses `in` for `model`, runs it and decodes its output into `d`, adding the time of

@@ -20,6 +20,7 @@ export type {
   FrameResult,
   PageFilter,
   WarpedImage,
+  WarpTimings,
 } from '../types'
 
 /**

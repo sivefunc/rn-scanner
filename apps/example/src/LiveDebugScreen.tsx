@@ -1,15 +1,32 @@
 // Live camera debug view: the back camera with the detected quad drawn over it, and the
 // detection rate and per-step timings (median over the last 60 s). No stabilizer or quality
 // gate: what the detector returns for each frame, as it returns it. A switch picks the model
-// package, and "Run 120 s" measures the device (spec §8): it shows p50/p95 and logs one
-// `RNSCANNER_BENCH` line that tools/benchmark/src/device.ts reads over adb.
+// package, and "Run 120 s" measures the device (spec §8): it times every step from the camera to
+// the screen (perf.ts), shows p50/p95 and logs one `RNSCANNER_BENCH` line that
+// tools/benchmark/src/device.ts reads over adb.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type LayoutChangeEvent, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
-import { type FrameResult, type Point, useDocumentDetector } from 'rn-scanner'
+import {
+  type DocumentDetectorState,
+  type FrameResult,
+  type Point,
+  useDocumentDetector,
+} from 'rn-scanner'
+// Not exported by the package: the scanner's decisions and the results as they arrive, to time them.
+import { subscribeToResults } from 'rn-scanner/src/resultListeners'
+import { createScanner } from 'rn-scanner/src/scanner'
 import { assetPath } from './assets'
 import { type ModelChoice, MODELS } from './models'
-import { benchLine, type P, type PerfSample, type PerfSummary, summarize } from './perf'
+import {
+  benchLine,
+  type P,
+  type PerfSample,
+  type PerfSummary,
+  STEPS,
+  stepsOf,
+  summarize,
+} from './perf'
 import { CameraPreview, useCameraPermission, WEB_FILES } from './platform'
 
 /** Length of the performance run, milliseconds (spec §8). */
@@ -126,18 +143,38 @@ function QuadOverlay({
  * The 120 s run: `start` clears the samples, the results of the next 120 s are kept, then the
  * summary is set and its `benchLine` logged. `remainingS` counts down while it runs.
  */
-function usePerfRun(result: FrameResult | null, provider: string) {
+function usePerfRun(
+  detector: DocumentDetectorState['detector'],
+  result: FrameResult | null,
+  provider: string,
+) {
   const samples = useRef<PerfSample[]>([])
+  const found = useRef(0)
+  /** The result on its way to the screen: its steps so far, and when its listener was done. */
+  const pending = useRef<{ steps: Omit<PerfSample, 'drawMs'>; since: number } | null>(null)
   const [startedAt, setStartedAt] = useState<number | null>(null)
   const [remainingS, setRemainingS] = useState(0)
   const [summary, setSummary] = useState<PerfSummary | null>(null)
-  // Read by the sample effect, which runs on new results only: with `startedAt` among its
-  // dependencies, `start` would also count the result on show, which came before the run.
   const running = useRef(false)
+  // Subscribed after `useDocumentDetector`, so its state update is already queued when this runs.
   useEffect(() => {
-    if (!running.current || !result || result.error) return
-    const { preprocessMs, inferMs, decodeMs } = result.timings
-    samples.current.push({ tMs: performance.now(), preprocessMs, inferMs, decodeMs })
+    const scanner = createScanner()
+    return subscribeToResults(detector, (r: FrameResult) => {
+      const arrivedMs = performance.now()
+      if (!running.current || r.error) return
+      scanner.push(r)
+      const since = performance.now()
+      if (r.found) found.current++
+      const steps = stepsOf(r.timings, r.frame.timestampMs, arrivedMs)
+      pending.current = { steps: { ...steps, decideMs: since - arrivedMs }, since }
+    })
+  }, [detector])
+  // The commit that shows the result.
+  useLayoutEffect(() => {
+    const p = pending.current
+    if (!result || !p) return
+    pending.current = null
+    samples.current.push({ ...p.steps, drawMs: performance.now() - p.since })
   }, [result])
   useEffect(() => {
     if (startedAt === null) return
@@ -147,7 +184,7 @@ function usePerfRun(result: FrameResult | null, provider: string) {
     )
     const end = setTimeout(() => {
       running.current = false
-      const s = summarize(samples.current, performance.now() - startedAt)
+      const s = summarize(samples.current, performance.now() - startedAt, found.current)
       setSummary(s)
       setStartedAt(null)
       // React Native sends console.log to logcat (tag ReactNativeJS), release builds included.
@@ -161,6 +198,8 @@ function usePerfRun(result: FrameResult | null, provider: string) {
   }, [startedAt, provider])
   const start = () => {
     running.current = true
+    pending.current = null
+    found.current = 0
     samples.current = []
     setSummary(null)
     setRemainingS(RUN_MS / 1000)
@@ -170,20 +209,20 @@ function usePerfRun(result: FrameResult | null, provider: string) {
 }
 
 const ms = (n: number) => `${n.toFixed(1)} ms`
-const pp = ({ p50, p95 }: P) => `${p50.toFixed(1)}/${p95.toFixed(1)}`
+const pp = (p: P | undefined) => (p ? `${p.p50.toFixed(1)}/${p.p95.toFixed(1)}` : '')
 
 /** Memory is read by the host over adb on Android (device.ts); a page cannot read its own. */
 const MEMORY_NOTE =
   Platform.OS === 'web' ? 'memory: not measured' : 'memory: read over adb by the host script'
 
 function LiveCamera({ choice, modelPath }: { choice: ModelChoice; modelPath: string }) {
-  const { frameOutput, result, error } = useDocumentDetector({
+  const { detector, frameOutput, result, error } = useDocumentDetector({
     manifest: choice.manifest,
     modelPath,
     web: WEB_FILES,
   })
   const stats = useStats(result)
-  const run = usePerfRun(result, choice.manifest.id)
+  const run = usePerfRun(detector, result, choice.manifest.id)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const onLayout = (e: LayoutChangeEvent) => setSize(e.nativeEvent.layout)
 
@@ -209,7 +248,11 @@ function LiveCamera({ choice, modelPath }: { choice: ModelChoice; modelPath: str
         ) : null}
         {run.summary ? (
           <Text style={styles.text}>
-            {`120 s run, ${choice.manifest.id}: ${run.summary.detectionsPerS.toFixed(1)} detections/s · p50/p95 ms preprocess ${pp(run.summary.preprocessMs)}, infer ${pp(run.summary.inferMs)}, decode ${pp(run.summary.decodeMs)}, total ${pp(run.summary.totalMs)} · ${MEMORY_NOTE}`}
+            {`120 s run, ${choice.manifest.id}: ${run.summary.detectionsPerS.toFixed(1)} detections/s · p50/p95 ms ${STEPS.filter(
+              (k) => k !== 'cameraMs',
+            )
+              .map((k) => `${k.slice(0, -2)} ${pp(run.summary?.[k])}`)
+              .join(', ')} · ${MEMORY_NOTE}`}
           </Text>
         ) : null}
         <Pressable

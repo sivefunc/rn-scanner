@@ -3,9 +3,16 @@
 
 import type { WebDocumentDetector, WebImage } from './detector.web'
 import { DEFAULT_REDETECT_MARGIN, findPageQuad, frameQuadToPhoto, type Size } from './logic'
-import { type CaptureOptions, type CaptureSettings, type Page, pageDetectorId } from './page'
+import {
+  addTimings,
+  type CaptureOptions,
+  type CaptureSettings,
+  NO_DETECTION,
+  type Page,
+  pageDetectorId,
+} from './page'
 
-export type { CaptureOptions, CaptureSettings, Page } from './page'
+export type { CaptureOptions, CaptureSettings, CaptureTimings, Page } from './page'
 
 /**
  * The photo size `photoSize` stands for (see `CaptureSettings.photoSize`), as on iOS and Android.
@@ -46,6 +53,7 @@ export async function pageFromImage(
   detector: WebDocumentDetector,
   options: CaptureOptions,
 ): Promise<Page> {
+  const started = performance.now()
   const size =
     image instanceof ImageBitmap
       ? { width: image.width, height: image.height }
@@ -53,33 +61,47 @@ export async function pageFromImage(
   const live = options.live ? frameQuadToPhoto(options.live.quad, options.live.frame, size) : null
   // Whether the detection that gave the quad came from the fallback model.
   let byFallback = false
+  let find = NO_DETECTION
   const { quad, source } = await findPageQuad(
     options.redetect ?? 'around-live',
     options.margin ?? DEFAULT_REDETECT_MARGIN,
     live,
     async (crop) => {
       const r = await detector.detectImage(image, crop)
+      find = addTimings(find, r.timings)
       if (r.error) throw new Error(r.error)
       if (r.found) byFallback = r.fallback
       return r.found ? r.quad : null
     },
   )
   // Both encoded before any object URL exists: if one fails, there is no URL left to free.
+  const saving = performance.now()
   const [original, cropped] = await Promise.all([
-    jpeg(image, size.width, size.height),
-    detector
-      .warpImage(image, quad, options.filter)
-      .then(({ buffer, width, height }) =>
-        jpeg(new ImageData(new Uint8ClampedArray(buffer), width, height), width, height),
-      ),
+    jpeg(image, size.width, size.height).then((blob) => ({ blob, ms: performance.now() - saving })),
+    detector.warpImage(image, quad, options.filter).then(async (warped) => {
+      const { buffer, width, height, timings } = warped
+      const start = performance.now()
+      const page = new ImageData(new Uint8ClampedArray(buffer), width, height)
+      const blob = await jpeg(page, width, height)
+      return { blob, ms: performance.now() - start, warp: timings }
+    }),
   ])
   return {
-    originalUri: URL.createObjectURL(original),
-    croppedUri: URL.createObjectURL(cropped),
+    originalUri: URL.createObjectURL(original.blob),
+    croppedUri: URL.createObjectURL(cropped.blob),
     quad,
     filter: options.filter,
     detectorId: pageDetectorId(options, source, byFallback),
     quadSource: source,
+    timings: {
+      photoMs: 0,
+      decodeMs: 0,
+      find,
+      warp: cropped.warp,
+      saveOriginalMs: original.ms,
+      savePageMs: cropped.ms,
+      totalMs: performance.now() - started,
+    },
   }
 }
 
@@ -95,9 +117,13 @@ export async function capturePage(
   options: CaptureOptions,
 ): Promise<Page> {
   if (video.videoWidth === 0) throw new Error('rn-scanner: the camera shows no frame yet')
+  const started = performance.now()
   const photo = await createImageBitmap(video)
+  const photoMs = performance.now() - started
   try {
-    return await pageFromImage(photo, detector, options)
+    const page = await pageFromImage(photo, detector, options)
+    const timings = { ...page.timings, photoMs, totalMs: performance.now() - started }
+    return { ...page, timings }
   } finally {
     photo.close()
   }

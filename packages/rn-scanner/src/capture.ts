@@ -4,13 +4,20 @@ import { Platform } from 'react-native'
 import { type Image, Images } from 'react-native-nitro-image'
 import { type CameraPhotoOutput, CommonResolutions, type Photo } from 'react-native-vision-camera'
 import { DEFAULT_REDETECT_MARGIN, findPageQuad, frameQuadToPhoto, type Size } from './logic'
-import { type CaptureOptions, type CaptureSettings, type Page, pageDetectorId } from './page'
+import {
+  addTimings,
+  type CaptureOptions,
+  type CaptureSettings,
+  NO_DETECTION,
+  type Page,
+  pageDetectorId,
+} from './page'
 import type { DocumentDetector } from './specs/DocumentDetector.nitro'
 
 /** What capture needs of a detector: still images and the warp (`DocumentDetector`, `AppleVisionDetector`). */
 export type StillDetector = Pick<DocumentDetector, 'detectImage' | 'warpImage'>
 
-export type { CaptureOptions, CaptureSettings, Page } from './page'
+export type { CaptureOptions, CaptureSettings, CaptureTimings, Page } from './page'
 
 /**
  * The `targetResolution` of VisionCamera's photo output for `photoSize` (see
@@ -61,16 +68,19 @@ export async function pageFromImage(
   detector: StillDetector,
   options: CaptureOptions,
 ): Promise<Page> {
+  const started = performance.now()
   const size = { width: image.width, height: image.height }
   const live = options.live ? frameQuadToPhoto(options.live.quad, options.live.frame, size) : null
   // Whether the detection that gave the quad came from the fallback model.
   let byFallback = false
+  let find = NO_DETECTION
   const { quad, source } = await findPageQuad(
     options.redetect ?? 'around-live',
     options.margin ?? DEFAULT_REDETECT_MARGIN,
     live,
     async (crop) => {
       const r = await detector.detectImage(image, crop)
+      find = addTimings(find, r.timings)
       if (r.error) throw new Error(r.error)
       if (r.found) byFallback = r.fallback
       return r.found ? r.quad : null
@@ -78,9 +88,14 @@ export async function pageFromImage(
   )
   // Both awaited even when one fails: the caller may dispose `image` once this settles, and the
   // other still reads its pixels.
+  const saving = performance.now()
   const [original, cropped] = await Promise.allSettled([
-    image.saveToTemporaryFileAsync('jpg', JPEG_QUALITY),
-    detector.warpImage(image, quad, options.filter).then(async ({ buffer, width, height }) => {
+    image
+      .saveToTemporaryFileAsync('jpg', JPEG_QUALITY)
+      .then((path) => ({ path, ms: performance.now() - saving })),
+    detector.warpImage(image, quad, options.filter).then(async (warped) => {
+      const { buffer, width, height, timings } = warped
+      const start = performance.now()
       const page = await Images.loadFromRawPixelDataAsync({
         buffer,
         width,
@@ -88,7 +103,8 @@ export async function pageFromImage(
         pixelFormat: 'RGBA',
       })
       try {
-        return await page.saveToTemporaryFileAsync('jpg', JPEG_QUALITY)
+        const path = await page.saveToTemporaryFileAsync('jpg', JPEG_QUALITY)
+        return { path, ms: performance.now() - start, warp: timings }
       } finally {
         page.dispose()
       }
@@ -97,12 +113,21 @@ export async function pageFromImage(
   if (original.status === 'rejected') throw original.reason
   if (cropped.status === 'rejected') throw cropped.reason
   return {
-    originalUri: `file://${original.value}`,
-    croppedUri: `file://${cropped.value}`,
+    originalUri: `file://${original.value.path}`,
+    croppedUri: `file://${cropped.value.path}`,
     quad,
     filter: options.filter,
     detectorId: pageDetectorId(options, source, byFallback),
     quadSource: source,
+    timings: {
+      photoMs: 0,
+      decodeMs: 0,
+      find,
+      warp: cropped.value.warp,
+      saveOriginalMs: original.value.ms,
+      savePageMs: cropped.value.ms,
+      totalMs: performance.now() - started,
+    },
   }
 }
 
@@ -118,11 +143,21 @@ export async function capturePage(
   detector: StillDetector,
   options: CaptureOptions,
 ): Promise<Page> {
+  const started = performance.now()
   const photo = await photoOutput.capturePhoto({}, {})
+  const taken = performance.now()
   try {
     const image = await uprightImage(photo)
+    const decoded = performance.now()
     try {
-      return await pageFromImage(image, detector, options)
+      const page = await pageFromImage(image, detector, options)
+      const timings = {
+        ...page.timings,
+        photoMs: taken - started,
+        decodeMs: decoded - taken,
+        totalMs: performance.now() - started,
+      }
+      return { ...page, timings }
     } finally {
       image.dispose()
     }

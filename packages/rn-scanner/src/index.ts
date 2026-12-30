@@ -2,7 +2,7 @@ export { createDocumentDetector, loadDetector } from './detector'
 export type { WebDocumentDetector, WebImage } from './detector.web'
 export type { DetectorOptions, FallbackModel, WebFiles } from './detectorModel'
 export { ManifestError, type ModelManifest, parseManifest } from './manifest'
-export type { CaptureOptions, CaptureSettings, Page } from './capture'
+export type { CaptureOptions, CaptureSettings, CaptureTimings, Page } from './capture'
 export { capturePage, pageFromImage, photoResolution } from './capture'
 export type { QuadSource, RedetectMode } from './logic'
 export {
@@ -32,6 +32,7 @@ export type {
   FrameResult,
   PageFilter,
   WarpedImage,
+  WarpTimings,
 } from './specs/DocumentDetector.nitro'
 export type { Photometrics, Point, Quad, QuadMetrics, Rect } from './types'
 export {
