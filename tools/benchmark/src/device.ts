@@ -4,7 +4,9 @@
 // writes `tools/benchmark/results/device/<model>-<provider>.json`.
 //
 //   bun tools/benchmark/src/device.ts --serial <adb serial> --package <app id> [--soak <minutes>]
+//     [--label <text>]
 //
+// `--label` goes at the end of the file name, so a run under other conditions keeps the last one.
 // Start the app on the live screen first, then this script, then press "Run 120 s". With
 // `--soak N` the script also watches for N minutes (counted from its start, so N >= 3 leaves room
 // for the run) and fails on a crash of the app in logcat (FATAL, SIGABRT) or a change of its PID.
@@ -16,7 +18,7 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 
 const USAGE =
-  'Usage: bun tools/benchmark/src/device.ts --serial <adb serial> --package <app id> [--soak <minutes>]'
+  'Usage: bun tools/benchmark/src/device.ts --serial <adb serial> --package <app id> [--soak <minutes>] [--label <text>]'
 
 /** The marker the app logs before the JSON (BENCH_TAG of apps/example/src/perf.ts). */
 const BENCH_TAG = 'RNSCANNER_BENCH '
@@ -36,6 +38,7 @@ const { values: args } = parseArgs({
     serial: { type: 'string' },
     package: { type: 'string' },
     soak: { type: 'string' },
+    label: { type: 'string' },
   },
 })
 
@@ -123,6 +126,45 @@ async function cpuSeconds(pid: string): Promise<number | null> {
   }
 }
 
+/** CPU time each thread of process `pid` has used so far, in seconds, by thread id. */
+async function threadSeconds(pid: string): Promise<Map<string, { name: string; usedS: number }>> {
+  const all = await adb('shell', `cat /proc/${pid}/task/*/stat 2>/dev/null; true`)
+  const threads = new Map<string, { name: string; usedS: number }>()
+  for (const line of all.split('\n')) {
+    const open = line.indexOf('(')
+    const close = line.lastIndexOf(')')
+    if (open < 0 || close < 0) continue
+    const fields = line.slice(close + 2).split(' ')
+    const usedS = (Number(fields[11]) + Number(fields[12])) / 100
+    if (Number.isFinite(usedS)) {
+      threads.set(line.slice(0, open).trim(), { name: line.slice(open + 1, close), usedS })
+    }
+  }
+  return threads
+}
+
+/**
+ * How far the clock that counts the phone's sleep (`elapsedRealtime`) is ahead of the one that does
+ * not (`uptimeMillis`, JavaScript's `performance.now()`), milliseconds. Null when the phone does not
+ * say.
+ */
+async function sleptMs(): Promise<number | null> {
+  const text = await adb('shell', 'dumpsys alarm | grep "Runtime uptime"')
+  const read = (clock: string) => {
+    const m = new RegExp(
+      `\\(${clock}\\): \\+(?:(\\d+)d)?(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?(?:(\\d+)ms)?`,
+    )
+      .exec(text)
+      ?.slice(1)
+      .map((n) => Number(n ?? 0))
+    if (!m) return null
+    const [d = 0, h = 0, min = 0, s = 0, ms = 0] = m
+    return (((d * 24 + h) * 60 + min) * 60 + s) * 1000 + ms
+  }
+  const [elapsed, uptime] = [read('elapsed'), read('uptime')]
+  return elapsed === null || uptime === null ? null : elapsed - uptime
+}
+
 /** Nearest-rank percentile, as in apps/example/src/perf.ts. */
 function nearestRank(values: readonly number[], p: number): number | null {
   if (values.length === 0) return null
@@ -142,6 +184,8 @@ const startedAt = Date.now()
 const memory: { tS: number; pssKb: number }[] = []
 /** The first process's CPU time at every sample, both in seconds. */
 const cpu: { atS: number; usedS: number }[] = []
+/** The same for each of its threads. */
+const threads: { atS: number; used: Awaited<ReturnType<typeof threadSeconds>> }[] = []
 const pids = new Set([firstPid])
 /** The app's PID at the last sample; null once it is gone. */
 let lastPid: string | null = firstPid
@@ -226,6 +270,7 @@ async function sample(): Promise<void> {
   if (pss !== null) memory.push({ tS: Math.round((Date.now() - startedAt) / 1000), pssKb: pss })
   const usedS = pid === firstPid ? await cpuSeconds(pid) : null
   if (usedS !== null) cpu.push({ atS: Date.now() / 1000, usedS })
+  if (pid === firstPid) threads.push({ atS: Date.now() / 1000, used: await threadSeconds(pid) })
 }
 // The last sample has to answer too: a soak that ends while adb is lost would not know its result.
 while (Date.now() < deadline || lostAt !== null) {
@@ -264,16 +309,44 @@ if (!bench) {
 // A soak reports a restart as its failure. A plain run has nothing to report then: its timings, CPU
 // time and memory would be of different processes.
 if (soakMin === null && pidChanged) fail('the app restarted or closed during the run: run it again')
-const { provider, ...summary } = bench as { provider: string }
+const { provider, cameraMs, ...summary } = bench as {
+  provider: string
+  cameraMs?: { p50: number; p95: number }
+}
+// Frames stamped with the clock that counts sleep come out younger than they are by the sleep.
+const slept = cameraMs && cameraMs.p50 < 0 ? await sleptMs() : 0
+const age = (ms: number) => Math.round((ms + (slept ?? 0)) * 10) / 10
 const pss = memory.map((m) => m.pssKb)
 // Only the samples taken during the app's run, like its timings: before it, another model may have
 // been selected, and a soak goes on long after it.
-const duringRun = cpu.filter((c) => c.atS >= seen.benchAtS - RUN_S && c.atS <= seen.benchAtS)
+const inRun = (c: { atS: number }) => c.atS >= seen.benchAtS - RUN_S && c.atS <= seen.benchAtS
+const duringRun = cpu.filter(inRun)
 const [cpuFirst, cpuLast] = [duringRun[0], duringRun.at(-1)]
+/** Threads that used less than this, in % of one core, are added up as `other`. */
+const THREAD_MIN_PERCENT = 0.5
+/** CPU time by thread name over the run, in % of one core; a name can stand for several threads. */
+function threadPercents(): Record<string, number> | null {
+  const during = threads.filter(inRun)
+  const [first, last] = [during[0], during.at(-1)]
+  if (pidChanged || !first || !last || !(last.atS > first.atS)) return null
+  const byName = new Map<string, number>()
+  for (const [tid, { name, usedS }] of last.used) {
+    const percent = (100 * (usedS - (first.used.get(tid)?.usedS ?? 0))) / (last.atS - first.atS)
+    byName.set(name, (byName.get(name) ?? 0) + percent)
+  }
+  const sorted = [...byName].sort((a, b) => b[1] - a[1])
+  const shown = sorted.filter(([, v]) => v >= THREAD_MIN_PERCENT)
+  const other = sorted.slice(shown.length).reduce((sum, [, v]) => sum + v, 0)
+  return Object.fromEntries(
+    [...shown, ['other', other] as const].map(([k, v]) => [k, Number(v.toFixed(1))]),
+  )
+}
 const report = {
   device: { model, android },
   package: appId,
   provider,
+  // How old a frame is when the detector gets it, to about 1 ms.
+  cameraMs: cameraMs && slept !== null ? { p50: age(cameraMs.p50), p95: age(cameraMs.p95) } : null,
   ...summary,
   // The whole app's CPU time over the run, in % of one core (8 cores: up to 800). Null with fewer
   // than two samples in it, or when the app restarted during a soak (`soak.pidChanged`).
@@ -281,6 +354,8 @@ const report = {
     !pidChanged && cpuFirst && cpuLast && cpuLast.atS > cpuFirst.atS
       ? Math.round((100 * (cpuLast.usedS - cpuFirst.usedS)) / (cpuLast.atS - cpuFirst.atS))
       : null,
+  // The same by thread, by name.
+  cpuPercentByThread: threadPercents(),
   memory: {
     source: 'adb shell dumpsys meminfo, TOTAL PSS',
     everyS: MEMORY_EVERY_MS / 1000,
@@ -299,7 +374,8 @@ const report = {
 const dir = join(import.meta.dir, '..', 'results', 'device')
 mkdirSync(dir, { recursive: true })
 const safe = (s: string) => s.replace(/[^A-Za-z0-9._-]+/g, '-')
-const path = join(dir, `${safe(model)}-${safe(provider)}.json`)
+const label = args.label ? `-${safe(args.label)}` : ''
+const path = join(dir, `${safe(model)}-${safe(provider)}${label}.json`)
 writeFileSync(path, `${JSON.stringify(report, null, 2)}\n`)
 console.log(`Wrote ${path}`)
 if (report.soak && !report.soak.passed) {

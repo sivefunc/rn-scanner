@@ -265,19 +265,19 @@ Rules (`src/calibrate.ts`):
 ## Device speed and memory (Android)
 
 The example app's live screen measures the device: "Run 120 s" keeps the timings of every result
-for 120 s, shows detections per second and the p50/p95 of preprocess, infer, decode and their
-total, and logs one `RNSCANNER_BENCH` line with them (`apps/example/src/perf.ts`). A model switch
+for 120 s, shows detections per second and the p50/p95 of every step from the camera to the screen,
+and logs one `RNSCANNER_BENCH` line with them (`apps/example/src/perf.ts`). A model switch
 on that screen picks the model package. A host script reads the line over adb:
 
 ```sh
 # Open the example on the live screen, start this, then press "Run 120 s".
-bun tools/benchmark/src/device.ts --serial <adb serial> --package dev.rnscanner.example [--soak <minutes>]
+bun tools/benchmark/src/device.ts --serial <adb serial> --package dev.rnscanner.example [--soak <minutes>] [--label <text>]
 ```
 
 - It clears logcat, waits for the line (up to 10 minutes) and samples `dumpsys meminfo` TOTAL PSS
   every 5 s meanwhile.
 - It writes `results/device/<device model>-<provider>.json`: the device and Android version, the
-  timings from the app, its CPU time over the run in % of one core (`cpuPercent`), memory (p50, max
+  timings from the app, its CPU time over the run in % of one core (`cpuPercent`, and by thread), memory (p50, max
   and every sample, KiB) and the date.
 - `--soak N` keeps watching for N minutes from the start and fails (exit 1, `soak.passed: false`)
   on a crash of the app in logcat (`FATAL EXCEPTION`, `Fatal signal`, `SIGABRT`) or a change of its
@@ -315,6 +315,51 @@ view except in the last one.
   the quality checks do, and these runs do not measure them.
 - A soak writes the same file name as a plain run: rename it to `-soak<minutes>` before the next run.
 
+### Where the time goes
+
+Runs of 2026-12-30 on the Galaxy A07: release build, charging, good light, one printed page in view. Files
+`SM-A075M-<model>-steps.json` (`device.ts --label steps`, 120 s each), `SM-A075M-captures-steps.json`
+(`captures.ts --label steps --press`) and `SM-A075M-docaligner-fastvit-t8-operators.json`
+(`profile.ts`). All p50, milliseconds.
+
+**A camera frame.** `camera` is how old the frame is when the detector gets it, from the camera's own
+timestamp. The camera gave 720x960 frames for the 768x1024 asked for.
+
+| Model                   | camera | copy | preprocess | model | decode | measure | total | to JS | decide | per second | page found |
+| ----------------------- | ------ | ---- | ---------- | ----- | ------ | ------- | ----- | ----- | ------ | ---------- | ---------- |
+| `docaligner-fastvit-t8` | 137    | 1.37 | 3.74       | 107   | 0.12   | 2.02    | 115   | 0.56  | 0.25   | 6.6        | 100 %      |
+| `makeacopy-docquad`     | 139    | 1.35 | 2.97       | 84    | 0.03   | 1.98    | 91    | 0.53  | 0.25   | 6.7        | 100 %      |
+| `docaligner-lcnet100`   | 136    | 1.33 | 3.65       | 125   | 0.12   | 2.16    | 133   | 0.60  | 0.17   | 6.5        | 0 %        |
+| `docaligner-lcnet050`   | 138    | 1.41 | 3.75       | 22    | 0.00   | 2.16    | 30    | 0.45  | 0.14   | 13.3       | 0 %        |
+
+- The camera gives a frame about every 75 ms here. A detection that takes longer misses every second
+  one: the default model would have to get under that line to give more results per second, and
+  anything less only lowers the CPU use.
+- `docaligner-lcnet100` and `docaligner-lcnet050` never found this page.
+
+**A capture**, 15 photos of about 5 MP: 950 in all (900 to 1257).
+
+| Step                                                                    | ms               |
+| ----------------------------------------------------------------------- | ---------------- |
+| The camera takes the photo                                              | 508              |
+| Photo to an upright bitmap                                              | 65.5             |
+| Finding the page                                                        | 176              |
+| ... of which the model                                                  | 109              |
+| ... of which waiting, mostly for the detection of a camera frame to end | 37.3 (17 to 115) |
+| Straightening: reading the bitmap again, warp, filter                   | 17.6, 93.6, 7.7  |
+| Saving the page                                                         | 57.4             |
+| Saving the whole photo, at the same time as the last two                | 185              |
+
+**Inside the default model**, 50 runs with ONNX Runtime's profiler and no camera (82 ms a run,
+against 107 in the app: read the shares): convolutions 74 %, GELU 16 %, resizes 5 %.
+Time does not follow the weights: stage 4 has 61 % of them and takes 9 % of the time, stage 1 has
+1 % and takes 19 %.
+
+```sh
+# After building the example app for Android once (it extracts ONNX Runtime).
+bun tools/benchmark/src/profile.ts --serial <adb serial> --model packages/models/docaligner-fastvit-t8
+```
+
 ### Captures
 
 `captures.ts` times automatic captures on a phone that stands still over a page, from "Scan again"
@@ -322,7 +367,7 @@ to the page, and gives up on one after 90 s:
 
 ```sh
 # Open the example's Scanner tab with the page in view and wait for a captured page first.
-bun tools/benchmark/src/captures.ts --serial <adb serial> --package dev.rnscanner.example --label <name> [--count 20]
+bun tools/benchmark/src/captures.ts --serial <adb serial> --package dev.rnscanner.example --label <name> [--count 20] [--press]
 ```
 
 It is there for the camera's focus. On the Galaxy A07 the continuous autofocus sometimes settles at a

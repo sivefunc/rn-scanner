@@ -1,0 +1,427 @@
+{
+  "device": {
+    "model": "SM-A075M",
+    "android": "16"
+  },
+  "package": "dev.rnscanner.example",
+  "label": "steps",
+  "trigger": "button",
+  "captures": 15,
+  "notTaken": 0,
+  "waitMs": {
+    "p50": 3613.63,
+    "p90": 3942.08,
+    "max": 6188.31
+  },
+  "over10s": 0,
+  "stepMs": {
+    "photoMs": 507.93,
+    "decodeMs": 65.52,
+    "find.copyMs": 14.52,
+    "find.preprocessMs": 3.06,
+    "find.inferMs": 109.32,
+    "find.decodeMs": 0.12,
+    "find.measureMs": 9.9,
+    "find.totalMs": 175.79,
+    "warp.copyMs": 17.62,
+    "warp.warpMs": 93.57,
+    "warp.filterMs": 7.66,
+    "saveOriginalMs": 185.02,
+    "savePageMs": 57.36,
+    "totalMs": 950.14
+  },
+  "sameProcess": true,
+  "each": [
+    {
+      "waitMs": 6188.31,
+      "captureMs": 986.25,
+      "quadSource": "whole-photo",
+      "timings": {
+        "photoMs": 495.7,
+        "decodeMs": 57.49,
+        "find": {
+          "startMs": 270828156.91,
+          "copyMs": 18.93,
+          "preprocessMs": 8.26,
+          "inferMs": 129.01,
+          "decodeMs": 0.12,
+          "measureMs": 10.44,
+          "totalMs": 219.94
+        },
+        "warp": {
+          "copyMs": 23.59,
+          "warpMs": 83.46,
+          "filterMs": 7.66
+        },
+        "saveOriginalMs": 145.58,
+        "savePageMs": 73.67,
+        "totalMs": 980.93
+      }
+    },
+    {
+      "waitMs": 3558.03,
+      "captureMs": 941.65,
+      "quadSource": "whole-photo",
+      "timings": {
+        "photoMs": 482.46,
+        "decodeMs": 67.32,
+        "find": {
+          "startMs": 270835657.54,
+          "copyMs": 12.87,
+          "preprocessMs": 3.96,
+          "inferMs": 124.97,
+          "decodeMs": 0.12,
+          "measureMs": 6.18,
+          "totalMs": 187.89
+        },
+        "warp": {
+          "copyMs": 14.88,
+          "warpMs": 98.6,
+          "filterMs": 7.38
+        },
+        "saveOriginalMs": 193.52,
+        "savePageMs": 58.87,
+        "totalMs": 932
+      }
+    },
+    {
+      "waitMs": 3533,
+      "captureMs": 942.76,
+      "quadSource": "whole-photo",
+      "timings": {
+        "photoMs": 489.35,
+        "decodeMs": 66.53,
+        "find": {
+          "startMs": 270843285.98,
+          "copyMs": 14.1,
+          "preprocessMs": 2.5,
+          "inferMs": 120.57,
+          "decodeMs": 0.12,
+          "measureMs": 9.49,
+          "totalMs": 191.86
+        },
+        "warp": {
+          "copyMs": 17.62,
+          "warpMs": 82.2,
+          "filterMs": 7.58
+        },
+        "saveOriginalMs": 183.25,
+        "savePageMs": 55.87,
+        "totalMs": 932.25
+      }
+    },
+    {
+      "waitMs": 3942.08,
+      "captureMs": 1260.04,
+      "quadSource": "none",
+      "timings": {
+        "photoMs": 539.25,
+        "decodeMs": 76.62,
+        "find": {
+          "startMs": 270851022.78,
+          "copyMs": 14.52,
+          "preprocessMs": 2.76,
+          "inferMs": 114.86,
+          "decodeMs": 0.12,
+          "measureMs": 9.9,
+          "totalMs": 159.55
+        },
+        "warp": {
+          "copyMs": 14.58,
+          "warpMs": 269.05,
+          "filterMs": 29.71
+        },
+        "saveOriginalMs": 186.56,
+        "savePageMs": 160.05,
+        "totalMs": 1257.18
+      }
+    },
+    {
+      "waitMs": 3628.03,
+      "captureMs": 1047.35,
+      "quadSource": "whole-photo",
+      "timings": {
+        "photoMs": 507.93,
+        "decodeMs": 101.15,
+        "find": {
+          "startMs": 270858507.41,
+          "copyMs": 10.62,
+          "preprocessMs": 3.06,
+          "inferMs": 109.32,
+          "decodeMs": 0.12,
+          "measureMs": 6.58,
+          "totalMs": 244.84
+        },
+        "warp": {
+          "copyMs": 12.66,
+          "warpMs": 93.62,
+          "filterMs": 10.56
+        },
+        "saveOriginalMs": 181.78,
+        "savePageMs": 53.95,
+        "totalMs": 1036.89
+      }
+    },
+    {
+      "waitMs": 3533,
+      "captureMs": 936.38,
+      "quadSource": "whole-photo",
+      "timings": {
+        "photoMs": 470.04,
+        "decodeMs": 67.17,
+        "find": {
+          "startMs": 270865966.51,
+          "copyMs": 15.45,
+          "preprocessMs": 4.11,
+          "inferMs": 123.68,
+          "decodeMs": 0.12,
+          "measureMs": 13.38,
+          "totalMs": 187.66
+        },
+        "warp": {
+          "copyMs": 15.68,
+          "warpMs": 83.48,
+          "filterMs": 7.43
+        },
+        "saveOriginalMs": 192.89,
+        "savePageMs": 57.36,
+        "totalMs": 918.42
+      }
+    },
+    {
+      "waitMs": 3624.48,
+      "captureMs": 933.76,
+      "quadSource": "around-live",
+      "timings": {
+        "photoMs": 487.16,
+        "decodeMs": 62.52,
+        "find": {
+          "startMs": 270873813.74,
+          "copyMs": 17.91,
+          "preprocessMs": 3.49,
+          "inferMs": 101.14,
+          "decodeMs": 0.12,
+          "measureMs": 6.29,
+          "totalMs": 173.97
+        },
+        "warp": {
+          "copyMs": 19.8,
+          "warpMs": 79.64,
+          "filterMs": 19.91
+        },
+        "saveOriginalMs": 187.05,
+        "savePageMs": 73.91,
+        "totalMs": 927.34
+      }
+    },
+    {
+      "waitMs": 3616.61,
+      "captureMs": 946.31,
+      "quadSource": "whole-photo",
+      "timings": {
+        "photoMs": 470.26,
+        "decodeMs": 58.48,
+        "find": {
+          "startMs": 270881566.22,
+          "copyMs": 13.34,
+          "preprocessMs": 2.53,
+          "inferMs": 108.62,
+          "decodeMs": 0.12,
+          "measureMs": 14.24,
+          "totalMs": 174.85
+        },
+        "warp": {
+          "copyMs": 22.47,
+          "warpMs": 136.3,
+          "filterMs": 16.83
+        },
+        "saveOriginalMs": 150.02,
+        "savePageMs": 50.91,
+        "totalMs": 939.35
+      }
+    },
+    {
+      "waitMs": 3613.63,
+      "captureMs": 986.19,
+      "quadSource": "whole-photo",
+      "timings": {
+        "photoMs": 521.24,
+        "decodeMs": 64.18,
+        "find": {
+          "startMs": 270889302.35,
+          "copyMs": 12.84,
+          "preprocessMs": 3.43,
+          "inferMs": 100.2,
+          "decodeMs": 0.13,
+          "measureMs": 9.23,
+          "totalMs": 163.09
+        },
+        "warp": {
+          "copyMs": 23.56,
+          "warpMs": 128.35,
+          "filterMs": 13.59
+        },
+        "saveOriginalMs": 166.66,
+        "savePageMs": 52.55,
+        "totalMs": 978.88
+      }
+    },
+    {
+      "waitMs": 3586.82,
+      "captureMs": 954.23,
+      "quadSource": "whole-photo",
+      "timings": {
+        "photoMs": 508.75,
+        "decodeMs": 63.38,
+        "find": {
+          "startMs": 270897063.73,
+          "copyMs": 14.04,
+          "preprocessMs": 3.89,
+          "inferMs": 101.53,
+          "decodeMs": 0.12,
+          "measureMs": 17.99,
+          "totalMs": 166.35
+        },
+        "warp": {
+          "copyMs": 15.61,
+          "warpMs": 86.01,
+          "filterMs": 10.59
+        },
+        "saveOriginalMs": 205.24,
+        "savePageMs": 75.91,
+        "totalMs": 944.82
+      }
+    },
+    {
+      "waitMs": 3675.26,
+      "captureMs": 1006.02,
+      "quadSource": "whole-photo",
+      "timings": {
+        "photoMs": 532.81,
+        "decodeMs": 65.52,
+        "find": {
+          "startMs": 270905067.22,
+          "copyMs": 25.48,
+          "preprocessMs": 2.83,
+          "inferMs": 109.82,
+          "decodeMs": 0.12,
+          "measureMs": 11.6,
+          "totalMs": 177.04
+        },
+        "warp": {
+          "copyMs": 13.02,
+          "warpMs": 111.84,
+          "filterMs": 12.48
+        },
+        "saveOriginalMs": 185.02,
+        "savePageMs": 68.95,
+        "totalMs": 1001.32
+      }
+    },
+    {
+      "waitMs": 3578.17,
+      "captureMs": 917.07,
+      "quadSource": "whole-photo",
+      "timings": {
+        "photoMs": 474.71,
+        "decodeMs": 62.69,
+        "find": {
+          "startMs": 270912803.17,
+          "copyMs": 16.84,
+          "preprocessMs": 2.53,
+          "inferMs": 98.95,
+          "decodeMs": 0.13,
+          "measureMs": 8.16,
+          "totalMs": 175.79
+        },
+        "warp": {
+          "copyMs": 21.37,
+          "warpMs": 75.71,
+          "filterMs": 7.24
+        },
+        "saveOriginalMs": 185.45,
+        "savePageMs": 55.49,
+        "totalMs": 899.95
+      }
+    },
+    {
+      "waitMs": 3600.17,
+      "captureMs": 974.91,
+      "quadSource": "whole-photo",
+      "timings": {
+        "photoMs": 516.12,
+        "decodeMs": 65.1,
+        "find": {
+          "startMs": 270920751.21,
+          "copyMs": 16.83,
+          "preprocessMs": 2.58,
+          "inferMs": 101.65,
+          "decodeMs": 0.12,
+          "measureMs": 8.01,
+          "totalMs": 167.38
+        },
+        "warp": {
+          "copyMs": 26.07,
+          "warpMs": 93.57,
+          "filterMs": 7.33
+        },
+        "saveOriginalMs": 173.29,
+        "savePageMs": 76.58,
+        "totalMs": 967.65
+      }
+    },
+    {
+      "waitMs": 3600.08,
+      "captureMs": 1007,
+      "quadSource": "whole-photo",
+      "timings": {
+        "photoMs": 547.27,
+        "decodeMs": 70.47,
+        "find": {
+          "startMs": 270928512.5,
+          "copyMs": 20.57,
+          "preprocessMs": 2.84,
+          "inferMs": 108.22,
+          "decodeMs": 0.12,
+          "measureMs": 21.55,
+          "totalMs": 174.05
+        },
+        "warp": {
+          "copyMs": 18.72,
+          "warpMs": 119.27,
+          "filterMs": 7.23
+        },
+        "saveOriginalMs": 192.17,
+        "savePageMs": 52.36,
+        "totalMs": 1003.31
+      }
+    },
+    {
+      "waitMs": 3657.64,
+      "captureMs": 962.03,
+      "quadSource": "whole-photo",
+      "timings": {
+        "photoMs": 511.22,
+        "decodeMs": 77.16,
+        "find": {
+          "startMs": 270936309.2,
+          "copyMs": 11.03,
+          "preprocessMs": 3.3,
+          "inferMs": 125.25,
+          "decodeMs": 0.15,
+          "measureMs": 12.93,
+          "totalMs": 181.34
+        },
+        "warp": {
+          "copyMs": 13.05,
+          "warpMs": 90.19,
+          "filterMs": 7.5
+        },
+        "saveOriginalMs": 179.75,
+        "savePageMs": 51.35,
+        "totalMs": 950.14
+      }
+    }
+  ],
+  "date": "2026-12-30"
+}
