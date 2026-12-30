@@ -149,7 +149,8 @@ async function threadSeconds(pid: string): Promise<Map<string, { name: string; u
  * say.
  */
 async function sleptMs(): Promise<number | null> {
-  const text = await adb('shell', 'dumpsys alarm | grep "Runtime uptime"')
+  // `true`: grep exits 1 when the line is not there, which is an answer; adb's own failures throw.
+  const text = await adb('shell', 'dumpsys alarm | grep "Runtime uptime"; true')
   const read = (clock: string) => {
     const m = new RegExp(
       `\\(${clock}\\): \\+(?:(\\d+)d)?(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?(?:(\\d+)ms)?`,
@@ -270,7 +271,9 @@ async function sample(): Promise<void> {
   if (pss !== null) memory.push({ tS: Math.round((Date.now() - startedAt) / 1000), pssKb: pss })
   const usedS = pid === firstPid ? await cpuSeconds(pid) : null
   if (usedS !== null) cpu.push({ atS: Date.now() / 1000, usedS })
-  if (pid === firstPid) threads.push({ atS: Date.now() / 1000, used: await threadSeconds(pid) })
+  const used = pid === firstPid ? await threadSeconds(pid) : null
+  // Empty when the threads could not be read: every process has at least one.
+  if (used?.size) threads.push({ atS: Date.now() / 1000, used })
 }
 // The last sample has to answer too: a soak that ends while adb is lost would not know its result.
 while (Date.now() < deadline || lostAt !== null) {
@@ -324,15 +327,24 @@ const duringRun = cpu.filter(inRun)
 const [cpuFirst, cpuLast] = [duringRun[0], duringRun.at(-1)]
 /** Threads that used less than this, in % of one core, are added up as `other`. */
 const THREAD_MIN_PERCENT = 0.5
-/** CPU time by thread name over the run, in % of one core; a name can stand for several threads. */
+/**
+ * CPU time by thread name over the run, in % of one core; a name can stand for several threads.
+ * Added up from sample to sample, so a thread that ended during the run counts until its last one.
+ */
 function threadPercents(): Record<string, number> | null {
   const during = threads.filter(inRun)
   const [first, last] = [during[0], during.at(-1)]
   if (pidChanged || !first || !last || !(last.atS > first.atS)) return null
   const byName = new Map<string, number>()
-  for (const [tid, { name, usedS }] of last.used) {
-    const percent = (100 * (usedS - (first.used.get(tid)?.usedS ?? 0))) / (last.atS - first.atS)
-    byName.set(name, (byName.get(name) ?? 0) + percent)
+  const lastS = new Map([...first.used].map(([tid, { usedS }]) => [tid, usedS]))
+  for (const { used } of during.slice(1)) {
+    for (const [tid, { name, usedS }] of used) {
+      const had = lastS.get(tid) ?? 0
+      // Less than before: the id was given to a new thread.
+      const percent = (100 * (usedS < had ? usedS : usedS - had)) / (last.atS - first.atS)
+      byName.set(name, (byName.get(name) ?? 0) + percent)
+      lastS.set(tid, usedS)
+    }
   }
   const sorted = [...byName].sort((a, b) => b[1] - a[1])
   const shown = sorted.filter(([, v]) => v >= THREAD_MIN_PERCENT)

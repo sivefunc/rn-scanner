@@ -150,8 +150,15 @@ function usePerfRun(
 ) {
   const samples = useRef<PerfSample[]>([])
   const found = useRef(0)
-  /** The result on its way to the screen: its steps so far, and when its listener was done. */
-  const pending = useRef<{ steps: Omit<PerfSample, 'drawMs'>; since: number } | null>(null)
+  /**
+   * The result on its way to the screen: its steps so far, whether it found the page, and when its
+   * listener was done. One that React never drew is replaced by the next, and is not a sample.
+   */
+  const pending = useRef<{
+    steps: Omit<PerfSample, 'drawMs'>
+    found: boolean
+    since: number
+  } | null>(null)
   const [startedAt, setStartedAt] = useState<number | null>(null)
   const [remainingS, setRemainingS] = useState(0)
   const [summary, setSummary] = useState<PerfSummary | null>(null)
@@ -164,9 +171,12 @@ function usePerfRun(
       if (!running.current || r.error) return
       scanner.push(r)
       const since = performance.now()
-      if (r.found) found.current++
       const steps = stepsOf(r.timings, r.frame.timestampMs, arrivedMs)
-      pending.current = { steps: { ...steps, decideMs: since - arrivedMs }, since }
+      pending.current = {
+        steps: { ...steps, decideMs: since - arrivedMs },
+        found: r.found,
+        since,
+      }
     })
   }, [detector])
   // The commit that shows the result.
@@ -174,6 +184,7 @@ function usePerfRun(
     const p = pending.current
     if (!result || !p) return
     pending.current = null
+    if (p.found) found.current++
     samples.current.push({ ...p.steps, drawMs: performance.now() - p.since })
   }, [result])
   useEffect(() => {

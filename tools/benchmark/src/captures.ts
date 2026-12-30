@@ -70,6 +70,8 @@ async function buttonAt(text: string): Promise<[string, string] | null> {
 interface Capture {
   readonly waitMs: number
   readonly captureMs: number | null
+  /** What took it: the countdown or the Capture button. */
+  readonly trigger: 'auto' | 'button'
   readonly quadSource: string
   /** How long each step took (`Page.timings`), milliseconds. */
   readonly timings?: Readonly<Record<string, number | Readonly<Record<string, number>>>>
@@ -101,6 +103,8 @@ if (!pid) {
   process.exit(1)
 }
 const captures: (Capture | null)[] = []
+/** What has to take the pages: the countdown, or the Capture button. */
+const trigger = args.press ? 'button' : 'auto'
 /** Where the Capture button is; it does not move. */
 let press: [string, string] | null = null
 for (let i = 0; i < count; i++) {
@@ -119,6 +123,12 @@ for (let i = 0; i < count; i++) {
     if (press) await adb('shell', 'input', 'tap', ...press)
   }
   const capture = await nextCapture(since)
+  // Auto-capture stays on in the app: with `--press`, the countdown can still end before the tap.
+  if (capture && capture.trigger !== trigger) {
+    console.log(`${i + 1}: taken by ${capture.trigger}, left out`)
+    await Bun.sleep(1000)
+    continue
+  }
   captures.push(capture)
   console.log(`${i + 1}: ${capture ? `${(capture.waitMs / 1000).toFixed(1)} s` : 'no page'}`)
   if (!capture) break
@@ -153,8 +163,7 @@ const report = {
   device: { model, android },
   package: appId,
   label,
-  /** What took the pages: the countdown, or the Capture button. */
-  trigger: args.press ? 'button' : 'auto',
+  trigger,
   captures: captures.length,
   notTaken: captures.filter((c) => c === null).length,
   waitMs: { p50: rank(50), p90: rank(90), max: waits.at(-1) ?? null },

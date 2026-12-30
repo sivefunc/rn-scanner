@@ -50,6 +50,8 @@ const serial = args.serial
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const adb = (...cmd: string[]) =>
   execFileSync('adb', ['-s', serial, ...cmd], { encoding: 'utf8', maxBuffer: 1 << 28 })
+/** `value` as one word for the phone's shell, which parses the command `adb shell` sends. */
+const quoted = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`
 
 /** The newest NDK of the Android SDK, or the one the environment names. */
 function ndk(): string {
@@ -127,7 +129,7 @@ try {
   answer = JSON.parse(
     adb(
       'shell',
-      `cd ${PHONE_DIR} && chmod +x ort_profile && LD_LIBRARY_PATH=. ./ort_profile ${basename(manifest.file)} ${manifest.input.name} inputs.f32 ${runs} ${gapMs} profile`,
+      `cd ${PHONE_DIR} && chmod +x ort_profile && LD_LIBRARY_PATH=. ./ort_profile ${quoted(basename(manifest.file))} ${quoted(manifest.input.name)} inputs.f32 ${runs} ${gapMs} profile`,
     ),
   )
   events = JSON.parse(adb('shell', `cat ${PHONE_DIR}/${answer.profile}`))

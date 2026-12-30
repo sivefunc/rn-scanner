@@ -71,19 +71,20 @@ function Scanner({ modelPath }: { modelPath: string }) {
   // When the camera last started: the tab opened, or "Scan again".
   const opened = useRef(performance.now())
 
-  const onPage = useCallback((p: Page) => {
+  const onPage = useCallback((p: Page, trigger: 'auto' | 'button') => {
     const now = performance.now()
     const captureMs = started.current === null ? null : now - started.current
     setMs(captureMs)
     // Read by tools/benchmark/src/captures.ts, release builds included (logcat, ReactNativeJS).
     const { quadSource, timings } = p
-    const line = { waitMs: now - opened.current, captureMs, quadSource, timings }
+    const line = { waitMs: now - opened.current, captureMs, trigger, quadSource, timings }
     // Two decimals: the line stays well under logcat's limit of about 4 KB.
     const round = (_: string, v: unknown) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v)
     console.log(`RNSCANNER_CAPTURE ${JSON.stringify(line, round)}`)
     started.current = null
     setPage(p)
   }, [])
+  const onCapture = useCallback((p: Page) => onPage(p, 'auto'), [onPage])
   const onDetection = useCallback((s: ScannerState) => {
     if (s.autoCapture.state === 'capturing' && started.current === null) {
       started.current = performance.now()
@@ -96,7 +97,7 @@ function Scanner({ modelPath }: { modelPath: string }) {
   }, [])
   const captureNow = () => {
     started.current = performance.now()
-    scanner.current?.capture().then(onPage, onError)
+    scanner.current?.capture().then((p) => onPage(p, 'button'), onError)
   }
 
   return (
@@ -110,7 +111,7 @@ function Scanner({ modelPath }: { modelPath: string }) {
         isActive={page === null}
         overlay={OVERLAY}
         onDetection={onDetection}
-        onCapture={onPage}
+        onCapture={onCapture}
         onError={onError}
       />
       {page ? (
