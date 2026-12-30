@@ -317,7 +317,8 @@ view except in the last one.
 
 ### Where the time goes
 
-Runs of 2026-12-30 on the Galaxy A07: release build, charging, good light, one printed page in view. Files
+Runs of 2026-12-30 on the Galaxy A07: release build, charging, good light, the phone flat over one
+printed page. Files
 `SM-A075M-<model>-steps.json` (`device.ts --label steps`, 120 s each), `SM-A075M-captures-steps.json`
 (`captures.ts --label steps --press`) and `SM-A075M-docaligner-fastvit-t8-operators.json`
 (`profile.ts`). All p50, milliseconds.
