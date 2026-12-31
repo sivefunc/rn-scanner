@@ -302,3 +302,29 @@ export function aggregateGroups(
     ]),
   )
 }
+
+/**
+ * The 95 % confidence interval of a share of `k` in `n` (Wilson's score interval): where the share
+ * over all pictures of this kind probably is. It holds near 0 and 1, where the usual one does not.
+ */
+export function wilson(k: number, n: number): [low: number, high: number] {
+  const z = 1.959964 // the normal distribution's 97.5 % point
+  const p = k / n
+  const center = p + (z * z) / (2 * n)
+  const half = z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))
+  const scale = 1 + (z * z) / n
+  return [Math.max(0, (center - half) / scale), Math.min(1, (center + half) / scale)]
+}
+
+/**
+ * The best and the worst rank each interval may have: after those that lie wholly above it, and
+ * before those that lie wholly below it. Models the data cannot tell apart share ranks.
+ */
+export function rankSpreads(
+  intervals: readonly (readonly [number, number])[],
+): [best: number, worst: number][] {
+  return intervals.map(([low, high]) => [
+    1 + intervals.filter((o) => o[0] > high).length,
+    intervals.filter((o) => o[1] >= low).length,
+  ])
+}

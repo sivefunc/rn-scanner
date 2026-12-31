@@ -230,9 +230,20 @@ bun run model:check packages/models/<id> --smartdoc <SmartDoc frames dir> --ever
 Expected: `ok    6 smartdoc` and the two summaries. If `trainingData` lists SmartDoc, say so next
 to its SmartDoc numbers: the model has seen that set.
 
+And the standard run, 1,000 pictures of public sets the model is compared with the others on
+(`tools/benchmark/results/<id>-standard.json`; it needs Tesseract):
+
+```sh
+bun run bench --provider packages/models/<id>
+```
+
+Then add the model to `tools/benchmark/models.json`, with what its authors say about the sets of that
+run (`seen`), and run `bun run providers:report`.
+
 ## 6. Open the pull request
 
-- One PR with the package, the two summaries and nothing else. Commit message:
+- One PR with the package, the three summaries, `models.json`, `docs/PROVIDERS.md` and its charts, and
+  nothing else. Commit message:
   `feat(models): <model name>`. No `.onnx` in the commit (`git status` must not list one).
 - In the description: the license links (step 1), where the file comes from, the `model:check`
   output, and, for each input field, the upstream line it comes from.

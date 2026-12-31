@@ -1,0 +1,65 @@
+{
+  "provider": "makeacopy-docquad",
+  "modelSha256": "f9c02f8f7950e22c4ef36836739ac4e38bb3284225ddb3f44b192eaed058d94c",
+  "scope": "standard",
+  "pictures": 1000,
+  "parts": {
+    "rwmd": {
+      "pictures": 350,
+      "found": 285,
+      "right": 67,
+      "meanJI": 0.5139,
+      "cornerErrPct": {
+        "p50": 6.092,
+        "p95": 22.6859
+      }
+    },
+    "midv2020": {
+      "pictures": 100,
+      "found": 96,
+      "right": 51,
+      "meanJI": 0.7017,
+      "cornerErrPct": {
+        "p50": 1.1778,
+        "p95": 20.7847
+      }
+    },
+    "smartdoc15-ch1": {
+      "pictures": 100,
+      "found": 100,
+      "right": 99,
+      "meanJI": 0.9542,
+      "cornerErrPct": {
+        "p50": 0.4811,
+        "p95": 0.6333
+      }
+    },
+    "smartdoc15-ch2": {
+      "pictures": 100,
+      "found": 100,
+      "readable": 53
+    },
+    "open-images": {
+      "pictures": 100,
+      "found": 60
+    },
+    "synthetic": {
+      "pictures": 200,
+      "found": 184,
+      "right": 127,
+      "meanJI": 0.8096,
+      "cornerErrPct": {
+        "p50": 0.6884,
+        "p95": 10.7805
+      }
+    },
+    "synthetic-empty": {
+      "pictures": 50,
+      "found": 1
+    }
+  },
+  "trainingData": "UVDoc, SmartDoc 2015 (sequence-disjoint split), CORD, DTD textures (research-use statement), per MakeACopy's training README and NOTICE (not covered by the weights license)",
+  "runtime": "onnxruntime-web 1.31.1, wasm backend, 1 thread; Bun 1.5.0",
+  "tesseract": "5.5.5",
+  "date": "2026-12-31"
+}

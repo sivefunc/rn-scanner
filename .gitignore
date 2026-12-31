@@ -14,5 +14,8 @@ packages/rn-scanner/wasm/*
 # Working notes of local agent tooling; never part of the repository.
 .superpowers/
 
+# Other people's photos for the benchmark, downloaded by `bun run bench:fetch`: never committed.
+tools/benchmark/pictures/
+
 # ONNX Runtime for iOS, downloaded and extracted by RnScanner.podspec (ios/onnxruntime.rb).
 packages/rn-scanner/ios/onnxruntime/

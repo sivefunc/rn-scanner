@@ -1,7 +1,7 @@
 # Benchmark
 
-Accuracy of a detector provider (a model package in `packages/models/`) on two datasets, measured
-with the library's own pipeline: the web detector's engine (`createEngine`), the C++ core built
+Accuracy of the detector providers (the model packages in `packages/models/`), measured with the
+library's own pipeline: the web detector's engine (`createEngine`), the C++ core built
 to WebAssembly, and the model in `onnxruntime-web` on its wasm backend with one thread. Each
 frame is detected whole, as `detectImage` does without a crop. Native platforms run the same core
 and the same model, so the accuracy holds for `detectImage` on them too. Live camera frames can
@@ -22,7 +22,60 @@ bun run wasm:build                                     # the core, packages/rn-s
 (cd packages/models/docaligner-fastvit-t8 && bun run fetch)   # the model, sha256 checked
 ```
 
-## Commands
+## Standard run
+
+```sh
+bun run bench:fetch                                            # only downloads the 1,000 pictures
+bun run bench                                                  # every fetched model on them
+bun run bench --provider packages/models/docaligner-fastvit-t8 # one model
+bun run bench --set rwmd                                       # one set only: prints, saves nothing
+bun run bench --full                                           # every picture of the sets
+```
+
+The same 1,000 pictures for every model: a fixed part of five public photo sets and of the synthetic
+set. Its results order the models in [docs/PROVIDERS.md](../../docs/PROVIDERS.md).
+
+| `--set`           | Pictures | With `--full` | What they measure                                              |
+| ----------------- | -------- | ------------- | -------------------------------------------------------------- |
+| `rwmd`            | 350      | 633           | Pages right on real phone photos, hard ones. Orders the models |
+| `midv2020`        | 100      | 1,000         | Pages right on invented identity cards and passports           |
+| `smartdoc15-ch1`  | 100      | 24,889        | Pages right on the set most papers use                         |
+| `smartdoc15-ch2`  | 100      | 8,470         | Pages that can be read once straightened                       |
+| `open-images`     | 100      | 100           | False positives: photos with no document                       |
+| `synthetic`       | 200      | 1,000         | Pages right with controlled size, light and blur               |
+| `synthetic-empty` | 50       | 200           | False positives on drawn backgrounds                           |
+
+- **Which pictures** is fixed by a rule, not by hand (`src/standard.test.ts` checks it):
+  RWMD-Extended's 350 file names with the lowest sha256 of its test part, photos 05 to 95 in steps of
+  ten of each MIDV-2020 document, the middle row of each hundredth of SmartDoc's test parts, one
+  synthetic page in five and one empty scene in four. Open Images: of its validation photos labeled
+  with a table, desk or floor and without people, paper or screens, the 120 with the lowest sha256 of
+  their id were looked at one by one, two that showed a document were left out, and 100 were kept.
+- **Why 350** real photos: with 10, two models 7 points apart come out in the right order about half of
+  the time; with 350, almost always, and a score's margin is about 5 points.
+- **`pictures.csv`** has each picture's name, the bytes of its archive it is in, and its sha256 (for
+  SmartDoc also that of its corners and text), so only those bytes are downloaded and a source that
+  changes fails instead of giving another score. No picture and no annotation is in this repository:
+  some photos show other people's papers. Licenses and links are in `src/sources.ts` and in the
+  providers page.
+  Papers to cite: RWMD-Extended (doi:10.21227/zfff-af08), MIDV-2020 (arXiv:2107.00396), SmartDoc 2015
+  (below; challenge 2, doi:10.5281/zenodo.2572929), Open Images (arXiv:1811.00982).
+- **Downloads** go to `tools/benchmark/pictures/` (git-ignored) and stay there; `$RNSCANNER_BENCH_DIR`
+  names another folder, for one copy shared between checkouts. The standard run takes 0.75 GB, about 7
+  minutes the first time (the hosts limit how fast they serve). `--full` takes about 9.4 GB:
+  RWMD-Extended 0.65, MIDV-2020 4.0, SmartDoc challenge 1 2.9 and challenge 2 1.8. SmartDoc's rows
+  outside the standard run have no checksum, and Hugging Face serves them for hours.
+- **None of this reaches an app that installs the library**: the benchmark is a private workspace, and
+  the published package holds only the files its `package.json` lists (`src/standard.test.ts` checks it).
+- **A page is right** when its JI is 0.9 or more. **Readable** means a character error rate of 5 % or
+  less, by Tesseract, which has to be installed (`brew install tesseract`); its version is in the
+  results, and only results of one version compare.
+- Photos are turned by their EXIF orientation, and one over 1,920 px is averaged down by a whole factor.
+- The work is shared over several processes (`--jobs`, by default the processors but four, eight at
+  most). It writes `results/<provider>-standard.json` (`-full` with `--full`) and every score of the
+  run to `standard.csv` in the pictures' folder. Then run `bun run providers:report`.
+
+## One dataset
 
 ```sh
 # SmartDoc 2015 Challenge 1: every frame, or one in N of each clip.
@@ -61,7 +114,8 @@ Outputs:
 The tests (`bun test tools/benchmark`) cover the metrics, the SmartDoc parser, the synthetic
 scenes, the `sizes` and `cut` scenes, `model:check`'s verdicts and that `docs/PROVIDERS.md` is up to
 date; they do not need the dataset. One `model:check` test runs T8
-and is skipped without the model file and `bun run wasm:build`.
+and is skipped without the model file and `bun run wasm:build`. `src/standard.test.ts` covers the standard
+run: which pictures it takes, image decoding, the reading error and the ranks.
 
 `bun run model:fetch <model package>` and `bun run model:check <model package>` (`src/fetch.ts`,
 `src/check.ts`) download a model and check a model package; see
