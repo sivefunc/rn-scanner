@@ -399,7 +399,8 @@ The API is the one of iOS and Android, with these differences:
 
 A capture takes a photo of `photoSize`, as on iOS and Android, with the browser's `takePhoto()`: Chrome
 and Samsung Internet on Android, and Safari since 18.4. Chrome on Android stops the video while it
-takes one.
+takes one. On a budget Android phone (SM-A075M) the photo is 1920x2560 and takes about 1.1 s, with the
+video stopped as long; the whole capture takes 2.1 to 3.7 s, against 0.95 s in the app.
 
 Otherwise the photo is the frame the video showed at the capture: in a browser without `takePhoto()`
 (Firefox, older Safari), for which `DocumentScannerView` asks the camera for 1920x1440 instead of
