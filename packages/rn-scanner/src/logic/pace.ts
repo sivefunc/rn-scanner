@@ -17,13 +17,11 @@ export interface Pace {
    * earlier interval yet, the floor.
    */
   observe(tMs: number): number
-  /** Forgets the intervals. */
-  reset(): void
 }
 
 /** Creates a {@link Pace} whose grace period is never below `floorMs`. */
 export function createPace(floorMs: number): Pace {
-  let gaps: number[] = []
+  const gaps: number[] = []
   let last: number | null = null
   return {
     observe(tMs) {
@@ -35,10 +33,6 @@ export function createPace(floorMs: number): Pace {
       }
       last = tMs
       return Math.max(floorMs, GRACE_FACTOR * median)
-    },
-    reset() {
-      gaps = []
-      last = null
     },
   }
 }

@@ -16,8 +16,7 @@ import {
 // Not exported by the package: the scanner's decisions and the results as they arrive, to time them.
 import { subscribeToResults } from 'rn-scanner/src/resultListeners'
 import { createScanner } from 'rn-scanner/src/scanner'
-import { assetPath } from './assets'
-import { type ModelChoice, MODELS } from './models'
+import { type ModelChoice, MODELS, useModelPath } from './models'
 import {
   benchLine,
   type P,
@@ -222,9 +221,9 @@ function usePerfRun(
 const ms = (n: number) => `${n.toFixed(1)} ms`
 const pp = (p: P | undefined) => (p ? `${p.p50.toFixed(1)}/${p.p95.toFixed(1)}` : '')
 
-/** Memory is read by the host over adb on Android (device.ts); a page cannot read its own. */
+/** The host reads memory over adb, on Android only (device.ts); the app measures none. */
 const MEMORY_NOTE =
-  Platform.OS === 'web' ? 'memory: not measured' : 'memory: read over adb by the host script'
+  Platform.OS === 'android' ? 'memory: read over adb by the host script' : 'memory: not measured'
 
 function LiveCamera({ choice, modelPath }: { choice: ModelChoice; modelPath: string }) {
   const { detector, frameOutput, result, error } = useDocumentDetector({
@@ -301,24 +300,7 @@ function ModelSwitch({ index, onSelect }: { index: number; onSelect: (i: number)
 export function LiveDebugScreen() {
   const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission()
   const [index, setIndex] = useState(0)
-  // The path with the index it belongs to: right after a switch, the render before the new path
-  // arrives must not configure the new manifest with the previous model's file.
-  const [model, setModel] = useState<{ index: number; path: string } | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const choice = MODELS[index] as ModelChoice
-
-  useEffect(() => {
-    let current = true
-    setError(null)
-    assetPath(choice.model).then(
-      (path) => current && setModel({ index, path }),
-      (e: unknown) => current && setError(String(e)),
-    )
-    return () => {
-      current = false
-    }
-  }, [choice, index])
-  const modelPath = model?.index === index ? model.path : null
+  const { choice, path: modelPath, error } = useModelPath(index)
 
   if (!hasPermission) {
     return canRequestPermission ? (

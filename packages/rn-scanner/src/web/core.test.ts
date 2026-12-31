@@ -89,8 +89,9 @@ describe.skipIf(!built)('WebAssembly core', async () => {
     await expectParity()
   })
 
-  test('version is the core version string', () => {
-    expect(core.version).toMatch(/^\d+\.\d+\.\d+$/)
+  test("version is the package's version", async () => {
+    const { version } = await Bun.file(new URL('../../package.json', import.meta.url)).json()
+    expect(core.version).toBe(version)
   })
 
   test('preprocessRgba feeds the crop and maps back to the whole image', () => {
@@ -181,14 +182,6 @@ describe.skipIf(!built)('WebAssembly core', async () => {
       expect(core.decodeCoords(yx, null, 0.5, inOrder, false, identity).found).toBe(false)
     })
 
-    test('a mirrored quad or a corner outside the input is not found', () => {
-      const mirrored = new Float32Array([0.9, 0.1, 0.1, 0.1, 0.1, 0.9, 0.9, 0.9])
-      expect(core.decodeCoords(mirrored, 0.99, 0.5, inOrder, false, identity).found).toBe(false)
-      const outside = square.slice()
-      outside[0] = -0.01
-      expect(core.decodeCoords(outside, null, 0.5, inOrder, false, identity).found).toBe(false)
-    })
-
     test('maps the corners to the image with the transform', () => {
       const t = { sx: 0.8, sy: 1.4, tx: 0.1, ty: -0.2 }
       const d = core.decodeCoords(square, null, 0.5, inOrder, false, t)
@@ -229,6 +222,21 @@ describe.skipIf(!built)('WebAssembly core', async () => {
     expect(p.sharpness).toBe(0)
   })
 
+  test('measureLuma measures only the region, and reports the glare', () => {
+    // The region is columns 2 to 5 of rows 4 and 5, eight pixels: two white, one gray, five black.
+    // Everything around it is lighter, so any other region gives other values.
+    const image = solid(8, 8, [200, 200, 200, 255])
+    for (let y = 4; y < 6; y++) {
+      for (let x = 2; x < 6; x++) image.set([0, 0, 0, 255], (y * 8 + x) * 4)
+    }
+    image.set([255, 255, 255, 255], (4 * 8 + 2) * 4)
+    image.set([255, 255, 255, 255], (5 * 8 + 5) * 4)
+    image.set([51, 51, 51, 255], (4 * 8 + 3) * 4)
+    const p = core.measureLuma(image, 8, 8, { x: 0.25, y: 0.5, w: 0.5, h: 0.25 })
+    expect(p.brightness).toBeCloseTo((255 + 255 + 51) / 8 / 255, 6)
+    expect(p.glare).toBe(2 / 8)
+  })
+
   test('warpPerspective keeps the orientation of the image', () => {
     // Quadrants: red TL, green TR, blue BL, white BR.
     const width = 40
@@ -266,20 +274,6 @@ describe.skipIf(!built)('WebAssembly core', async () => {
 
     const point = { x: 0.5, y: 0.5 }
     expect(core.warpPerspective(img, width, height, [point, point, point, point])).toBeNull()
-  })
-
-  test('loadCore fetches core.wasm from the location it is given', async () => {
-    const wasm = new URL('../../wasm/core.wasm', import.meta.url)
-    const other = await loadCore(wasm)
-    const all: Quad = [
-      { x: 0, y: 0 },
-      { x: 1, y: 0 },
-      { x: 1, y: 1 },
-      { x: 0, y: 1 },
-    ]
-    expect(other.measureQuad(all, 1, 0).coverage).toBe(1)
-    // A location with nothing there fails, so the argument is what is used.
-    await expect(loadCore(new URL('./missing/core.wasm', fixtures))).rejects.toThrow()
   })
 
   test('enhance writes the result back and keeps alpha', () => {

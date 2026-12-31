@@ -50,3 +50,20 @@ test('benchLine stays under 1,000 characters', () => {
   expect(line.startsWith('RNSCANNER_BENCH {')).toBe(true)
   expect(line.length).toBeLessThan(1000)
 })
+
+test('benchLine gives the host script its fields, to 0.01, and null without samples', () => {
+  const read = (line: string) => JSON.parse(line.slice('RNSCANNER_BENCH '.length))
+  // Three results in 7 s are 0.4285... a second, one with a page is 0.333... Nearest rank of three:
+  // p50 is the second value, p95 the third.
+  const samples = [sample(1.236), sample(1.236), sample(2.344)]
+  const told = read(benchLine(summarize(samples, 7000, 1), 'a-model', 'android'))
+  expect(told).toMatchObject({
+    provider: 'a-model',
+    platform: 'android',
+    detectionsPerS: 0.43,
+    foundShare: 0.33,
+    cameraMs: { p50: 1.24, p95: 2.34 },
+    drawMs: { p50: 1.24, p95: 2.34 },
+  })
+  expect(read(benchLine(summarize([], 7000, 0), 'a-model', 'web')).cameraMs).toBeNull()
+})

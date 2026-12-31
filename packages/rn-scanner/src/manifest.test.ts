@@ -92,6 +92,9 @@ describe('parseManifest', () => {
 
   test('a heatmap model needs decoder.threshold', () => {
     expect(fieldOf(() => parseManifest(without('decoder')))).toBe('decoder')
+    for (const bad of [without('decoder.threshold'), withField('decoder.threshold', 1.5)]) {
+      expect(fieldOf(() => parseManifest(bad))).toBe('decoder.threshold')
+    }
   })
 
   describe('coords output', () => {

@@ -85,7 +85,7 @@ export interface InputTransform {
   readonly ty: number
 }
 
-/** A document found in the corner heatmaps of a model. */
+/** A document decoded from a model's output (corner heatmaps or coordinates). */
 export interface Detection {
   /**
    * True when the model's score reached the threshold and the corners form a valid quad (convex,

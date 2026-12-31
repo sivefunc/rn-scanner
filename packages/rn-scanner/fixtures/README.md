@@ -26,8 +26,8 @@ differs from the JPEG's by more than the extension because an Android release bu
 images into resources named without it, and two files with one name fail the build.
 
 The example app's self-test runs the native `detectImage` on the PNG and passes when every
-coordinate is within 1e-3 of the expected values; the end-to-end test checks that the web pipeline
-still finds them. The PNG exists because JPEG decoders differ: on this photo jpeg-js and Android's
+coordinate is within 1e-3 of the expected values; the web engine test (`src/web/engine.test.ts`) checks
+that the web pipeline still finds them, within 1e-4. The PNG exists because JPEG decoders differ: on this photo jpeg-js and Android's
 libjpeg-turbo differ by up to 69 levels per channel, which moves the bottom-right corner by 7e-3,
 while the same pixels give the same corners on both platforms.
 

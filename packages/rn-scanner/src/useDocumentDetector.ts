@@ -12,7 +12,8 @@ import { createDocumentDetector } from './detector'
 import { type DetectorOptions, detectorFallback, detectorModel } from './detectorModel'
 import type { ModelManifest } from './manifest'
 import { subscribeToResults } from './resultListeners'
-import type { DocumentDetector, FrameResult } from './specs/DocumentDetector.nitro'
+import type { DocumentDetector } from './specs/DocumentDetector.nitro'
+import type { FrameResult } from './types'
 
 /**
  * Frame output options. A module constant: VisionCamera rebuilds the camera session when an
@@ -65,7 +66,7 @@ export function useDocumentDetector({
 }: UseDocumentDetectorOptions): DocumentDetectorState {
   const detector = useMemo(() => createDocumentDetector(), [])
   const start = useCallback(() => {
-    const options = { ...(threads ? { threads } : {}), ...(coreML ? { coreML } : {}) }
+    const options = { ...(threads === undefined ? {} : { threads }), ...(coreML ? { coreML } : {}) }
     return detector.configure(
       detectorModel(manifest, options),
       modelPath,

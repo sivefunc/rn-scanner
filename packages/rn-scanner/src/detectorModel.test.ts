@@ -13,6 +13,13 @@ test('CoreML is off unless asked for', () => {
   expect(detectorModel(manifest, { coreML: true }).coreML).toBe(true)
 })
 
+// The native detector refuses these; ONNX Runtime Web would read 0 as "as many as it likes".
+test('threads must be a whole number of at least 1', () => {
+  for (const threads of [0, -1, 1.5, Number.NaN]) {
+    expect(() => detectorModel(manifest, { threads })).toThrow(RangeError)
+  }
+})
+
 // Nothing on screen would show it: the other models are slower with CoreML, or refused by it.
 test('the fallback model keeps the threads and never uses CoreML', () => {
   const fallback = detectorFallback(

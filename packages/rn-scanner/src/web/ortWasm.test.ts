@@ -1,5 +1,5 @@
 /// <reference types="bun" />
-import { expect, test } from 'bun:test'
+import { expect, spyOn, test } from 'bun:test'
 import { compileWasm, startFromModule } from './ortWasm'
 
 // The smallest WebAssembly module: the magic number and the version.
@@ -14,9 +14,17 @@ async function compiled(body: Uint8Array<ArrayBuffer>, type: string, status = 20
   return await compileWasm(server.url.href, signal)
 }
 
-test('compiles the file whatever MIME type the server gives it', async () => {
-  expect(await compiled(EMPTY, 'application/wasm')).toBeInstanceOf(WebAssembly.Module)
-  expect(await compiled(EMPTY, 'application/octet-stream')).toBeInstanceOf(WebAssembly.Module)
+test('compiles the file whatever MIME type the server gives it, streaming when it can', async () => {
+  // Only the streaming compilation lets Chrome keep the compiled code: losing it breaks nothing else.
+  const streaming = spyOn(WebAssembly, 'compileStreaming')
+  try {
+    expect(await compiled(EMPTY, 'application/octet-stream')).toBeInstanceOf(WebAssembly.Module)
+    expect(streaming).toHaveBeenCalledTimes(0)
+    expect(await compiled(EMPTY, 'application/wasm')).toBeInstanceOf(WebAssembly.Module)
+    expect(streaming).toHaveBeenCalledTimes(1)
+  } finally {
+    streaming.mockRestore()
+  }
 })
 
 test('a file that is not there says so', async () => {

@@ -81,14 +81,27 @@ describe('createCaptureRunner', () => {
 
   test('a manual capture in flight: the automatic one is abandoned, not handed its page', async () => {
     const f = runner()
-    const manual = f.r.capture()
-    expect(f.r.capture()).toBe(manual)
+    let taken = 0
+    const manual = f.r.capture(() => taken++)
+    const again = f.r.capture(() => taken++)
+    expect(f.takes).toHaveLength(1)
     const auto = f.r.request()
     f.flush()
     expect(await outcome(auto)).toBe('rejected')
     f.takes[0]?.resolve('page 1')
-    expect(await manual).toBe('page 1')
+    expect(await Promise.all([manual, again])).toEqual(['page 1', 'page 1'])
+    expect(taken).toBe(2)
     expect(f.pages).toEqual([])
+  })
+
+  test('re-armed during a manual capture: its page arrives, but does not count as taken', async () => {
+    const f = runner()
+    let taken = 0
+    const manual = f.r.capture(() => taken++)
+    f.r.abandon()
+    f.takes[0]?.resolve('page 1')
+    expect(await manual).toBe('page 1')
+    expect(taken).toBe(0)
   })
 
   test('abandon drops a queued capture before it starts', async () => {

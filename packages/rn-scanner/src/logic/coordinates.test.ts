@@ -69,7 +69,7 @@ describe('visibleRegion', () => {
   const tall = { width: 9, height: 16 }
 
   test('cover crops the sides: scale 4, the frame is 12 wide in a 9 wide view', () => {
-    const r = visibleRegion(portrait, tall, 'cover', false)
+    const r = visibleRegion(portrait, tall, 'cover')
     expect(r.x).toBeCloseTo(0.125, 9)
     expect(r.w).toBeCloseTo(0.75, 9)
     expect(r.y).toBeCloseTo(0, 9)
@@ -77,12 +77,12 @@ describe('visibleRegion', () => {
   })
 
   test('contain shows the whole frame', () => {
-    const r = visibleRegion(portrait, tall, 'contain', false)
+    const r = visibleRegion(portrait, tall, 'contain')
     expect(r).toEqual({ x: 0, y: 0, w: 1, h: 1 })
   })
 
   test('cover in a view of the frame aspect shows the whole frame', () => {
-    const r = visibleRegion(portrait, { width: 300, height: 400 }, 'cover', false)
+    const r = visibleRegion(portrait, { width: 300, height: 400 }, 'cover')
     expect(r.x).toBeCloseTo(0, 9)
     expect(r.w).toBeCloseTo(1, 9)
     expect(r.h).toBeCloseTo(1, 9)
@@ -90,16 +90,10 @@ describe('visibleRegion', () => {
 
   test('cover crops the top and bottom of a frame wider than the view is tall', () => {
     // 4:3 frame in a 4:2 view: scale 1, the frame is 3 tall in a 2 tall view.
-    const r = visibleRegion({ width: 4, height: 3 }, { width: 4, height: 2 }, 'cover', false)
+    const r = visibleRegion({ width: 4, height: 3 }, { width: 4, height: 2 }, 'cover')
     expect(r.y).toBeCloseTo(1 / 6, 9)
     expect(r.h).toBeCloseTo(2 / 3, 9)
     expect(r.w).toBeCloseTo(1, 9)
-  })
-
-  test('a mirrored preview crops the same amount', () => {
-    const r = visibleRegion(portrait, tall, 'cover', true)
-    expect(r.x).toBeCloseTo(0.125, 9)
-    expect(r.w).toBeCloseTo(0.75, 9)
   })
 })
 
@@ -176,7 +170,7 @@ describe('a preview stream with another aspect ratio than the frame', () => {
   })
 
   test('the visible region in a wide view: all the width, the middle of the height', () => {
-    const r = visibleRegion(frame916, { width: 400, height: 500 }, 'cover', false, preview43)
+    const r = visibleRegion(frame916, { width: 400, height: 500 }, 'cover', preview43)
     // y from 16.67 / 533.33 = 1/32 to (500 + 16.67) / 533.33 = 31/32.
     expect(r.x).toBeCloseTo(0, 9)
     expect(r.w).toBeCloseTo(1, 9)

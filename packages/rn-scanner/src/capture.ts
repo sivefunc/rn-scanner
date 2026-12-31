@@ -3,15 +3,8 @@
 import { Platform } from 'react-native'
 import { type Image, Images } from 'react-native-nitro-image'
 import { type CameraPhotoOutput, CommonResolutions, type Photo } from 'react-native-vision-camera'
-import { DEFAULT_REDETECT_MARGIN, findPageQuad, frameQuadToPhoto, type Size } from './logic'
-import {
-  addTimings,
-  type CaptureOptions,
-  type CaptureSettings,
-  NO_DETECTION,
-  type Page,
-  pageDetectorId,
-} from './page'
+import type { Size } from './logic'
+import { type CaptureOptions, type CaptureSettings, findPage, type Page } from './page'
 import type { DocumentDetector } from './specs/DocumentDetector.nitro'
 
 /** What capture needs of a detector: still images and the warp (`DocumentDetector`, `AppleVisionDetector`). */
@@ -70,21 +63,8 @@ export async function pageFromImage(
 ): Promise<Page> {
   const started = performance.now()
   const size = { width: image.width, height: image.height }
-  const live = options.live ? frameQuadToPhoto(options.live.quad, options.live.frame, size) : null
-  // Whether the detection that gave the quad came from the fallback model.
-  let byFallback = false
-  let find = NO_DETECTION
-  const { quad, source } = await findPageQuad(
-    options.redetect ?? 'around-live',
-    options.margin ?? DEFAULT_REDETECT_MARGIN,
-    live,
-    async (crop) => {
-      const r = await detector.detectImage(image, crop)
-      find = addTimings(find, r.timings)
-      if (r.error) throw new Error(r.error)
-      if (r.found) byFallback = r.fallback
-      return r.found ? r.quad : null
-    },
+  const { find, ...found } = await findPage(size, options, (crop) =>
+    detector.detectImage(image, crop),
   )
   // Both awaited even when one fails: the caller may dispose `image` once this settles, and the
   // other still reads its pixels.
@@ -93,7 +73,7 @@ export async function pageFromImage(
     image
       .saveToTemporaryFileAsync('jpg', JPEG_QUALITY)
       .then((path) => ({ path, ms: performance.now() - saving })),
-    detector.warpImage(image, quad, options.filter).then(async (warped) => {
+    detector.warpImage(image, found.quad, options.filter).then(async (warped) => {
       const { buffer, width, height, timings } = warped
       const start = performance.now()
       const page = await Images.loadFromRawPixelDataAsync({
@@ -115,10 +95,8 @@ export async function pageFromImage(
   return {
     originalUri: `file://${original.value.path}`,
     croppedUri: `file://${cropped.value.path}`,
-    quad,
+    ...found,
     filter: options.filter,
-    detectorId: pageDetectorId(options, source, byFallback),
-    quadSource: source,
     timings: {
       photoMs: 0,
       decodeMs: 0,

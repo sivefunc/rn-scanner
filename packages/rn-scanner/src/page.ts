@@ -1,7 +1,14 @@
 // What a capture produces and how it is configured, on every platform.
 
-import type { QuadSource, RedetectMode, Size } from './logic'
-import type { DetectionTimings, PageFilter, Quad, WarpTimings } from './types'
+import {
+  DEFAULT_REDETECT_MARGIN,
+  findPageQuad,
+  frameQuadToPhoto,
+  type QuadSource,
+  type RedetectMode,
+  type Size,
+} from './logic'
+import type { DetectionTimings, FrameResult, PageFilter, Quad, Rect, WarpTimings } from './types'
 
 /**
  * How long each step of a capture took, in milliseconds. The whole photo is saved while the page is
@@ -39,7 +46,7 @@ export const NO_DETECTION: DetectionTimings = {
 }
 
 /** Two detections, one after the other, added up; `startMs` is the first one's. */
-export function addTimings(a: DetectionTimings, b: DetectionTimings): DetectionTimings {
+function addTimings(a: DetectionTimings, b: DetectionTimings): DetectionTimings {
   return {
     startMs: a.startMs || b.startMs,
     copyMs: a.copyMs + b.copyMs,
@@ -146,4 +153,38 @@ export function pageDetectorId(
   return fromFallback && options.fallbackDetectorId
     ? options.fallbackDetectorId
     : options.detectorId
+}
+
+/**
+ * Finds the page on a photo, by `options.redetect`, falling back to `options.live` and then to the
+ * whole photo (see `findPageQuad`).
+ *
+ * @param size   Size in pixels of the upright photo.
+ * @param detect Runs the detector on the photo, or on the part `crop` of it.
+ * @returns The page's quad, what gave it, the `Page.detectorId` it gets, and the time of every
+ *   search added up.
+ * @throws (rejects) when the detector fails and there is no live quad.
+ */
+export async function findPage(
+  size: Size,
+  options: CaptureOptions,
+  detect: (crop?: Rect) => Promise<FrameResult>,
+): Promise<{ quad: Quad; quadSource: QuadSource; detectorId: string; find: DetectionTimings }> {
+  const live = options.live ? frameQuadToPhoto(options.live.quad, options.live.frame, size) : null
+  // Whether the detection that gave the quad came from the fallback model.
+  let byFallback = false
+  let find = NO_DETECTION
+  const { quad, source } = await findPageQuad(
+    options.redetect ?? 'around-live',
+    options.margin ?? DEFAULT_REDETECT_MARGIN,
+    live,
+    async (crop) => {
+      const r = await detect(crop)
+      find = addTimings(find, r.timings)
+      if (r.error) throw new Error(r.error)
+      if (r.found) byFallback = r.fallback
+      return r.found ? r.quad : null
+    },
+  )
+  return { quad, quadSource: source, detectorId: pageDetectorId(options, source, byFallback), find }
 }

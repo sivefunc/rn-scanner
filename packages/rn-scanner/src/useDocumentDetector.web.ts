@@ -98,7 +98,7 @@ export function useDocumentDetector({
       // Not after cleanup: `release` has run by then, and configuring would start a new worker.
       .then(() => {
         if (!active) return undefined
-        const options = { threads: threads || WEB_DEFAULT_THREADS }
+        const options = { threads: threads ?? WEB_DEFAULT_THREADS }
         return detector.configure(
           detectorModel(manifest, options),
           modelPath,

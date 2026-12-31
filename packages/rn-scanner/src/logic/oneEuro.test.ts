@@ -21,9 +21,9 @@ describe('createOneEuro', () => {
     expect(v).toBeGreaterThan(0.8)
   })
 
-  test('a repeated timestamp does not divide by zero', () => {
+  test('a sample with a repeated timestamp is ignored', () => {
     const f = createOneEuro()
     f(0.2, 100)
-    expect(Number.isFinite(f(0.9, 100))).toBe(true)
+    expect(f(0.9, 100)).toBe(0.2)
   })
 })

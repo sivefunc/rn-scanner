@@ -40,9 +40,8 @@ export interface DocumentScanner {
  * The scanner state for a detector's camera frames: where the document is, how steady, what to
  * tell the user, and auto-capture. Results arrive at the detection rate and each one re-renders
  * the component. Pass the `detector` of `useDocumentDetector` (any number of hooks may share
- * it). Keep `options.quality`, when it is an object, and `options.view` stable (a module
- * constant or `useMemo`) if re-rendering must not repeat work; the scanner reads the latest
- * options on every result, so changing them is cheap and takes effect at the next one.
+ * it). The scanner reads the latest options on every result, so changing them is cheap and takes
+ * effect at the next one.
  */
 export function useDocumentScanner(
   detector: ScannerDetector,

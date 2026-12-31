@@ -121,27 +121,16 @@ export function viewToFrame(
  * The part of the upright frame that the view shows, normalized 0..1 (what
  * `DocumentDetector.setVisibleRegion` takes). `cover` crops the frame's overflow, so the region
  * is smaller than the frame in one direction; `contain` shows all of it. Same arguments as
- * {@link viewToFrame}, `preview` included; `mirrored` makes no difference to the size, only to
- * which side is cut.
+ * {@link viewToFrame}, `preview` included, but `mirrored`: the crop is centered, so a mirrored
+ * preview shows the same part.
  */
-export function visibleRegion(
-  frame: Size,
-  view: Size,
-  mode: FitMode,
-  mirrored: boolean,
-  preview?: Size,
-): Rect {
-  const a = viewToFrame({ x: 0, y: 0 }, frame, view, mode, mirrored, preview)
-  const b = viewToFrame({ x: view.width, y: view.height }, frame, view, mode, mirrored, preview)
+export function visibleRegion(frame: Size, view: Size, mode: FitMode, preview?: Size): Rect {
+  const a = viewToFrame({ x: 0, y: 0 }, frame, view, mode, false, preview)
+  const b = viewToFrame({ x: view.width, y: view.height }, frame, view, mode, false, preview)
   const clamp = (v: number) => Math.min(1, Math.max(0, v))
-  const x0 = clamp(Math.min(a.x, b.x))
-  const y0 = clamp(Math.min(a.y, b.y))
-  return {
-    x: x0,
-    y: y0,
-    w: clamp(Math.max(a.x, b.x)) - x0,
-    h: clamp(Math.max(a.y, b.y)) - y0,
-  }
+  const x = clamp(a.x)
+  const y = clamp(a.y)
+  return { x, y, w: clamp(b.x) - x, h: clamp(b.y) - y }
 }
 
 /**

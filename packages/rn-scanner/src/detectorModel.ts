@@ -73,19 +73,25 @@ export interface DetectorOptions {
 /**
  * What a detector needs from a model manifest, validated again with `parseManifest`.
  *
- * @throws ManifestError for an invalid manifest.
+ * @throws ManifestError for an invalid manifest; RangeError when `threads` is not a whole number of
+ *         at least 1.
  */
 export function detectorModel(
   manifest: ModelManifest,
   options: DetectorOptions = {},
 ): DetectorModel {
   const { input, output, decoder } = parseManifest(manifest)
+  const threads = options.threads ?? 2
+  // Checked here for every platform: ONNX Runtime Web reads 0 as "as many as it likes".
+  if (!Number.isInteger(threads) || threads < 1) {
+    throw new RangeError(`threads must be a whole number of at least 1, got ${threads}`)
+  }
   const common = {
     input,
     inputName: input.name,
     outputKind: output.kind,
     outputName: output.name,
-    threads: options.threads ?? 2,
+    threads,
     coreML: options.coreML ?? false,
     cropToVisibleRegion: input.crop === 'visible-preview',
   }

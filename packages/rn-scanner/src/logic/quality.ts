@@ -29,16 +29,13 @@ export interface QualityThresholds {
  * is the benchmark's `sizes` dataset: tools/benchmark/results/<model>-sizes.json, shown in
  * docs/PROVIDERS.md ("Large pages").
  */
-export const MAX_COVERAGE = 0.6
+const MAX_COVERAGE = 0.6
 
 /**
  * Thresholds per preset. Starting points, not yet calibrated on device data, except `minCoverage`
  * of `balanced` and `permissive`. The other values in tools/benchmark/results/calibration.json
  * (`maxCoverage`, `maxAngleDevDeg`, `minBrightness`, `minSharpness`) are not adopted: its synthetic
  * set has too few close or tilted pages for them. Glare is in neither of its datasets.
- *
- * `maxCoverage` is one limit for every preset and every model, `MAX_COVERAGE` (maintainer
- * decision, 2026-12-02).
  */
 export const QUALITY_PRESETS: Record<QualityPreset, QualityThresholds> = {
   balanced: {
@@ -106,11 +103,9 @@ function atMost(v: number, max: number): number {
  */
 export function checkQuality(m: QuadMetrics, p: Photometrics, t: QualityThresholds): QualityChecks {
   const coverage =
-    m.coverage >= t.minCoverage && m.coverage <= t.maxCoverage
-      ? 1
-      : m.coverage < t.minCoverage
-        ? atLeast(m.coverage, t.minCoverage)
-        : clamp01((1 - m.coverage) / (1 - t.maxCoverage))
+    m.coverage <= t.maxCoverage
+      ? atLeast(m.coverage, t.minCoverage)
+      : clamp01((1 - m.coverage) / (1 - t.maxCoverage))
   return {
     coverage,
     angle: atMost(m.maxAngleDevDeg, t.maxAngleDevDeg),

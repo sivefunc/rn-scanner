@@ -19,7 +19,7 @@ import {
 import { capturePage, pageFromImage, photoResolution } from './capture'
 import { createDocumentDetector } from './detector'
 import { detectorFallback, detectorModel } from './detectorModel'
-import { createRefocus, visibleRegion } from './logic'
+import { createRefocus } from './logic'
 import type { ModelManifest } from './manifest'
 import type { CaptureOptions } from './page'
 import { createAppleVisionDetector, DEFAULT_MIN_CONFIDENCE } from './providers/appleVision'
@@ -28,11 +28,11 @@ import {
   containerStyle,
   renderOverlayOf,
   type ScannerViewProps,
+  useReplayScanner,
   useScannerCore,
   useViewSize,
 } from './scannerView'
 import { useFrameDetector } from './useDocumentDetector'
-import { useReplaySource } from './useReplaySource'
 
 export type { DocumentScannerViewRef } from './scannerView'
 
@@ -61,7 +61,7 @@ function useViewDetector(props: DocumentScannerViewProps) {
   )
   const start = useCallback(() => {
     if (pair.vision) return pair.detector.start(DEFAULT_MIN_CONFIDENCE)
-    const options = { coreML, ...(threads ? { threads } : {}) }
+    const options = { coreML, ...(threads === undefined ? {} : { threads }) }
     // Set whenever `provider` is the model's (ModelDetectorProps).
     return pair.detector.configure(
       detectorModel(manifest as ModelManifest, options),
@@ -180,49 +180,13 @@ function CameraScanner(props: DocumentScannerViewProps) {
 
 /** No camera: the replay image on show is the preview, and the photo. */
 function ReplayScanner(props: DocumentScannerViewProps & { replay: readonly Image[] }) {
-  const { replay, isActive = true, onError, style } = props
-  const { detector, result, error } = useViewDetector(props)
-  const { size, onLayout } = useViewSize()
-  // Paused (for example while the app shows a page): no images, so nothing is detected.
-  const current = useReplaySource(detector, isActive ? replay : NO_IMAGES, {
-    onError,
-    // What the view shows of an image (`cover` crops the overflow): a page must fit in it.
-    visibleRegion: (image) =>
-      size.width > 0 && size.height > 0
-        ? visibleRegion(image, size, 'cover', false, image)
-        : undefined,
-  })
-  const currentRef = useRef(current)
-  currentRef.current = current
-  // The image is its own preview: the frame and the preview have the same field.
-  const preview = useMemo(
-    () => (current ? { width: current.width, height: current.height } : undefined),
-    [current],
-  )
-  const takePage = useCallback(
-    (options: CaptureOptions) => {
-      const image = currentRef.current
-      return image
-        ? pageFromImage(image, detector, options)
-        : Promise.reject(new Error('no replay image has been shown yet'))
-    },
-    [detector],
-  )
-  const state = useScannerCore(
+  const { current, state, onLayout } = useReplayScanner(
     props,
-    {
-      detector,
-      result,
-      error,
-      preview,
-      takePage,
-      setTorch: NO_TORCH,
-    },
-    size,
+    useViewDetector(props),
+    pageFromImage,
   )
-
   return (
-    <View style={[containerStyle, style]} onLayout={onLayout}>
+    <View style={[containerStyle, props.style]} onLayout={onLayout}>
       {current ? (
         <NativeNitroImage style={StyleSheet.absoluteFill} image={current} resizeMode="cover" />
       ) : null}
@@ -230,9 +194,6 @@ function ReplayScanner(props: DocumentScannerViewProps & { replay: readonly Imag
     </View>
   )
 }
-
-const NO_IMAGES: readonly Image[] = []
-const NO_TORCH = () => {}
 
 /**
  * A ready-made scanner view for iOS and Android: the back camera filling the view (`cover`), the

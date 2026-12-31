@@ -9,6 +9,7 @@ import {
   checkQuality,
   createAutoCapture,
   createStabilizer,
+  DEFAULT_SENSITIVITY,
   type FitMode,
   frameToView,
   type Guidance,
@@ -20,7 +21,6 @@ import {
   type Size,
   type Stabilizer,
 } from './logic'
-import { holdMsFor } from './logic/autoCapture'
 import type { Detection, Photometrics, Quad, QuadMetrics } from './types'
 
 /**
@@ -114,18 +114,6 @@ export interface ScannerOptions {
   }
 }
 
-/** Milliseconds of detections that stability is measured over, before the clamp to the hold. */
-const STABILITY_WINDOW_MS = 600
-
-/**
- * The stability window for `sensitivity`: 600 ms, and never longer than the hold. Stability is
- * judged over the window, so it covers a whole window by the time the hold has passed, and the
- * hold never rests on a stability that has seen less of the document.
- */
-export function stabilityWindowMs(sensitivity: number): number {
-  return Math.min(STABILITY_WINDOW_MS, holdMsFor(sensitivity))
-}
-
 /** The state before the first result, and after `reset`. */
 export const INITIAL_SCANNER_STATE: ScannerState = {
   quad: null,
@@ -200,18 +188,17 @@ function toView(
 /**
  * Creates the scanner: stabilizer, quality checks, guidance and auto-capture, in that order,
  * for results at any rate. The stabilizer is rebuilt when the frame's aspect ratio changes
- * (the device turned) or the sensitivity does. Results whose frame has no size (an error before
- * any pixel was read) count as finding nothing and leave the stabilizer alone.
+ * (the device turned). Results whose frame has no size (an error before any pixel was read) count
+ * as finding nothing and leave the stabilizer alone.
  */
 export function createScanner(): Scanner {
   let state = INITIAL_SCANNER_STATE
   let lastMs = Number.NEGATIVE_INFINITY
   let aspect = 0
   let stabilizer: Stabilizer | null = null
-  let sensitivity = 0.7
   // One machine for the scanner's life, so a capture that fired stays latched whatever the
   // options do meanwhile.
-  const capture: AutoCapture = createAutoCapture({ sensitivity })
+  const capture: AutoCapture = createAutoCapture()
   let options: ScannerOptions = {}
   // The ticket of the capture in progress, 0 when none. Each fire gets a new one, and `reset`
   // drops it: a capture that outlives a reset never ends the next one.
@@ -254,16 +241,11 @@ export function createScanner(): Scanner {
       // change, so the stabilizer would be stuck with it: such a result is not pushed at all.
       const sized = width > 0 && height > 0
       const frameAspect = width / height
-      const wanted = options.autoCapture?.sensitivity ?? 0.7
-      if (
-        sized &&
-        (stabilizer === null || !(Math.abs(frameAspect - aspect) <= 1e-3) || wanted !== sensitivity)
-      ) {
+      if (sized && (stabilizer === null || !(Math.abs(frameAspect - aspect) <= 1e-3))) {
         aspect = frameAspect
-        stabilizer = createStabilizer({ aspect, windowMs: stabilityWindowMs(wanted) })
+        stabilizer = createStabilizer(aspect)
       }
-      if (wanted !== sensitivity) capture.setSensitivity(wanted)
-      sensitivity = wanted
+      capture.setSensitivity(options.autoCapture?.sensitivity ?? DEFAULT_SENSITIVITY)
 
       const detection: Detection = {
         found: result.found,
@@ -292,7 +274,6 @@ export function createScanner(): Scanner {
         const q = options.quality ?? 'balanced'
         const thresholds = typeof q === 'string' ? QUALITY_PRESETS[q] : q
         const { primary, failing } = guide({
-          found: true,
           metrics: result.metrics,
           photo: result.photo,
           stability: stable.stability,

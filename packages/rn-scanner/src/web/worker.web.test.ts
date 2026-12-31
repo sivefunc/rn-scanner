@@ -2,6 +2,7 @@
 // The worker's ordering: what a model that is still downloading may hold up. The core, the engine
 // and ONNX Runtime are fakes; their own tests run the real ones.
 import { afterAll, beforeAll, expect, mock, test } from 'bun:test'
+import { NOT_LOADED } from '../resultError'
 import type { DetectorModel, FrameResult } from '../types'
 import type { WorkerMessage, WorkerRequest } from './protocol'
 
@@ -99,6 +100,15 @@ async function answer(id: number) {
   await Bun.sleep(5)
   return posted.find((m) => m.type === 'reply' && m.id === id)
 }
+
+test('an image to straighten before any model has loaded is closed, not kept', async () => {
+  let closed = 0
+  const image = { width: 1, height: 1, close: () => closed++ } as unknown as ImageBitmap
+  const corner = { x: 0, y: 0 }
+  send({ type: 'warp', id: 100, image, quad: [corner, corner, corner, corner], filter: 'color' })
+  expect(await answer(100)).toMatchObject({ error: NOT_LOADED })
+  expect(closed).toBe(1)
+})
 
 test('a model that never downloads holds up neither detection nor a later model', async () => {
   configure(1, 'a')

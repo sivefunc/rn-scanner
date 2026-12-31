@@ -48,7 +48,7 @@ export function connectScanner(
     const { view } = options()
     const region =
       view && view.width > 0 && view.height > 0
-        ? visibleRegion(result.frame, view, view.mode, result.frame.mirrored, view.preview)
+        ? visibleRegion(result.frame, view, view.mode, view.preview)
         : WHOLE_FRAME
     const applied = regions.get(detector) ?? WHOLE_FRAME
     const usable = region.w > 0 && region.h > 0
@@ -66,7 +66,6 @@ export function connectScanner(
     const { state: next, fire, ticket } = scanner.push(measured, options())
     setState(next)
     if (!fire) return
-    // Taken when `onCapture` returns or its promise resolves; failed when it throws or rejects.
     let outcome: Promise<unknown>
     try {
       outcome = Promise.resolve(options().onCapture?.())

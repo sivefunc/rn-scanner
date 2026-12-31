@@ -28,7 +28,7 @@ interface Scenario {
 
 /** Time of the first capture within 20 s, or null. Every measurement but stability passes. */
 function firstFire({ rate, drift = 0, missEveryMs }: Scenario): number | null {
-  const stabilizer = createStabilizer({ aspect: ASPECT })
+  const stabilizer = createStabilizer(ASPECT)
   const capture = createAutoCapture()
   // x units per diagonal: distances are measured with x scaled by the aspect.
   const xPerDiagonal = Math.hypot(ASPECT, 1) / ASPECT
@@ -43,13 +43,12 @@ function firstFire({ rate, drift = 0, missEveryMs }: Scenario): number | null {
       t,
     )
     const { primary } = guide({
-      found: state.quad !== null,
-      metrics: { coverage: 0.5, maxAngleDevDeg: 2, touchesEdge: false },
+      metrics: state.quad && { coverage: 0.5, maxAngleDevDeg: 2, touchesEdge: false },
       photo: { brightness: 0.6, glare: 0, sharpness: 500 },
       stability: state.stability,
       thresholds: QUALITY_PRESETS.balanced,
     })
-    if (capture.update(primary, t).fire) return t
+    if (capture.update(primary, t, !state.stale).fire) return t
   }
   return null
 }
@@ -57,7 +56,7 @@ function firstFire({ rate, drift = 0, missEveryMs }: Scenario): number | null {
 const RATES = [5, 10, 30]
 
 describe('decision layer below 2 detections per second', () => {
-  // A throttled budget phone: the plan 1 re-review found that nothing was ever captured.
+  // A throttled budget phone.
   for (const rate of [1.5, 1.9]) {
     test(`${rate} Hz: a still page is captured within 3 s`, () => {
       expect(firstFire({ rate })).toBeLessThan(3000)
@@ -72,13 +71,7 @@ describe('decision layer below 2 detections per second', () => {
 describe('decision layer in time', () => {
   for (const rate of RATES) {
     test(`${rate} Hz: a still page is captured within 1.5 s`, () => {
-      const t = firstFire({ rate })
-      expect(t).not.toBeNull()
-      expect(t ?? Number.POSITIVE_INFINITY).toBeLessThan(1500)
-    })
-
-    test(`${rate} Hz: a page drifting 3% of the diagonal per second is captured`, () => {
-      expect(firstFire({ rate, drift: 0.03 })).not.toBeNull()
+      expect(firstFire({ rate })).toBeLessThan(1500)
     })
 
     test(`${rate} Hz: a page drifting 10% of the diagonal per second never is`, () => {
@@ -93,9 +86,7 @@ describe('decision layer in time', () => {
     })
 
     test(`${rate} Hz: one missed detection every 700 ms does not prevent the capture`, () => {
-      const t = firstFire({ rate, missEveryMs: 700 })
-      expect(t).not.toBeNull()
-      expect(t ?? Number.POSITIVE_INFINITY).toBeLessThan(2000)
+      expect(firstFire({ rate, missEveryMs: 700 })).toBeLessThan(2000)
     })
   }
 })

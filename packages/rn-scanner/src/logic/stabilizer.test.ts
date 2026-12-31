@@ -57,10 +57,11 @@ describe('createStabilizer', () => {
     }
   })
 
-  test('a miss within graceMs keeps the state, a longer one clears it', () => {
+  test('a miss within the grace period keeps the state, a longer one clears it', () => {
     const s = createStabilizer()
     let state = s.push(det(A), 0)
     for (let i = 1; i < 8; i++) state = s.push(det(A), i * 33)
+    expect(state.stale).toBe(false)
     // One missed detection: the overlay and the stability do not blink.
     expect(s.push(det(A, false), 264)).toEqual({ ...state, stale: true })
     expect(s.push(det(A), 297).stability).toBe(1)
@@ -75,17 +76,11 @@ describe('createStabilizer', () => {
     expect(s.push(det(A), 833).stability).toBe(0.5)
   })
 
-  test('a pause longer than graceMs starts afresh', () => {
+  test('a pause longer than the grace period starts afresh', () => {
     const s = createStabilizer()
     s.push(det(A), 0)
     expect(s.push(det(A), 33).stability).toBe(1)
     expect(s.push(det(A), 60_000).stability).toBe(0.5)
-  })
-
-  test('push works without its object', () => {
-    const { push } = createStabilizer()
-    push(det(A), 0)
-    expect(() => push(det(A, false), 10_000)).not.toThrow()
   })
 
   test('the displayed quad jitters less than the input', () => {
@@ -123,23 +118,23 @@ describe('createStabilizer', () => {
     // A horizontal move of 0.03 is 0.0225 of a 3:4 diagonal-unit in x only when aspect is applied:
     // sqrt((0.03*0.75)^2)/1.25 = 0.018 < 0.02 matches at aspect 3/4, not at aspect 1 (0.0212).
     const shifted = A.map((p) => ({ x: p.x + 0.03, y: p.y })) as unknown as Quad
-    const portrait = createStabilizer({ windowMs: 100, aspect: 3 / 4 })
+    const portrait = createStabilizer(3 / 4)
     portrait.push(det(A), 0)
     expect(portrait.push(det(shifted), 33).stability).toBe(1)
     // At aspect 1 the start of the 33 ms between the two is out of tolerance.
-    const square = createStabilizer({ windowMs: 100, aspect: 1 })
+    const square = createStabilizer(1)
     square.push(det(A), 0)
     expect(square.push(det(shifted), 33).stability).toBeLessThan(1)
   })
 
   test('a steady drift gives the same stability at any detection rate', () => {
     // 4.5% of the diagonal per second: within the 0.02 tolerance of the latest position for the
-    // last 444 ms of the 600 ms window, 0.74 of it. Counting detections instead gave 0.75 at
-    // 5 Hz, 0.71 at 10 Hz and 0.74 at 30 Hz.
+    // last 444 ms of the 600 ms window, 0.74 of it. A count of detections would depend on
+    // the rate.
     const aspect = 3 / 4
     const xPerDiagonal = Math.hypot(aspect, 1) / aspect
     const at2s = (rate: number): number => {
-      const s = createStabilizer({ aspect })
+      const s = createStabilizer(aspect)
       let stability = 0
       for (let i = 0; i <= 2 * rate; i++) {
         const t = (i * 1000) / rate
@@ -154,17 +149,6 @@ describe('createStabilizer', () => {
     for (const rate of [5, 10, 30]) expect(at2s(rate)).toBeCloseTo(0.02 / 0.045 / 0.6, 6)
   })
 
-  // N3 of the plan 1 re-review: a bridged miss looked the same as a detection.
-  test('a bridged miss is marked stale, a detection is not', () => {
-    const s = createStabilizer()
-    expect(s.push(det(A), 0).stale).toBe(false)
-    const miss = s.push(det(A, false), 33)
-    expect(miss.stale).toBe(true)
-    expect(miss.quad).toEqual(A)
-    expect(s.push(det(A), 66).stale).toBe(false)
-  })
-
-  // N2 of the plan 1 re-review: below 2 detections per second a still page stayed at 0.5.
   test('a still page reaches stability 1 at 1.5 and 1.9 detections per second', () => {
     for (const interval of [667, 526]) {
       const s = createStabilizer()
@@ -180,5 +164,7 @@ describe('createStabilizer', () => {
     expect(s.push(det(A, false), 6 * 667).stale).toBe(true)
     // 30 s of nothing: not a slow detector, a gone document (the median ignores one long gap).
     expect(s.push(det(A), 6 * 667 + 30_000).stability).toBe(0.5)
+    // The grace period stays 2.5 times the 667 ms median: a miss 2 s later is not bridged.
+    expect(s.push(det(A, false), 6 * 667 + 32_000).quad).toBeNull()
   })
 })

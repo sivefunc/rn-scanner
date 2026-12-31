@@ -160,7 +160,7 @@ function download({ modelUrl, files, fallback }: ConfigureRequest, signal: Abort
 
 /** Makes the sessions and the engine of a `configure` and replaces the previous ones. In turn. */
 async function load(
-  { id, model, files, fallback }: ConfigureRequest,
+  { id, model, fallback }: ConfigureRequest,
   [ortCompiled, coreWasm, modelBytes, fallbackBytes]: Downloads,
 ): Promise<Configured> {
   if (id !== newestConfigure) throw new Error(SUPERSEDED)
@@ -170,9 +170,6 @@ async function load(
     ortModule = ortCompiled
     startFromModule(ort.env.wasm, ortModule)
   }
-  // Unused while `wasmBinary` is set; explicit so a path is never derived from this worker's own
-  // `blob:` location.
-  ort.env.wasm.wasmPaths = { wasm: files.ortWasm }
   const loading = [
     createSession(new Uint8Array(modelBytes)),
     fallbackBytes ? createSession(new Uint8Array(fallbackBytes)) : null,
@@ -288,7 +285,10 @@ async function handle(request: Exclude<WorkerRequest, ConfigureRequest>): Promis
     case 'warp': {
       const { id, image, quad, filter } = request
       try {
-        if (!engine) throw new Error(NOT_LOADED)
+        if (!engine) {
+          image.close()
+          throw new Error(NOT_LOADED)
+        }
         const { pixels, copyMs } = timedPixels(image)
         const warped = engine.warpImage(pixels, quad, filter)
         const value = { ...warped, timings: { ...warped.timings, copyMs } }

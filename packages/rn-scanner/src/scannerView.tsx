@@ -29,6 +29,7 @@ import { resultError } from './resultError'
 import type { ScannerOptions, ScannerState } from './scanner'
 import type { FrameResult, PageFilter } from './types'
 import { type ScannerDetector, useDocumentScanner } from './useDocumentScanner'
+import { useReplaySource } from './useReplaySource'
 
 /** What the `ref` of `DocumentScannerView` gives. */
 export interface DocumentScannerViewRef {
@@ -159,6 +160,9 @@ export interface ScannerViewBaseProps<I> {
 /** `e` as an Error. */
 export const toError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)))
 
+const NO_IMAGES: readonly never[] = []
+const NO_TORCH = () => {}
+
 /** What a source (the camera, or replayed images) gives the shared part of the view. */
 export interface Source {
   readonly detector: ScannerDetector
@@ -210,18 +214,7 @@ export function useScannerCore<I>(
   const view = useMemo(() => ({ ...size, mode: 'cover' as const, preview }), [size, preview])
 
   // The latest props and live values, read by the stable `capture` and the scanner's callbacks.
-  const latest = useRef({
-    filter,
-    captureSettings,
-    onCapture,
-    onDetection,
-    onError,
-    result,
-    detectorId,
-    fallbackDetectorId,
-    takePage,
-  })
-  latest.current = {
+  const values = {
     filter,
     captureSettings,
     onCapture,
@@ -232,6 +225,8 @@ export function useScannerCore<I>(
     fallbackDetectorId,
     takePage,
   }
+  const latest = useRef(values)
+  latest.current = values
   const stateRef = useRef<ScannerState | null>(null)
   // Whether the fallback model found the quad the scanner holds. On a frame where nothing is found
   // the scanner keeps the last quad, so the latest result's `fallback` may name the other model.
@@ -272,8 +267,6 @@ export function useScannerCore<I>(
     // Called while the result that completed the countdown is still being handed out: the state,
     // the result and the replay image it belongs to are set but not yet rendered, so the refs
     // the capture reads still hold the previous ones. The capture waits for the render (below).
-    // Auto-capture stays `capturing` until the returned promise settles; a failed or abandoned
-    // capture rejects it, which arms auto-capture again.
     onCapture: runner.request,
   })
   stateRef.current = state
@@ -283,15 +276,8 @@ export function useScannerCore<I>(
     reset()
   }, [runner, reset])
   // A manual page pauses auto-capture like an automatic one; `pause` does nothing while an
-  // automatic capture runs (this call then returned that capture's promise, whose end decides).
-  const capture = useCallback(
-    () =>
-      runner.capture().then((page) => {
-        pause()
-        return page
-      }),
-    [runner, pause],
-  )
+  // automatic capture runs (this call then returned that capture's page, whose end decides).
+  const capture = useCallback(() => runner.capture(pause), [runner, pause])
   useImperativeHandle(ref, () => ({ capture, rearm, setTorch }), [capture, rearm, setTorch])
 
   useEffect(() => {
@@ -312,6 +298,50 @@ export function useScannerCore<I>(
   }, [failing])
 
   return state
+}
+
+/**
+ * The view without a camera: replays `props.replay` on `detector`, and the image on show is the
+ * preview and the photo. Returns that image (null until the first result) with the scanner state and
+ * the view's `onLayout`.
+ *
+ * @param pageFromImage The platform's `pageFromImage`.
+ */
+export function useReplayScanner<
+  I,
+  D extends ScannerDetector & { detectImage(image: I): Promise<FrameResult> },
+>(
+  props: ScannerViewProps<I> & { readonly replay: readonly I[] },
+  { detector, result, error }: Pick<Source, 'result' | 'error'> & { readonly detector: D },
+  pageFromImage: (image: I, detector: D, options: CaptureOptions) => Promise<Page>,
+) {
+  const { replay, isActive = true, onError } = props
+  const { size, onLayout } = useViewSize()
+  // Paused (for example while the app shows a page): no images, so nothing is detected.
+  const current = useReplaySource<I>(
+    detector,
+    isActive ? replay : NO_IMAGES,
+    onError ? { onError } : {},
+  )
+  const currentRef = useRef(current)
+  currentRef.current = current
+  const takePage = useCallback(
+    (options: CaptureOptions) => {
+      const image = currentRef.current
+      return image
+        ? pageFromImage(image, detector, options)
+        : Promise.reject(new Error('no replay image has been shown yet'))
+    },
+    [detector, pageFromImage],
+  )
+  // No `preview`: the image is the frame. A result is handed out before its image renders, so the
+  // size of the image on show would be the one before it.
+  const state = useScannerCore(
+    props,
+    { detector, result, error, preview: undefined, takePage, setTorch: NO_TORCH },
+    size,
+  )
+  return { current, state, onLayout }
 }
 
 /** The overlay over a preview: the app's own, or the default one. */

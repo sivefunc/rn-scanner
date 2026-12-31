@@ -21,7 +21,7 @@ const FRAME_1: Quad = [
 const IMAGE = { width: 768, height: 1024 }
 const VIEW = { width: 392.73, height: 755.27 }
 /** What a phone-shaped view shows of the 768x1024 image: its middle 69 % in width (cover). */
-const REGION = visibleRegion(IMAGE, VIEW, 'cover', false, IMAGE)
+const REGION = visibleRegion(IMAGE, VIEW, 'cover')
 
 describe('measureQuadIn', () => {
   test('equals the native detector on the notebook photo (self-test: 0.192, 8.4 degrees)', () => {
@@ -56,6 +56,12 @@ describe('measureQuadIn', () => {
     const whole = measureQuadIn(FRAME_1, 768 / 1024, { x: 0, y: 0, w: 1, h: 1 }).coverage
     const part = measureQuadIn(FRAME_1, 768 / 1024, REGION).coverage
     expect(part / whole).toBeCloseTo(1 / REGION.w, 5)
+  })
+
+  test('the angles do not depend on the region', () => {
+    const whole = measureQuadIn(FRAME_2, 768 / 1024, { x: 0, y: 0, w: 1, h: 1 }).maxAngleDevDeg
+    expect(whole).toBeGreaterThan(0.1)
+    expect(measureQuadIn(FRAME_2, 768 / 1024, REGION).maxAngleDevDeg).toBeCloseTo(whole, 6)
   })
 })
 

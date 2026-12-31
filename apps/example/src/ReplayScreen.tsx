@@ -20,8 +20,7 @@ import {
   type Quad,
   type ScannerState,
 } from 'rn-scanner'
-import { assetPath } from './assets'
-import { type ModelChoice, MODELS } from './models'
+import { MODELS, useModelPath } from './models'
 import { loadImage, type StillImage, WEB_FILES } from './platform'
 
 /** The frames; the sources are listed in `assets/replay/README.md`. */
@@ -50,7 +49,10 @@ const OVERLAY: OverlayStyle = {
 /** Apple Vision exists only on iOS: the detector switch is shown there only. */
 const CAN_USE_VISION = Platform.OS === 'ios'
 
-/** The frame on show and whether frames cycle: kept by `ReplayScreen` across model switches. */
+/**
+ * The frame on show and whether frames cycle: kept by `ReplayScreen` across model switches, so that
+ * two models can be compared on the same frame.
+ */
 interface ReplayPosition {
   index: number
   setIndex: Dispatch<SetStateAction<number>>
@@ -64,7 +66,6 @@ interface ReplayProps {
   frames: StillImage[]
   /** Switches to the next of `MODELS`. */
   onNextModel: () => void
-  /** Kept across model switches, so two models can be compared on the same frame. */
   position: ReplayPosition
 }
 
@@ -142,11 +143,18 @@ function Replay({ manifest, modelPath, frames, onNextModel, position }: ReplayPr
           </Text>
           <View style={styles.row}>
             {CAN_USE_VISION ? (
-              <Pressable style={styles.button} onPress={() => setVision(!vision)}>
+              <Pressable
+                style={styles.button}
+                onPress={() => {
+                  // The message is of the detector that is being left.
+                  setError(null)
+                  setVision(!vision)
+                }}
+              >
                 <Text style={styles.buttonText}>{vision ? 'Use model' : 'Use Vision'}</Text>
               </Pressable>
             ) : null}
-            {vision || MODELS.length < 2 ? null : (
+            {vision ? null : (
               <Pressable style={styles.button} onPress={onNextModel}>
                 <Text style={styles.buttonText}>Model</Text>
               </Pressable>
@@ -171,27 +179,12 @@ function Replay({ manifest, modelPath, frames, onNextModel, position }: ReplayPr
 /** Loads the chosen model and the frames, then the scanner. No camera and no permission. */
 export function ReplayScreen() {
   const [modelIndex, setModelIndex] = useState(0)
-  // The path with the index it belongs to, so a switch never pairs a manifest with another file.
-  const [model, setModel] = useState<{ index: number; path: string } | null>(null)
-  const [frames, setFrames] = useState<StillImage[] | null>(null)
   // A model that does not load, and frames that do not load: only the first has a way out.
-  const [error, setError] = useState<string | null>(null)
+  const { choice, path, error } = useModelPath(modelIndex)
+  const [frames, setFrames] = useState<StillImage[] | null>(null)
   const [framesError, setFramesError] = useState<string | null>(null)
   const [index, setIndex] = useState(0)
   const [cycle, setCycle] = useState(true)
-  const choice = MODELS[modelIndex] as ModelChoice
-
-  useEffect(() => {
-    let current = true
-    setError(null)
-    assetPath(choice.model).then(
-      (path) => current && setModel({ index: modelIndex, path }),
-      (e: unknown) => current && setError(String(e)),
-    )
-    return () => {
-      current = false
-    }
-  }, [choice, modelIndex])
 
   useEffect(() => {
     Promise.all(FRAMES.map(loadImage)).then(setFrames, (e: unknown) => setFramesError(String(e)))
@@ -201,23 +194,20 @@ export function ReplayScreen() {
 
   if (framesError) return <Text style={[styles.message, styles.fail]}>{framesError}</Text>
   if (error) {
-    // A model that does not load leaves the switch, so another one can be picked.
     return (
       <View>
         <Text style={[styles.message, styles.fail]}>{error}</Text>
-        {MODELS.length < 2 ? null : (
-          <Pressable style={[styles.button, styles.spaced]} onPress={onNextModel}>
-            <Text style={styles.buttonText}>Next model</Text>
-          </Pressable>
-        )}
+        <Pressable style={[styles.button, styles.spaced]} onPress={onNextModel}>
+          <Text style={styles.buttonText}>Next model</Text>
+        </Pressable>
       </View>
     )
   }
-  if (model?.index !== modelIndex || !frames) return <Text style={styles.message}>Loading…</Text>
+  if (path === null || !frames) return <Text style={styles.message}>Loading…</Text>
   return (
     <Replay
       manifest={choice.manifest}
-      modelPath={model.path}
+      modelPath={path}
       frames={frames}
       onNextModel={onNextModel}
       position={{ index, setIndex, cycle, setCycle }}

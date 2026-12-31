@@ -18,10 +18,6 @@ const result = await Bun.build({
   format: 'esm',
   minify: true,
 })
-if (!result.success) {
-  for (const log of result.logs) console.error(log)
-  process.exit(1)
-}
 const [output] = result.outputs
 if (!output) throw new Error('the worker build wrote nothing')
 const code = await output.text()

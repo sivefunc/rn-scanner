@@ -276,10 +276,16 @@ export class WebDocumentDetector {
       event.preventDefault()
       if (this.worker !== worker) return
       worker.terminate()
+      const running = this.configured
       this.worker = null
       this.configured = false
       this.frameInFlight = false
-      this.failAll(new Error(`rn-scanner: the detector's worker failed: ${event.message}`))
+      const message = `rn-scanner: the detector's worker failed: ${event.message}`
+      this.failAll(new Error(message))
+      // No call waits for a camera frame: without this result the camera would just stop finding pages.
+      // Stamped as `enqueue` stamps frames: a time before the last one would reset the scanner.
+      if (running)
+        this.onResult?.(failure(message, { ...NO_FRAME, timestampMs: performance.now() }))
     }
     this.worker = worker
     return worker
@@ -326,7 +332,8 @@ export function createDocumentDetector(): WebDocumentDetector {
  * @param modelPath URL of the model file.
  * @param options   `web` (required): the URLs of the WebAssembly files; threads and an optional
  *                  fallback model (see `DetectorOptions`).
- * @throws ManifestError for an invalid manifest; rejects when a file cannot be loaded.
+ * @throws ManifestError for an invalid manifest, RangeError for invalid `threads`; rejects when a
+ *         file cannot be loaded.
  */
 export async function loadDetector(
   manifest: ModelManifest,

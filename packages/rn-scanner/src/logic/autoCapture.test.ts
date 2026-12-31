@@ -27,7 +27,7 @@ describe('createAutoCapture', () => {
     expect(fires).toBe(1)
   })
 
-  test('a problem shorter than graceMs pauses the countdown without counting', () => {
+  test('a problem shorter than the grace period pauses the countdown without counting', () => {
     const a = createAutoCapture()
     for (let t = 0; t < 600; t += 30) expect(a.update('ready', t).fire).toBe(false)
     // 570 ms counted. The problem keeps it there, neither counting nor losing it.
@@ -55,7 +55,7 @@ describe('createAutoCapture', () => {
   })
 
   test('scattered ready updates among other problems never fire', () => {
-    // 30 Hz, glare on every update but one every 450 ms: each gap is within graceMs, so the
+    // 30 Hz, glare on every update but one every 450 ms: each gap is within the grace period, so the
     // countdown stays alive, but no time between two ready updates is ever counted.
     const a = createAutoCapture()
     for (let i = 0; i * (1000 / 30) < 20_000; i++) {
@@ -65,7 +65,7 @@ describe('createAutoCapture', () => {
     }
   })
 
-  test('a problem longer than graceMs cancels the countdown', () => {
+  test('a problem longer than the grace period cancels the countdown', () => {
     const a = createAutoCapture()
     for (let t = 0; t < 600; t += 30) a.update('ready', t)
     expect(a.update('moving', 600).state).toBe('countdown')
@@ -75,7 +75,7 @@ describe('createAutoCapture', () => {
     expect(a.update('ready', 1110 + HOLD).fire).toBe(true)
   })
 
-  test('a ready after a pause longer than graceMs starts a new countdown', () => {
+  test('a ready after a pause longer than the grace period starts a new countdown', () => {
     const a = createAutoCapture()
     expect(a.update('ready', 0).fire).toBe(false)
     expect(a.update('ready', 60_000)).toEqual({ state: 'countdown', progress: 0, fire: false })
@@ -196,19 +196,20 @@ describe('createAutoCapture', () => {
   })
 
   test('sensitivity sets the hold time', () => {
-    const a = createAutoCapture({ sensitivity: 1 })
+    const a = createAutoCapture()
+    a.setSensitivity(1)
     for (let t = 0; t < 600; t += 50) expect(a.update('ready', t).fire).toBe(false)
     expect(a.update('ready', 600).fire).toBe(true)
   })
 
-  test('reset returns to searching', () => {
+  test('a sensitivity that is not a number counts as the default', () => {
+    // An empty settings field parsed as a number: a NaN hold would never fire, without an error.
     const a = createAutoCapture()
-    a.update('ready', 0)
-    a.reset()
-    expect(a.update('ready', 5000).progress).toBe(0)
+    a.setSensitivity(Number.NaN)
+    for (let t = 0; t < HOLD; t += 30) expect(a.update('ready', t).fire).toBe(false)
+    expect(a.update('ready', HOLD).fire).toBe(true)
   })
 
-  // N3: the countdown could complete on an update where the detector found nothing.
   test('an update that repeats the previous detection never fires', () => {
     const a = createAutoCapture()
     for (let t = 0; t < 1020; t += 30) expect(a.update('ready', t).fire).toBe(false)
@@ -219,7 +220,6 @@ describe('createAutoCapture', () => {
     expect(r).toEqual({ state: 'capturing', progress: 1, fire: true })
   })
 
-  // N2: ready updates further apart than graceMs each started a new countdown.
   test('a detector slower than 2 per second still completes a countdown', () => {
     for (const interval of [667, 526]) {
       const a = createAutoCapture()
@@ -234,7 +234,7 @@ describe('createAutoCapture', () => {
 
   test('a long pause in the updates still starts a new countdown at a low rate', () => {
     const a = createAutoCapture()
-    for (let i = 0; i < 4; i++) a.update('moving', i * 667)
+    for (let i = 0; i < 2; i++) a.update('ready', i * 667)
     expect(a.update('ready', 30_000)).toEqual({ state: 'countdown', progress: 0, fire: false })
   })
 })

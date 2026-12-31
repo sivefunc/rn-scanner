@@ -17,16 +17,21 @@ describe('checkQuality', () => {
   })
 
   test('each failure lowers only its own score, within 0..1', () => {
-    const c = checkQuality(
-      { ...good, coverage: 0.05, maxAngleDevDeg: 50 },
-      { brightness: 0.1, glare: 0.1, sharpness: 10 },
-      t,
-    )
-    for (const v of Object.values(c)) {
-      expect(v).toBeGreaterThanOrEqual(0)
-      expect(v).toBeLessThan(1)
+    // Measurement and score: v / min below a minimum, max / v above a maximum.
+    const cases = [
+      ['coverage', { ...good, coverage: 0.05 }, clean, 0.05 / 0.1],
+      ['angle', { ...good, maxAngleDevDeg: 50 }, clean, 25 / 50],
+      ['brightness', good, { ...clean, brightness: 0.1 }, 0.1 / 0.25],
+      ['glare', good, { ...clean, glare: 0.1 }, 0.02 / 0.1],
+      ['sharpness', good, { ...clean, sharpness: 10 }, 10 / 80],
+    ] as const
+    for (const [name, m, p, score] of cases) {
+      const c = checkQuality(m, p, t)
+      expect(c[name]).toBeCloseTo(score, 9)
+      expect({ ...c, [name]: 1 }).toEqual(checkQuality(good, clean, t))
     }
-    expect(checkQuality({ ...good, coverage: 0.95 }, clean, t).coverage).toBeLessThan(1)
+    // Above the maximum the score falls to 0 at full coverage.
+    expect(checkQuality({ ...good, coverage: 0.95 }, clean, t).coverage).toBeCloseTo(0.05 / 0.4, 9)
     expect(checkQuality({ ...good, coverage: 1.2 }, clean, t).coverage).toBe(0)
     expect(checkQuality({ ...good, coverage: 0.6 }, clean, t).coverage).toBe(1)
   })

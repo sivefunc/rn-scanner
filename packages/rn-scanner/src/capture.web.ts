@@ -2,15 +2,8 @@
 // JPEG object URLs. Without a photo of its own the browser's camera frame on show is the photo.
 
 import type { WebDocumentDetector, WebImage } from './detector.web'
-import { DEFAULT_REDETECT_MARGIN, findPageQuad, frameQuadToPhoto, type Size } from './logic'
-import {
-  addTimings,
-  type CaptureOptions,
-  type CaptureSettings,
-  NO_DETECTION,
-  type Page,
-  pageDetectorId,
-} from './page'
+import type { Size } from './logic'
+import { type CaptureOptions, type CaptureSettings, findPage, type Page } from './page'
 import { photoBeyond } from './web/photo.web'
 
 export type { CaptureOptions, CaptureSettings, CaptureTimings, Page } from './page'
@@ -22,6 +15,12 @@ export function photoResolution(photoSize: CaptureSettings['photoSize'] = 'docum
   if (photoSize === 'max') return { width: 30000, height: 40000 }
   return photoSize
 }
+
+/** Size in pixels of a loaded image; an `<img>` has another one on the page. */
+export const sizeOf = (image: WebImage): Size =>
+  image instanceof ImageBitmap
+    ? { width: image.width, height: image.height }
+    : { width: image.naturalWidth, height: image.naturalHeight }
 
 /** JPEG quality, 0..1, of both encoded images. */
 const JPEG_QUALITY = 0.9
@@ -52,31 +51,15 @@ export async function pageFromImage(
   options: CaptureOptions,
 ): Promise<Page> {
   const started = performance.now()
-  const size =
-    image instanceof ImageBitmap
-      ? { width: image.width, height: image.height }
-      : { width: image.naturalWidth, height: image.naturalHeight }
-  const live = options.live ? frameQuadToPhoto(options.live.quad, options.live.frame, size) : null
-  // Whether the detection that gave the quad came from the fallback model.
-  let byFallback = false
-  let find = NO_DETECTION
-  const { quad, source } = await findPageQuad(
-    options.redetect ?? 'around-live',
-    options.margin ?? DEFAULT_REDETECT_MARGIN,
-    live,
-    async (crop) => {
-      const r = await detector.detectImage(image, crop)
-      find = addTimings(find, r.timings)
-      if (r.error) throw new Error(r.error)
-      if (r.found) byFallback = r.fallback
-      return r.found ? r.quad : null
-    },
+  const size = sizeOf(image)
+  const { find, ...found } = await findPage(size, options, (crop) =>
+    detector.detectImage(image, crop),
   )
   // Both encoded before any object URL exists: if one fails, there is no URL left to free.
   const saving = performance.now()
   const [original, cropped] = await Promise.all([
     jpeg(image, size.width, size.height).then((blob) => ({ blob, ms: performance.now() - saving })),
-    detector.warpImage(image, quad, options.filter).then(async (warped) => {
+    detector.warpImage(image, found.quad, options.filter).then(async (warped) => {
       const { buffer, width, height, timings } = warped
       const start = performance.now()
       const page = new ImageData(new Uint8ClampedArray(buffer), width, height)
@@ -87,10 +70,8 @@ export async function pageFromImage(
   return {
     originalUri: URL.createObjectURL(original.blob),
     croppedUri: URL.createObjectURL(cropped.blob),
-    quad,
+    ...found,
     filter: options.filter,
-    detectorId: pageDetectorId(options, source, byFallback),
-    quadSource: source,
     timings: {
       photoMs: 0,
       decodeMs: 0,
