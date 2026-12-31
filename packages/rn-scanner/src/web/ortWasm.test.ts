@@ -10,7 +10,8 @@ const { signal } = new AbortController()
 async function compiled(body: Uint8Array<ArrayBuffer>, type: string, status = 200) {
   const headers = { 'content-type': type }
   using server = Bun.serve({ port: 0, fetch: () => new Response(body, { status, headers }) })
-  return compileWasm(server.url.href, signal)
+  // Awaited: `using` closes the server when this function ends.
+  return await compileWasm(server.url.href, signal)
 }
 
 test('compiles the file whatever MIME type the server gives it', async () => {

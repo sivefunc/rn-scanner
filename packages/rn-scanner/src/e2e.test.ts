@@ -53,7 +53,8 @@ async function compileOrt() {
   const path = Bun.resolveSync('onnxruntime-web/ort-wasm-simd-threaded.wasm', import.meta.dir)
   const file = Bun.file(path)
   using server = Bun.serve({ port: 0, fetch: () => new Response(file) })
-  return compileWasm(server.url.href, new AbortController().signal)
+  // Awaited: `using` closes the server when this function ends.
+  return await compileWasm(server.url.href, new AbortController().signal)
 }
 
 describe.skipIf(missing.length > 0)(`end to end with ${manifest.id}`, async () => {
