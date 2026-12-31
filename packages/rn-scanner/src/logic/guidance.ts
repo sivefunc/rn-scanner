@@ -28,9 +28,7 @@ const HOLD_STILL_BELOW = 0.75
 
 /** What {@link guide} looks at. */
 export interface GuideInput {
-  /** True when a document is detected. */
-  readonly found: boolean
-  /** Metrics of the detected quad; null when none. */
+  /** Metrics of the detected quad; null when no document is detected. */
   readonly metrics: QuadMetrics | null
   /** Exposure and focus inside the quad. */
   readonly photo: Photometrics
@@ -52,7 +50,7 @@ export interface GuideInput {
  */
 export function guide(input: GuideInput): { primary: Guidance; failing: Guidance[] } {
   const { metrics: m, photo: p, thresholds: t, stability } = input
-  if (!input.found || m === null) return { primary: 'no-document', failing: ['no-document'] }
+  if (m === null) return { primary: 'no-document', failing: ['no-document'] }
 
   // Every test is written so that it fails on NaN: a measurement that is not a number is a
   // problem, never a pass (detectors other than the built-in one can produce one).

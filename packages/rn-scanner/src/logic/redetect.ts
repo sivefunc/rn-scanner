@@ -49,10 +49,9 @@ export function cropAround(quad: Quad, margin: number): Rect {
   const w = Math.max(...xs) - x0
   const h = Math.max(...ys) - y0
   const m = Math.max(0, margin)
-  const clamp = (v: number) => Math.min(1, Math.max(0, v))
-  const left = clamp(x0 - m * w)
-  const top = clamp(y0 - m * h)
-  return { x: left, y: top, w: clamp(x0 + w + m * w) - left, h: clamp(y0 + h + m * h) - top }
+  const left = clamp01(x0 - m * w)
+  const top = clamp01(y0 - m * h)
+  return { x: left, y: top, w: clamp01(x0 + w + m * w) - left, h: clamp01(y0 + h + m * h) - top }
 }
 
 /**

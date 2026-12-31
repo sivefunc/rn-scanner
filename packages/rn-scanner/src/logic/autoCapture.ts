@@ -14,19 +14,15 @@ import { createPace } from './pace'
 export type CaptureState =
   'searching' | 'locking' | 'countdown' | 'capturing' | 'paused' | 'cooldown'
 
-/** Options of {@link createAutoCapture}. Every field is optional. */
-export interface AutoCaptureOptions {
-  /** 0..1; higher fires sooner. `holdMs = 2000 - 1400 * sensitivity`. Default 0.7 (1020 ms). */
-  readonly sensitivity?: number
-  /**
-   * Milliseconds, at least, that a countdown survives guidance other than `ready` (one jittery
-   * detection), paused. Default 500. Guidance other than `ready` for the grace period, or a
-   * `ready` that long after the previous one, starts over. The grace period is this or, if more,
-   * 2.5 times the median interval between the latest updates, so a slow detector (1 or 2 per
-   * second) still completes a countdown.
-   */
-  readonly graceMs?: number
-}
+/** The sensitivity unless the app sets one: a hold of 1020 ms. */
+export const DEFAULT_SENSITIVITY = 0.7
+
+/**
+ * Milliseconds, at least, that a countdown survives guidance other than `ready` (one jittery
+ * detection), paused. The grace period is this or, if more, 2.5 times the median interval between
+ * the latest updates, so a slow detector (1 or 2 per second) still completes a countdown.
+ */
+const MIN_GRACE_MS = 500
 
 /** One tick's answer from {@link AutoCapture.update}. */
 export interface AutoCaptureResult {
@@ -50,8 +46,8 @@ export interface AutoCapture {
    * Feeds the current guidance at `tMs`. A countdown starts on a `ready` and counts only the time
    * between consecutive `ready` updates; it fires, once, on the `ready` that brings that time to
    * `holdMs`, and the state then stays `capturing` until {@link done}. Other guidance pauses the
-   * countdown (nothing is counted, nothing is lost) until it reaches the grace period (`graceMs`
-   * or longer, see there) since the last `ready`, which cancels it (back to `locking`, or
+   * countdown (nothing is counted, nothing is lost) until it reaches the grace period (500 ms,
+   * longer with a slow detector) since the last `ready`, which cancels it (back to `locking`, or
    * `searching` for `no-document`). A `ready` the grace period or more after the previous one,
    * after a pause in the updates for instance, starts a new countdown.
    *
@@ -91,22 +87,19 @@ export interface AutoCapture {
 }
 
 /**
- * Milliseconds of `ready` that fire a capture at `sensitivity` (0..1, limited to that range):
- * 2000 at 0, 600 at 1. 1020 at the default 0.7.
+ * Milliseconds of `ready` that fire a capture at `sensitivity` (0..1, limited to that range; NaN
+ * counts as the default): 2000 at 0, 600 at 1. 1020 at the default 0.7.
  */
 export function holdMsFor(sensitivity: number): number {
-  const s = Math.min(1, Math.max(0, sensitivity))
+  const s = Number.isNaN(sensitivity) ? DEFAULT_SENSITIVITY : Math.min(1, Math.max(0, sensitivity))
   // Rounded to a microsecond so 0.7 gives 1020, not 1020.0000000000001.
   return Math.round((2000 - 1400 * s) * 1000) / 1000
 }
 
-/**
- * Creates the state machine, in `searching`. Defaults: `sensitivity` 0.7 (hold 1020 ms), `graceMs`
- * 500 (a floor).
- */
-export function createAutoCapture(o: AutoCaptureOptions = {}): AutoCapture {
-  let holdMs = holdMsFor(o.sensitivity ?? 0.7)
-  const pace = createPace(o.graceMs ?? 500)
+/** Creates the state machine, in `searching`, with the hold of `DEFAULT_SENSITIVITY`. */
+export function createAutoCapture(): AutoCapture {
+  let holdMs = holdMsFor(DEFAULT_SENSITIVITY)
+  const pace = createPace(MIN_GRACE_MS)
 
   let state: CaptureState = 'searching'
   /** Milliseconds counted toward the hold: only time between consecutive `ready` updates. */
@@ -161,8 +154,6 @@ export function createAutoCapture(o: AutoCaptureOptions = {}): AutoCapture {
       if (state !== 'capturing') return
       if (rearmAfterMs === undefined) {
         state = taken ? 'paused' : 'searching'
-        readyMs = 0
-        lastWasReady = false
       } else {
         state = 'cooldown'
         cooldownMs = Math.max(0, rearmAfterMs)
@@ -171,8 +162,6 @@ export function createAutoCapture(o: AutoCaptureOptions = {}): AutoCapture {
     },
     pause(rearmAfterMs) {
       if (state === 'capturing') return
-      readyMs = 0
-      lastWasReady = false
       if (rearmAfterMs === undefined) {
         state = 'paused'
       } else {
@@ -183,16 +172,12 @@ export function createAutoCapture(o: AutoCaptureOptions = {}): AutoCapture {
     },
     cancel() {
       if (state === 'countdown' || state === 'locking') state = 'searching'
-      lastWasReady = false
     },
     setSensitivity(sensitivity) {
       holdMs = holdMsFor(sensitivity)
     },
     reset() {
       state = 'searching'
-      readyMs = 0
-      lastWasReady = false
-      cooldownSince = null
     },
   }
 }

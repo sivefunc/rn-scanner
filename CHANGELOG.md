@@ -38,6 +38,27 @@ The packages are not published to npm: install them from this repository at a re
 - The detector's thread is named `rnscanner`, so profilers show it.
 - The device run's `totalMs` is now measured from the copy to the result, waits included; before, it
   was the sum of preprocess, inference and decode.
+- `threads` must be a whole number of at least 1 on every platform; anything else is refused with a
+  `RangeError`. The web took 0 as "as many as ONNX Runtime likes".
+- Changing `autoCapture.sensitivity` no longer forgets how steady the page has been.
+
+### Removed
+
+- `loop` of `useReplaySource`: the images always start again after the last one.
+
+### Fixed
+
+- **Web:** a camera that stops by itself (unplugged, permission withdrawn) is reported to `onError`, and
+  so is a detector's worker that fails after the model has loaded. The view just stopped finding pages.
+- **`rearm()` during a manual capture** is no longer undone when that capture ends.
+- **Replay with images of different shapes:** each result is placed and measured with its own image's
+  size, not the one before it. On the web, an `<img>` still loading when the view opens is drawn once it
+  has loaded.
+- A sensitivity that is not a number counts as the default; auto-capture never fired.
+- The web and the native detectors take the same values of `afterMisses`.
+- The web worker closes the image of a `warpImage` asked for before any model has loaded.
+- A replaced native `configure` stops before it loads the next model; it loaded both.
+- The types `QualityThresholds` and `QualityPreset` are exported.
 
 ## [0.1.0] - 2026-12-22
 

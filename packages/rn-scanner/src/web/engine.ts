@@ -5,6 +5,7 @@
 
 import { createFallbackPolicy } from '../logic/fallback'
 import { EDGE_MARGIN } from '../logic/measure'
+import { NO_DETECTION } from '../page'
 import type {
   Detection,
   DetectionTimings,
@@ -41,9 +42,7 @@ export type RunModel = (
 
 /** Names of the model outputs the pipeline reads: the corners, then the presence if any. */
 export function outputNames(model: DetectorModel): string[] {
-  return model.presenceName === undefined
-    ? [model.outputName]
-    : [model.outputName, model.presenceName]
+  return modelShapes(model).outputs.map((o) => o.name)
 }
 
 /** The detection pipeline of a model, and of its fallback if any. Calls run one at a time (see `createEngine`). */
@@ -90,18 +89,17 @@ function boundingBox(quad: Quad): Rect {
   return { x: x0, y: y0, w: Math.max(...xs) - x0, h: Math.max(...ys) - y0 }
 }
 
-const NO_TIMINGS: DetectionTimings = {
-  startMs: 0,
-  copyMs: 0,
-  preprocessMs: 0,
-  inferMs: 0,
-  decodeMs: 0,
-  measureMs: 0,
-  totalMs: 0,
-}
+/** The frame description of an upright image. */
+const frameOf = ({ width, height }: Pixels, timestampMs: number): FrameInfo => ({
+  width,
+  height,
+  timestampMs,
+  rotation: 0,
+  mirrored: false,
+})
 
 /** An error result, as the native detector's `failure`. */
-export function failure(error: string, frame: FrameInfo, timings = NO_TIMINGS): FrameResult {
+export function failure(error: string, frame: FrameInfo, timings = NO_DETECTION): FrameResult {
   return {
     found: false,
     quad: null,
@@ -320,7 +318,7 @@ export function createEngine(
     cameraFrame: boolean,
   ): Promise<FrameResult> => {
     const { data, width, height } = image
-    const timings: Timings = { ...NO_TIMINGS }
+    const timings: Timings = { ...NO_DETECTION }
     const started = performance.now()
     /** An error result with the time spent until now. */
     const failed = (error: string) => {
@@ -372,13 +370,7 @@ export function createEngine(
 
   return {
     detectImage(image, crop) {
-      const frame: FrameInfo = {
-        width: image.width,
-        height: image.height,
-        timestampMs: 0,
-        rotation: 0,
-        mirrored: false,
-      }
+      const frame = frameOf(image, 0)
       let fed = WHOLE
       if (crop) {
         if (!isFiniteRect(crop))
@@ -392,14 +384,7 @@ export function createEngine(
     },
 
     detectFrame(image, visible, timestampMs) {
-      const frame: FrameInfo = {
-        width: image.width,
-        height: image.height,
-        timestampMs,
-        rotation: 0,
-        mirrored: false,
-      }
-      return analyze(image, visible, undefined, frame, true)
+      return analyze(image, visible, undefined, frameOf(image, timestampMs), true)
     },
 
     warpImage(image, quad, filter) {

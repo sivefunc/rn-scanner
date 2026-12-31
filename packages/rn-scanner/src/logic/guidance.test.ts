@@ -4,7 +4,6 @@ import { QUALITY_PRESETS } from './quality'
 
 const thresholds = QUALITY_PRESETS.balanced
 const base: GuideInput = {
-  found: true,
   metrics: { coverage: 0.6, maxAngleDevDeg: 5, touchesEdge: false },
   photo: { brightness: 0.5, glare: 0, sharpness: 500 },
   stability: 1,
@@ -17,7 +16,6 @@ const metrics = (m: Partial<NonNullable<GuideInput['metrics']>>): GuideInput['me
 const photo = (p: Partial<GuideInput['photo']>): GuideInput['photo'] => ({ ...base.photo, ...p })
 
 const cases: [Guidance, GuideInput][] = [
-  ['no-document', { ...base, found: false }],
   ['no-document', { ...base, metrics: null }],
   ['partial', { ...base, metrics: metrics({ touchesEdge: true, coverage: 0.5 }) }],
   ['too-close', { ...base, metrics: metrics({ coverage: 0.95 }) }],
@@ -40,7 +38,7 @@ const cases: [Guidance, GuideInput][] = [
 
 describe('guide', () => {
   for (const [expected, input] of cases) {
-    test(`${expected}: ${JSON.stringify({ found: input.found, m: input.metrics, p: input.photo, s: input.stability })}`, () => {
+    test(`${expected}: ${JSON.stringify({ m: input.metrics, p: input.photo, s: input.stability })}`, () => {
       const g = guide(input)
       expect(g.primary).toBe(expected)
       expect(g.failing).toEqual(expected === 'ready' ? [] : [expected])
@@ -77,7 +75,7 @@ describe('guide', () => {
   })
 
   test('without a document the photometrics are ignored', () => {
-    const g = guide({ ...base, found: false, photo: photo({ sharpness: 0 }), stability: 0 })
+    const g = guide({ ...base, metrics: null, photo: photo({ sharpness: 0 }), stability: 0 })
     expect(g).toEqual({ primary: 'no-document', failing: ['no-document'] })
   })
 })

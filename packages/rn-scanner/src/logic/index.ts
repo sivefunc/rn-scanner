@@ -3,21 +3,19 @@
 
 export {
   type AutoCapture,
-  type AutoCaptureOptions,
-  type AutoCaptureResult,
   type CaptureState,
   createAutoCapture,
+  DEFAULT_SENSITIVITY,
 } from './autoCapture'
 export {
   type FitMode,
   frameQuadToPhoto,
   frameToView,
   type Size,
-  viewToFrame,
   visibleRegion,
 } from './coordinates'
-export { EDGE_MARGIN, measureQuadIn } from './measure'
-export { type Guidance, type GuideInput, guide } from './guidance'
+export { measureQuadIn } from './measure'
+export { type Guidance, guide } from './guidance'
 export {
   checkQuality,
   QUALITY_PRESETS,
@@ -25,15 +23,9 @@ export {
   type QualityPreset,
   type QualityThresholds,
 } from './quality'
-export {
-  createStabilizer,
-  type StableState,
-  type Stabilizer,
-  type StabilizerOptions,
-} from './stabilizer'
+export { createStabilizer, type Stabilizer } from './stabilizer'
 export { createRefocus } from './refocus'
 export {
-  cropAround,
   DEFAULT_REDETECT_MARGIN,
   findPageQuad,
   type QuadSource,

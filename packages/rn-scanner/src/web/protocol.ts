@@ -1,6 +1,6 @@
 // Messages between the web detector (detector.web.ts, main thread) and its worker (worker.ts).
-// Images cross as transferred `ImageBitmap`s or `VideoFrame`s, so the main thread never copies
-// pixels; the worker closes them.
+// Images cross as transferred `ImageBitmap`s or `VideoFrame`s, so the main thread never reads pixels
+// into JavaScript; the worker closes them.
 
 import type { WebFiles } from '../detectorModel'
 import type { DetectorFallback, DetectorModel, FrameResult, PageFilter, Quad, Rect } from '../types'

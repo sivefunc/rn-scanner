@@ -5,15 +5,12 @@ import { useEffect, useRef, useState } from 'react'
 import { measureQuadIn } from './logic'
 import { publishResult } from './resultListeners'
 import { createReplayLoop } from './replayLoop'
-import type { FrameResult } from './specs/DocumentDetector.nitro'
-import type { Rect } from './types'
+import type { FrameResult, Rect } from './types'
 
 /** Options of `useReplaySource`. */
 export interface ReplayOptions {
   /** Images detected per second. Default 5. One detection runs at a time: a slow one lowers it. */
   readonly fps?: number
-  /** Start again after the last image. Default true; when false the last image stays. */
-  readonly loop?: boolean
   /**
    * The part of an image of the given size that the app shows, normalized 0..1 (`visibleRegion`
    * computes it from the view); undefined means all of it. `detectImage` measures against the
@@ -22,12 +19,15 @@ export interface ReplayOptions {
    * result, so it may follow the view.
    */
   readonly visibleRegion?: (image: { width: number; height: number }) => Rect | undefined
-  /** Called when `detectImage` rejects (unreadable pixels). The replay goes on with the next image. */
+  /**
+   * Called when `detectImage` rejects; the replay goes on with the next image. The detectors of this
+   * library never reject: they deliver an image they cannot read as a result with an `error`.
+   */
   readonly onError?: (error: Error) => void
 }
 
 /**
- * Replays `images`, one `detector.detectImage` after another at `fps`, and delivers each result to
+ * Replays `images` in a loop, one `detector.detectImage` after another at `fps`, and delivers each result to
  * the same listeners as camera frames (`useDocumentDetector`, `useDocumentScanner`), so the
  * stabilizer, guidance and auto-capture behave as with a camera. The result's frame gets the
  * wall-clock time in `timestampMs` (`detectImage` leaves 0, which the scanner's clock cannot use).
@@ -44,7 +44,7 @@ export interface ReplayOptions {
 export function useReplaySource<I>(
   detector: { detectImage(image: I): Promise<FrameResult> },
   images: readonly I[],
-  { fps = 5, loop = true, onError, visibleRegion }: ReplayOptions = {},
+  { fps = 5, onError, visibleRegion }: ReplayOptions = {},
 ): I | null {
   const [current, setCurrent] = useState<I | null>(null)
   const onErrorRef = useRef(onError)
@@ -55,7 +55,6 @@ export function useReplaySource<I>(
   useEffect(() => {
     const replay = createReplayLoop({
       images,
-      loop,
       detect: (image) => detector.detectImage(image),
       fail: (e) => onErrorRef.current?.(e instanceof Error ? e : new Error(String(e))),
       deliver: (result, image) => {
@@ -78,7 +77,7 @@ export function useReplaySource<I>(
       clearInterval(timer)
       replay.stop()
     }
-  }, [detector, images, fps, loop])
+  }, [detector, images, fps])
 
   return current
 }

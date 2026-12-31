@@ -11,18 +11,6 @@ import type {
   WarpedImage,
 } from '../types'
 
-export type {
-  DetectionResult,
-  DetectionTimings,
-  DetectorFallback,
-  DetectorModel,
-  FrameInfo,
-  FrameResult,
-  PageFilter,
-  WarpedImage,
-  WarpTimings,
-} from '../types'
-
 /**
  * The native document detector, implemented in C++ on iOS and Android (Nitro HybridObject).
  * Create it with `useDocumentDetector()` for the camera, or `loadDetector()` (or
@@ -30,7 +18,7 @@ export type {
  * detections run one at a time on background threads.
  */
 export interface DocumentDetector extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
-  /** Version of the C++ core compiled into the native module, semantic versioning ("0.0.0"). */
+  /** Version of the C++ core compiled into the native module, semantic versioning. */
   readonly coreVersion: string
   /**
    * Whether CoreML runs the main model or parts of it. False until `configure` has resolved,

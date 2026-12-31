@@ -36,8 +36,8 @@ function asCoords(output: CoordsOutput): ModelManifest {
   return { ...rest, output }
 }
 
-/** Tolerance of the plan's parity rule, normalized per corner coordinate. */
-const PARITY = 1e-3
+/** Largest difference of a corner coordinate from the stored one, normalized. */
+const PARITY = 1e-4
 
 describe.skipIf(missing.length > 0)('web detector pipeline', async () => {
   const ready = missing.length === 0
@@ -84,6 +84,8 @@ describe.skipIf(missing.length > 0)('web detector pipeline', async () => {
     ).not.toThrow()
   })
 
+  // The reference of the native self-test (example app) must stay what this pipeline finds.
+  // Regenerate it with src/e2e.expected.ts when the pipeline changes on purpose.
   test('detectImage finds the corners of fixtures/expected-notebook.json', async () => {
     const r = await engine.detectImage(photo)
     expect(r.error).toBeUndefined()
@@ -99,7 +101,7 @@ describe.skipIf(missing.length > 0)('web detector pipeline', async () => {
       rotation: 0,
       mirrored: false,
     })
-    // The values the native self-test shows for the same pixels (Android emulator, task 2).
+    // The values the native self-test (example app) shows for the same pixels.
     expect(r.metrics?.coverage).toBeCloseTo(0.192, 3)
     expect(r.metrics?.maxAngleDevDeg).toBeCloseTo(8.4, 1)
     expect(r.photo.sharpness).toBeGreaterThan(0)
@@ -114,6 +116,7 @@ describe.skipIf(missing.length > 0)('web detector pipeline', async () => {
     expect(r.found).toBe(true)
     // The model saw the page larger: near the whole-image corners, not equal.
     expect(maxDiff(r.quad as Quad)).toBeLessThan(0.01)
+    expect(r.quad).not.toEqual((await engine.detectImage(photo)).quad)
     // Metrics stay about the whole image.
     expect(r.metrics?.coverage).toBeCloseTo(0.192, 2)
   })
@@ -144,6 +147,7 @@ describe.skipIf(missing.length > 0)('web detector pipeline', async () => {
     const frame = await engine.detectFrame(photo, visible, 0)
     const image = await engine.detectImage(photo, visible)
     expect(frame.quad).toEqual(image.quad as Quad)
+    expect(frame.quad).not.toEqual((await engine.detectImage(photo)).quad)
   })
 
   test('a model error becomes an error result', async () => {
@@ -195,6 +199,7 @@ describe.skipIf(missing.length > 0)('web detector pipeline', async () => {
         expect(v).toBeCloseTo(want[i] ?? 0, 6)
       })
       expect(r.metrics?.coverage).toBeCloseTo(0.48, 3)
+      expect(r.fallback).toBe(false)
     })
 
     test('a low presence is not found, even when the points form a quad', async () => {
@@ -223,11 +228,6 @@ describe.skipIf(missing.length > 0)('web detector pipeline', async () => {
         return { calls, run }
       }
       const visible = { x: 0, y: 0, w: 1, h: 1 }
-
-      test("without a fallback, results are the main model's", async () => {
-        const r = await createEngine(core, coords, fake(0.9)).detectImage(photo)
-        expect(r.fallback).toBe(false)
-      })
 
       test('a still image tries the fallback only when the main model finds nothing', async () => {
         const second = counting(0.9)
@@ -314,7 +314,8 @@ describe.skipIf(missing.length > 0)('web detector pipeline', async () => {
   })
 
   test('warpImage straightens the page into an opaque image', () => {
-    const page = engine.warpImage(photo, expected.quad as unknown as Quad, 'gray')
+    const clear = { ...photo, data: photo.data.map((v, i) => (i % 4 === 3 ? 100 : v)) }
+    const page = engine.warpImage(clear, expected.quad as unknown as Quad, 'gray')
     // The longer of each pair of opposite edges, in pixels: about 588 by 393 here.
     expect(Math.abs(page.width - 588)).toBeLessThanOrEqual(2)
     expect(Math.abs(page.height - 393)).toBeLessThanOrEqual(2)
@@ -328,7 +329,7 @@ describe.skipIf(missing.length > 0)('web detector pipeline', async () => {
       { x: 0.5, y: 0.5 },
       { x: 0.5, y: 0.5 },
     ]
-    expect(() => engine.warpImage(photo, flat, 'color')).toThrow()
+    expect(() => engine.warpImage(photo, flat, 'color')).toThrow('the quad is not valid')
   })
 })
 
@@ -340,11 +341,6 @@ describe('checkModelShapes', () => {
       [{ name: model.inputName, shape: inShape }],
       [{ name: model.outputName, shape: outShape }],
     ] as const
-
-  test('the manifest of the test model gives these shapes', () => {
-    expect(model.input).toMatchObject({ layout: 'NCHW', width: 256, height: 256 })
-    expect([model.outputHeight, model.outputWidth]).toEqual([128, 128])
-  })
 
   test('accepts equal and dynamic dimensions, and an input that does not state its shape', () => {
     expect(() => checkModelShapes(model, ...meta(input, output))).not.toThrow()

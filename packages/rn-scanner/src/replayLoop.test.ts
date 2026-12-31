@@ -33,7 +33,6 @@ describe('createReplayLoop', () => {
     const delivered: string[] = []
     const l = createReplayLoop({
       images: ['a', 'b', 'c'],
-      loop: true,
       detect: m.detect,
       deliver: (r, i) => delivered.push(`${i}:${r}`),
     })
@@ -47,21 +46,14 @@ describe('createReplayLoop', () => {
     expect(m.started).toEqual(['a', 'b'])
   })
 
-  test('loops back to the first image, or stops after the last', async () => {
-    for (const loop of [true, false]) {
-      const m = manual()
-      const l = createReplayLoop({
-        images: ['a', 'b'],
-        loop,
-        detect: m.detect,
-        deliver: () => {},
-      })
-      for (let i = 0; i < 4; i++) {
-        l.tick()
-        await m.settle()
-      }
-      expect(m.started).toEqual(loop ? ['a', 'b', 'a', 'b'] : ['a', 'b'])
+  test('loops back to the first image', async () => {
+    const m = manual()
+    const l = createReplayLoop({ images: ['a', 'b'], detect: m.detect, deliver: () => {} })
+    for (let i = 0; i < 4; i++) {
+      l.tick()
+      await m.settle()
     }
+    expect(m.started).toEqual(['a', 'b', 'a', 'b'])
   })
 
   test('a failed detection is reported, frees the loop and moves on', async () => {
@@ -69,7 +61,6 @@ describe('createReplayLoop', () => {
     const errors: unknown[] = []
     const l = createReplayLoop({
       images: ['a', 'b'],
-      loop: true,
       detect: m.detect,
       deliver: () => {},
       fail: (e) => errors.push(e),
@@ -86,7 +77,6 @@ describe('createReplayLoop', () => {
     const delivered: string[] = []
     const l = createReplayLoop({
       images: ['a'],
-      loop: true,
       detect: m.detect,
       deliver: (r) => delivered.push(r),
     })
@@ -100,7 +90,7 @@ describe('createReplayLoop', () => {
 
   test('no images: ticks do nothing', () => {
     const m = manual()
-    const l = createReplayLoop({ images: [], loop: true, detect: m.detect, deliver: () => {} })
+    const l = createReplayLoop({ images: [], detect: m.detect, deliver: () => {} })
     l.tick()
     expect(m.started).toEqual([])
   })

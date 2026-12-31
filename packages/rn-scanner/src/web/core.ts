@@ -2,7 +2,8 @@
 //
 // The wasm module works on its own linear memory, so every call copies its inputs in and its
 // results out. The working buffers in that memory are allocated once and only grow, so repeated
-// calls with the same sizes do not allocate inside the module. Typed views of the memory are taken
+// calls with the same sizes do not allocate inside the module (`enhance` does, for its black
+// and white filter). Typed views of the memory are taken
 // after each call, because the memory may grow during it and growing detaches the old views.
 
 import type {
@@ -24,7 +25,7 @@ import type {
  * TR, BR, BL.
  */
 export interface Core {
-  /** Version of the C++ core in this module, semantic versioning ("0.0.0"). */
+  /** Version of the C++ core in this module, semantic versioning. */
   readonly version: string
 
   /**
@@ -396,7 +397,6 @@ function createCore(m: WasmModule): Core {
       if (order.length !== 4) {
         throw new RangeError(`rn-scanner: expected 4 corners in the order, got ${order.length}`)
       }
-      // The quad slot holds the 8 values; the core reads them before writing `out`.
       f32(quadPtr, 8).set(points)
       const [o0, o1, o2, o3] = order.map((c) => CORNER_INDEX[c] ?? 4)
       const { sx, sy, tx, ty } = toImage

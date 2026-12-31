@@ -1,6 +1,7 @@
-// Quality measurements of a quad against the part of the image the user sees, in TypeScript. The
-// native detector measures camera frames against that part itself (`setVisibleRegion`); this is
-// for the results of `detectImage`, which always measures against the whole image.
+// Quality measurements of a quad against the part of the image the user sees, in TypeScript: for the
+// results of `detectImage`, which always measures against the whole image, and for camera results,
+// which the detector measures against its one visible region (`setVisibleRegion`) while each scanner
+// that shares it has its own.
 
 import type { QuadMetrics, Quad, Rect } from '../types'
 

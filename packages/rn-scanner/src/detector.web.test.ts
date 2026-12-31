@@ -3,7 +3,7 @@
 // failed configure keeps, as native's HybridDocumentDetector (see its header).
 import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test'
 import { parseManifest } from './manifest'
-import type { DetectorModel } from './types'
+import type { DetectorModel, FrameResult } from './types'
 import type { WorkerRequest } from './web/protocol'
 
 // The prebuilt worker script is not needed (and may not be built): the Worker is a fake.
@@ -128,6 +128,21 @@ test('a frame the worker cannot be given does not count as in flight', async () 
   worker().refuses = false
   expect(d.busy).toBe(false)
   expect(d.enqueue(frame())).toBe(true)
+})
+
+test('a worker that fails while the camera runs reports it as a result', async () => {
+  const d = await detector()
+  const results: FrameResult[] = []
+  d.setOnResult((r) => results.push(r))
+  const first = d.configure(MODEL, 'a.onnx', FILES)
+  worker().reply(worker().configureIds()[0] ?? 0, { coreVersion: '1', backend: 'wasm' })
+  await first
+  d.enqueue(frame())
+  worker().onerror?.({ preventDefault() {}, message: 'out of memory' })
+  expect(results.map((r) => r.error)).toEqual([
+    "rn-scanner: the detector's worker failed: out of memory",
+  ])
+  expect(d.enqueue(frame())).toBe(false)
 })
 
 test('an image that cannot be read keeps when it started; one never tried has no start', async () => {

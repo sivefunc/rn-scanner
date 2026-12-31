@@ -3,8 +3,11 @@
 
 /** The view's captures; `P` is a page. */
 export interface CaptureRunner<P> {
-  /** Takes a page now, or returns the capture in flight. */
-  capture(): Promise<P>
+  /**
+   * A page the app asked for: takes one now, or returns the capture in flight. `onTaken` runs when
+   * the page is ready, unless the app re-armed meanwhile (`abandon`): it then waits for the next page.
+   */
+  capture(onTaken: () => void): Promise<P>
   /**
    * The scanner's `onCapture`: queues an automatic capture, which `flush` starts once the state
    * that fired it has rendered. Resolves when it produced a page; rejects when it failed or was
@@ -25,8 +28,10 @@ export interface CaptureRunner<P> {
 export function createCaptureRunner<P>(take: () => Promise<P>): CaptureRunner<P> {
   let running: Promise<P> | null = null
   let queued: { resolve: () => void; reject: (error: Error) => void } | null = null
+  /** How many times the app re-armed. */
+  let rearms = 0
 
-  const capture = (): Promise<P> => {
+  const start = (): Promise<P> => {
     if (running) return running
     const promise = take().finally(() => {
       if (running === promise) running = null
@@ -41,8 +46,16 @@ export function createCaptureRunner<P>(take: () => Promise<P>): CaptureRunner<P>
   }
 
   return {
-    capture,
-    abandon,
+    async capture(onTaken) {
+      const before = rearms
+      const page = await start()
+      if (rearms === before) onTaken()
+      return page
+    },
+    abandon() {
+      rearms++
+      abandon()
+    },
     request() {
       abandon()
       return new Promise<void>((resolve, reject) => {
@@ -57,7 +70,7 @@ export function createCaptureRunner<P>(take: () => Promise<P>): CaptureRunner<P>
       }
       const { resolve, reject } = queued
       queued = null
-      capture().then(
+      start().then(
         (page) => {
           resolve()
           onPage(page)

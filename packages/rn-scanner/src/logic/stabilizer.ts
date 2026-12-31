@@ -6,36 +6,29 @@ import type { Detection, Point, Quad } from '../types'
 import { createOneEuro } from './oneEuro'
 import { createPace } from './pace'
 
-/** Options of {@link createStabilizer}. Every field is optional. */
-export interface StabilizerOptions {
-  /**
-   * Milliseconds of recent detections that stability is measured over. Default 600. Keep it no
-   * longer than the auto-capture hold (600 ms at the highest sensitivity): before the window has
-   * filled, stability is judged on the shorter time since the first detection.
-   */
-  readonly windowMs?: number
-  /**
-   * How far, as a fraction of the image diagonal, a corner may move and still count as the same
-   * position. Default 0.02. Which corner the detector names TL may change from one detection to
-   * the next on a page with no clear top (a blank sheet, a square note), so two quads that differ
-   * only in where their corner list starts count as the same.
-   */
-  readonly tolerance?: number
-  /**
-   * Width divided by height of the upright image. Normalized coordinates stretch x and y by
-   * different pixel amounts, so distances are measured with x scaled by this to be proportional
-   * to pixels. Default 3/4 (portrait).
-   */
-  readonly aspect?: number
-  /**
-   * Milliseconds over which missed detections are bridged, at least. Default 500. A detection
-   * that is not `found` within the grace period of the last one that was keeps the previous state;
-   * a found detection after more than that starts afresh. The grace period is this or, if more,
-   * 2.5 times the median interval between the latest detections, so a slow detector (1 or 2 per
-   * second) is bridged as well as a fast one.
-   */
-  readonly graceMs?: number
-}
+/**
+ * Milliseconds of recent detections that stability is measured over. No longer than the shortest
+ * auto-capture hold (600 ms, `holdMsFor(1)`): before the window has filled, stability is judged on
+ * the shorter time since the first detection, and a hold must not rest on that.
+ */
+const WINDOW_MS = 600
+
+/**
+ * How far, as a fraction of the image diagonal, a corner may move and still count as the same
+ * position. Which corner the detector names TL may change from one detection to the next on a page
+ * with no clear top (a blank sheet, a square note), so two quads that differ only in where their
+ * corner list starts count as the same.
+ */
+const TOLERANCE = 0.02
+
+/**
+ * Milliseconds over which missed detections are bridged, at least. A detection that is not `found`
+ * within the grace period of the last one that was keeps the previous state; a found detection after
+ * more than that starts afresh. The grace period is this or, if more, 2.5 times the median interval
+ * between the latest detections, so a slow detector (1 or 2 per second) is bridged as well as a fast
+ * one.
+ */
+const MIN_GRACE_MS = 500
 
 /** The state after a detection. */
 export interface StableState {
@@ -48,8 +41,8 @@ export interface StableState {
    */
   readonly displayQuad: Quad | null
   /**
-   * 0..1: the share of the last `windowMs` (of the time since the first detection, until the
-   * window has filled) during which every corner lay within `tolerance` of the latest quad's.
+   * 0..1: the share of the last 600 ms (of the time since the first detection, until the
+   * window has filled) during which every corner lay within 2 % of the image diagonal of the latest quad's.
    * Between two detections the distance is taken to change linearly, so a steady motion gives the
    * same value at any detection rate, and a missed detection counts neither way. A document's
    * first detection gives 0.5, a second one in the same place 1.
@@ -83,16 +76,15 @@ const NOTHING: StableState = { quad: null, displayQuad: null, stability: 0, stal
 const FIRST_STABILITY = 0.5
 
 /**
- * Creates a stabilizer. Defaults: `windowMs` 600, `tolerance` 0.02 of the image diagonal,
- * `aspect` 3/4, `graceMs` 500 (a floor).
+ * Creates a stabilizer.
+ *
+ * @param aspect Width divided by height of the upright image; default 3/4 (portrait). Normalized
+ *   coordinates stretch x and y by different pixel amounts, so distances are measured with x scaled
+ *   by this to be proportional to pixels.
  */
-export function createStabilizer(o: StabilizerOptions = {}): Stabilizer {
-  const windowMs = o.windowMs ?? 600
-  const tolerance = o.tolerance ?? 0.02
-  const aspect = o.aspect ?? 3 / 4
-  const graceMs = o.graceMs ?? 500
+export function createStabilizer(aspect = 3 / 4): Stabilizer {
   const diagonal = Math.hypot(aspect, 1)
-  const pace = createPace(graceMs)
+  const pace = createPace(MIN_GRACE_MS)
 
   let history: { quad: Quad; tMs: number }[] = []
   let filters = newFilters()
@@ -139,11 +131,11 @@ export function createStabilizer(o: StabilizerOptions = {}): Stabilizer {
       ea += ((eb - ea) * (from - ta)) / (tb - ta)
       ta = from
     }
-    const inA = ea <= tolerance
-    const inB = eb <= tolerance
+    const inA = ea <= TOLERANCE
+    const inB = eb <= TOLERANCE
     if (inA === inB) return inA ? tb - ta : 0
     // Where the distance crosses the tolerance, as a fraction of the way from ta to tb.
-    const cross = (tolerance - ea) / (eb - ea)
+    const cross = (TOLERANCE - ea) / (eb - ea)
     return (tb - ta) * (inA ? cross : 1 - cross)
   }
 
@@ -173,7 +165,7 @@ export function createStabilizer(o: StabilizerOptions = {}): Stabilizer {
       lastFoundMs = tMs
 
       const quad = d.quad
-      const from = tMs - windowMs
+      const from = tMs - WINDOW_MS
       history.push({ quad, tMs })
       // One detection at or before the window start is kept, so the window is covered from there.
       while ((history[1]?.tMs ?? tMs) <= from && history.length > 1) history.shift()

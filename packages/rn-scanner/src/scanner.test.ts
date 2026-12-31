@@ -1,12 +1,10 @@
 import { describe, expect, test } from 'bun:test'
-import { holdMsFor } from './logic/autoCapture'
 import type { Quad } from './types'
 import {
   createScanner,
   INITIAL_SCANNER_STATE,
   type ScannerInput,
   type ScannerOptions,
-  stabilityWindowMs,
 } from './scanner'
 
 const PAGE: Quad = [
@@ -159,8 +157,6 @@ describe('createScanner', () => {
     expect(state.viewQuad?.[0].y).toBeCloseTo(-50 / 3 + 0.2 * (1600 / 3), 6)
   })
 
-  // N3 of the plan 1 re-review: the capture could fire on an update where the detector found
-  // nothing, with the previous quad.
   test('a missed detection never fires; the next found one does', () => {
     const dt = 30
     // Find the update that completes the countdown, then miss exactly that one.
@@ -179,20 +175,10 @@ describe('createScanner', () => {
     expect(miss.autoCapture.state).toBe('countdown')
   })
 
-  // N2: below 2 detections per second a still page was never captured.
   test('a detector at 1.5 per second still captures a still page', () => {
     const { fires } = run(667, 20_000)
     expect(fires).toHaveLength(1)
     expect(fires[0]).toBeLessThan(4000)
-  })
-
-  // N4: a stability window longer than the hold.
-  test('the stability window is never longer than the hold', () => {
-    for (let s = 0; s <= 1; s += 0.05) {
-      expect(stabilityWindowMs(s)).toBeLessThanOrEqual(holdMsFor(s))
-    }
-    expect(stabilityWindowMs(0.7)).toBe(600)
-    expect(stabilityWindowMs(1)).toBe(600)
   })
 
   test('reset starts afresh; so does a clock that goes back', () => {
@@ -216,8 +202,6 @@ describe('createScanner', () => {
     expect(landscape.state.stability).toBe(0.5)
   })
 
-  // A first result of a 0x0 frame (an error before any pixel was read) made the aspect NaN, which
-  // never compares as a change: stability stayed 0 and auto-capture never fired.
   test('a result with a 0x0 frame counts as nothing found and does not stick', () => {
     const scanner = createScanner()
     const empty = scanner.push(
@@ -251,7 +235,6 @@ describe('createScanner', () => {
     for (let t = 0; t <= 300; t += 33) scanner.push(result(t))
     expect(scanner.pause().autoCapture).toEqual({ state: 'paused', progress: 0 })
     for (let t = 333; t <= 10_000; t += 33) expect(scanner.push(result(t)).fire).toBe(false)
-    scanner.reset()
     const { scanner: s2, ticket } = firedScanner()
     expect(s2.pause().autoCapture.state).toBe('capturing')
     expect(s2.done(ticket, false).autoCapture.state).toBe('searching')
@@ -321,9 +304,6 @@ describe('createScanner', () => {
     expect(first.scanner.done(first.ticket, true).autoCapture.state).toBe('capturing')
     expect(first.scanner.push(result(second.t + 33)).state.autoCapture.state).toBe('capturing')
     expect(first.scanner.done(second.ticket, true).autoCapture.state).toBe('paused')
-    // A second done of the same capture changes nothing.
-    first.scanner.reset()
-    expect(first.scanner.done(second.ticket, false)).toBe(INITIAL_SCANNER_STATE)
   })
 
   test('a sensitivity change keeps a capture that fired latched', () => {

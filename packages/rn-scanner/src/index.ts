@@ -4,7 +4,7 @@ export type { DetectorOptions, FallbackModel, WebFiles } from './detectorModel'
 export { ManifestError, type ModelManifest, parseManifest } from './manifest'
 export type { CaptureOptions, CaptureSettings, CaptureTimings, Page } from './capture'
 export { capturePage, pageFromImage, photoResolution } from './capture'
-export type { QuadSource, RedetectMode } from './logic'
+export type { QualityPreset, QualityThresholds, QuadSource, RedetectMode } from './logic'
 export {
   DocumentScannerView,
   type DocumentScannerViewProps,
@@ -24,17 +24,21 @@ export type {
   ScannerViewBaseProps,
 } from './scannerView'
 export type { AppleVisionDetector } from './specs/AppleVisionDetector.nitro'
+export type { DocumentDetector } from './specs/DocumentDetector.nitro'
 export type {
   DetectionResult,
   DetectionTimings,
-  DocumentDetector,
   FrameInfo,
   FrameResult,
   PageFilter,
+  Photometrics,
+  Point,
+  Quad,
+  QuadMetrics,
+  Rect,
   WarpedImage,
   WarpTimings,
-} from './specs/DocumentDetector.nitro'
-export type { Photometrics, Point, Quad, QuadMetrics, Rect } from './types'
+} from './types'
 export {
   type DocumentDetectorState,
   type UseDocumentDetectorOptions,
