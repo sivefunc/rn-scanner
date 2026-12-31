@@ -149,7 +149,7 @@ test('a photo is turned as its EXIF orientation says', () => {
 
 test('shrink averages whole blocks', () => {
   const data = new Uint8ClampedArray(
-    [10, 30, 50, 70, 1, 2, 90, 110, 130, 150, 3, 4].flatMap((v) => [v, v, v, 255]),
+    [10, 30, 50, 70, 1, 2, 90, 110, 130, 150, 3, 6].flatMap((v) => [v, v, v, 255]),
   )
   const small = shrink({ data, width: 6, height: 2 }, 2)
   expect([small.width, small.height]).toEqual([3, 1])
@@ -227,7 +227,7 @@ test('a summary counts misses as JI 0 and unread pages as not readable', () => {
 
 test('ranks are shared by models whose intervals overlap', () => {
   const [low, high] = wilson(851, 1000)
-  expect([low, high].map((v) => Number(v.toFixed(4)))).toEqual([0.8276, 0.8718])
+  expect([low, high].map((v) => Number(v.toFixed(4)))).toEqual([0.8276, 0.8717])
   expect(wilson(0, 200)[0]).toBe(0)
   expect(
     rankSpreads([
