@@ -1,0 +1,36 @@
+/// <reference types="bun" />
+import { expect, test } from 'bun:test'
+import { compileWasm, startFromModule } from './ortWasm'
+
+// The smallest WebAssembly module: the magic number and the version.
+const EMPTY = new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0])
+const { signal } = new AbortController()
+
+/** Compiles `body` from a server that sends it with the MIME type `type`. */
+async function compiled(body: Uint8Array<ArrayBuffer>, type: string, status = 200) {
+  const headers = { 'content-type': type }
+  using server = Bun.serve({ port: 0, fetch: () => new Response(body, { status, headers }) })
+  // Awaited: `using` closes the server when this function ends.
+  return await compileWasm(server.url.href, signal)
+}
+
+test('compiles the file whatever MIME type the server gives it', async () => {
+  expect(await compiled(EMPTY, 'application/wasm')).toBeInstanceOf(WebAssembly.Module)
+  expect(await compiled(EMPTY, 'application/octet-stream')).toBeInstanceOf(WebAssembly.Module)
+})
+
+test('a file that is not there says so', async () => {
+  await expect(compiled(EMPTY, 'text/html', 404)).rejects.toThrow('HTTP 404')
+})
+
+test('only the instantiation without bytes gets the module, and only once', async () => {
+  const { instantiate } = WebAssembly
+  const module = await WebAssembly.compile(EMPTY)
+  const env: Parameters<typeof startFromModule>[0] = {}
+  startFromModule(env, module)
+  // The core, which loads at the same time.
+  expect((await WebAssembly.instantiate(EMPTY)).module).not.toBe(module)
+  const bytes = new Uint8Array(env.wasmBinary as ArrayBuffer)
+  expect((await WebAssembly.instantiate(bytes)).module).toBe(module)
+  expect(WebAssembly.instantiate).toBe(instantiate)
+})

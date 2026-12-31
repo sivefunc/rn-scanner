@@ -21,6 +21,7 @@ import {
   type Pixels,
   type RunModel,
 } from './engine'
+import { compileWasm, startFromModule } from './ortWasm'
 import type { Configured, SharedTime, WorkerMessage, WorkerRequest } from './protocol'
 
 let engine: Engine | null = null
@@ -28,6 +29,9 @@ let engine: Engine | null = null
 // WebAssembly memory and WebGPU buffers are not garbage-collected: sessions that newer models
 // replace are released explicitly.
 let current: { release(): Promise<void> }[] = []
+// ONNX Runtime's compiled WebAssembly once it has started: it starts once per worker, so later models
+// need neither the file nor another compilation.
+let ortModule: WebAssembly.Module | null = null
 let queue: Promise<unknown> = Promise.resolve()
 // The id of the newest configure request that has arrived, set as it arrives: a configure that a
 // newer one has superseded neither loads nor replaces `engine`, as native's LoadGate
@@ -142,11 +146,11 @@ type Downloads = Awaited<ReturnType<typeof download>>
 
 /** The files of a `configure`; rejects when `signal` aborts. */
 function download({ modelUrl, files, fallback }: ConfigureRequest, signal: AbortSignal) {
-  // ONNX Runtime's build imported above inlines its JavaScript glue; its .wasm is fetched here and
-  // handed over, so it never resolves a path of its own (against `import.meta.url`, a `blob:` URL
-  // here) and a server's MIME type for .wasm does not matter.
+  // ONNX Runtime's build imported above inlines its JavaScript glue; its .wasm is fetched and compiled
+  // here and handed over, so it never resolves a path of its own (against `import.meta.url`, a `blob:`
+  // URL here), and a download that fails can be tried again with another `configure`.
   return Promise.all([
-    fetchBytes(files.ortWasm, signal),
+    ortModule ?? compileWasm(files.ortWasm, signal),
     fetchBytes(files.coreWasm, signal),
     fetchBytes(modelUrl, signal),
     // The second model is fetched and loaded only when a fallback is set: it costs its memory.
@@ -157,12 +161,15 @@ function download({ modelUrl, files, fallback }: ConfigureRequest, signal: Abort
 /** Makes the sessions and the engine of a `configure` and replaces the previous ones. In turn. */
 async function load(
   { id, model, files, fallback }: ConfigureRequest,
-  [ortWasm, coreWasm, modelBytes, fallbackBytes]: Downloads,
+  [ortCompiled, coreWasm, modelBytes, fallbackBytes]: Downloads,
 ): Promise<Configured> {
   if (id !== newestConfigure) throw new Error(SUPERSEDED)
   // Read once, when the first model starts ONNX Runtime: a later model in this worker keeps it.
   ort.env.wasm.numThreads = wasmThreads(model.threads)
-  ort.env.wasm.wasmBinary = ortWasm
+  if (!ortModule) {
+    ortModule = ortCompiled
+    startFromModule(ort.env.wasm, ortModule)
+  }
   // Unused while `wasmBinary` is set; explicit so a path is never derived from this worker's own
   // `blob:` location.
   ort.env.wasm.wasmPaths = { wasm: files.ortWasm }

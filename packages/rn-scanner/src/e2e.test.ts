@@ -13,6 +13,7 @@ import * as ort from 'onnxruntime-web'
 import { parseManifest } from './manifest'
 import type { InputSpec, Point, Quad } from './types'
 import { loadCore } from './web/loadCore'
+import { compileWasm, startFromModule } from './web/ortWasm'
 
 const modelDir = new URL('../../models/docaligner-fastvit-t8/', import.meta.url)
 const manifest = parseManifest(await Bun.file(new URL('manifest.json', modelDir)).json())
@@ -47,11 +48,23 @@ interface Annotation {
   quad: Quad | null
 }
 
+/** The WebAssembly of the build of ONNX Runtime that runs here, compiled from a URL. */
+async function compileOrt() {
+  const path = Bun.resolveSync('onnxruntime-web/ort-wasm-simd-threaded.wasm', import.meta.dir)
+  const file = Bun.file(path)
+  using server = Bun.serve({ port: 0, fetch: () => new Response(file) })
+  // Awaited: `using` closes the server when this function ends.
+  return await compileWasm(server.url.href, new AbortController().signal)
+}
+
 describe.skipIf(missing.length > 0)(`end to end with ${manifest.id}`, async () => {
   const ready = missing.length === 0
   const core = ready ? await loadCore() : (undefined as never)
   // Single-threaded wasm: the same backend on every machine, no worker threads in the test.
   ort.env.wasm.numThreads = 1
+  // Started as the web worker starts it, from a compiled module: a new version of ONNX Runtime that no
+  // longer takes it so fails here.
+  if (ready) startFromModule(ort.env.wasm, await compileOrt())
   const session = ready
     ? await ort.InferenceSession.create(modelPath, { executionProviders: ['wasm'] })
     : (undefined as never)
