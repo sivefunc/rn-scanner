@@ -104,7 +104,7 @@ export function parseEntries(csv: string): Entry[] {
 
 /**
  * The pictures of the photo sets: those of `pictures.csv` and, with `full`, every row of SmartDoc.
- * Those rows are not in the file (33,359 lines more), so their pictures come without a checksum.
+ * Those rows are not in the file (33,159 lines more), so their pictures come without a checksum.
  */
 export function loadEntries(full: boolean): Entry[] {
   const listed = parseEntries(readFileSync(new URL('../pictures.csv', import.meta.url), 'utf8'))
