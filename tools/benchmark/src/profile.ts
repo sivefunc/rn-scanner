@@ -23,13 +23,11 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { basename, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { detectorModel } from 'rn-scanner/src/detectorModel'
 import { parseManifest } from 'rn-scanner/src/manifest'
-import { loadCore } from 'rn-scanner/src/web/loadCore'
-import { renderScene } from './synthetic'
+import { writeInputs } from './pipeline'
 
 const { values: args } = parseArgs({
   options: {
@@ -63,8 +61,6 @@ function ndk(): string {
   return join(sdk, 'ndk', newest.at(-1) as string)
 }
 
-/** Scenes the runs go through, as the detector feeds them to the model. */
-const SCENES = 10
 /** API level of the build: the example app's lowest. */
 const API = 24
 const PHONE_DIR = '/data/local/tmp/rnscanner-profile'
@@ -88,16 +84,7 @@ execFileSync(
 )
 
 const manifest = parseManifest(JSON.parse(readFileSync(join(args.model, 'manifest.json'), 'utf8')))
-const { input } = detectorModel(manifest)
-const core = await loadCore()
-const tensors = Array.from({ length: SCENES }, (_, seed) => {
-  const { data, width, height } = renderScene(seed, 'page').pixels
-  return core.preprocessRgba(data, width, height, input).tensor
-})
-writeFileSync(
-  join(work, 'inputs.f32'),
-  Buffer.concat(tensors.map((t) => Buffer.from(t.buffer, t.byteOffset, t.byteLength))),
-)
+await writeInputs(join(work, 'inputs.f32'), manifest.input)
 
 interface Answer {
   p50: number
@@ -129,7 +116,7 @@ try {
   answer = JSON.parse(
     adb(
       'shell',
-      `cd ${PHONE_DIR} && chmod +x ort_profile && LD_LIBRARY_PATH=. ./ort_profile ${quoted(basename(manifest.file))} ${quoted(manifest.input.name)} inputs.f32 ${runs} ${gapMs} profile`,
+      `cd ${PHONE_DIR} && chmod +x ort_profile && LD_LIBRARY_PATH=. ./ort_profile ${quoted(manifest.file)} ${quoted(manifest.input.name)} inputs.f32 ${runs} ${gapMs} profile`,
     ),
   )
   events = JSON.parse(adb('shell', `cat ${PHONE_DIR}/${answer.profile}`))

@@ -8,24 +8,25 @@
 //     [--every 10] [--lag 5] [--shard i/n]
 //
 // Output: `<out>/<provider>-smartdoc15-ch1-margins[-i-of-n].csv.gz`, one row per photo and mode:
-// `id,mode,source,ji` (mode `whole-photo` or `around-live:<margin>`; source as `Page.quadSource`).
+// `id,mode,source,ji,every,lag` (mode `whole-photo` or `around-live:<margin>`; source as
+// `Page.quadSource`; `every` and `lag` are the run's, for calibrate.ts). A failed detection stops
+// the run and writes nothing: as a miss it would sway the margin.
 
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { gzipSync } from 'node:zlib'
-import jpeg from 'jpeg-js'
 import { findPageQuad } from 'rn-scanner/src/logic/redetect'
 import type { Quad, Rect } from 'rn-scanner/src/types'
 import { jaccardSmartDoc, type Quad4 } from './metrics'
-import { createBenchPipeline, type Pixels } from './pipeline'
+import { createBenchPipeline, modelFiles, readJpeg } from './pipeline'
 import { loadSmartDoc, type SmartDocFrame } from './smartdoc'
 
 /** The margins measured, per side, as a fraction of the live quad's box (see `cropAround`). */
-export const MARGINS = [0.05, 0.1, 0.15, 0.2, 0.3] as const
+const MARGINS = [0.05, 0.1, 0.15, 0.2, 0.3] as const
 
 /** `backgroundNN/<model>/frame_NNNN` split into its clip and its frame index. */
-export function clipAndIndex(id: string): { clip: string; index: number } {
+function clipAndIndex(id: string): { clip: string; index: number } {
   const slash = id.lastIndexOf('/')
   const index = Number(id.slice(slash + 1).replace(/^frame_/, ''))
   if (slash < 0 || !Number.isInteger(index)) throw new Error(`not a SmartDoc frame id: '${id}'`)
@@ -36,7 +37,7 @@ export function clipAndIndex(id: string): { clip: string; index: number } {
  * The pairs (live, photo) of `frames`: every photo `t` with `(t - 1) % every === 0` whose clip has
  * frame `t - lag`, in the order of `frames`.
  */
-export function livePhotoPairs(
+function livePhotoPairs(
   frames: readonly SmartDocFrame[],
   every: number,
   lag: number,
@@ -71,7 +72,7 @@ if (import.meta.main) {
   }
   const every = Number(args.every)
   const lag = Number(args.lag)
-  const [shard, shards] = (args.shard ?? '0/1').split('/').map(Number) as [number, number]
+  const [shard, shards] = args.shard.split('/').map(Number) as [number, number]
   // Checked before anything runs: a value outside these leaves no pair and writes an empty CSV.
   if (!Number.isInteger(every) || every < 1 || !Number.isInteger(lag) || lag < 1) {
     console.error('--every and --lag must be positive integers')
@@ -87,33 +88,30 @@ if (import.meta.main) {
     console.error('--shard must be i/n with 0 <= i < n')
     process.exit(2)
   }
-  const providerDir = resolve(args.provider)
-  const manifestPath = join(providerDir, 'manifest.json')
-  const { file } = (await Bun.file(manifestPath).json()) as { file: string }
-  const pipeline = await createBenchPipeline(manifestPath, join(providerDir, file))
+  const pipeline = await createBenchPipeline(...modelFiles(resolve(args.provider)))
 
-  const all: SmartDocFrame[] = []
-  for await (const f of loadSmartDoc(resolve(args.smartdoc), 1)) all.push(f)
+  const all = loadSmartDoc(resolve(args.smartdoc), 1)
   const pairs = livePhotoPairs(all, every, lag).filter((_, i) => i % shards === shard)
   console.log(`${pipeline.manifest.id}: ${pairs.length} photos (every ${every}, lag ${lag})`)
 
-  const readJpeg = async (path: string): Promise<Pixels> => {
-    const img = jpeg.decode(await Bun.file(path).bytes(), { useTArray: true, formatAsRGBA: true })
-    const data = new Uint8ClampedArray(img.data.buffer, img.data.byteOffset, img.data.length)
-    return { data, width: img.width, height: img.height }
-  }
-
-  const rows = ['id,mode,source,ji']
+  const rows = ['id,mode,source,ji,every,lag']
   const started = performance.now()
   for (const [n, { live, photo }] of pairs.entries()) {
     const liveImg = await readJpeg(live.path)
     const liveResult = await pipeline.detect(liveImg)
+    if (liveResult.error) throw new Error(`${live.id}: ${liveResult.error}`)
     const liveQuad = liveResult.found ? liveResult.quad : null
     const img = await readJpeg(photo.path)
     // The whole-photo detection runs once and serves every mode's fallback.
     let whole: Promise<Quad | null> | undefined
+    // Kept aside: `findPageQuad` catches what `detect` throws and falls back to another quad.
+    let failure: string | undefined
     const detect = (crop?: Rect): Promise<Quad | null> => {
-      const run = () => pipeline.detect(img, crop).then((r) => (r.found ? r.quad : null))
+      const run = () =>
+        pipeline.detect(img, crop).then((r) => {
+          failure ??= r.error
+          return r.found ? r.quad : null
+        })
       if (crop) return run()
       whole ??= run()
       return whole
@@ -135,8 +133,9 @@ if (import.meta.main) {
     ]
     for (const [name, mode, margin] of modes) {
       const { quad, source } = await findPageQuad(mode, margin, liveQuad, detect)
-      rows.push(`${photo.id},${name},${source},${score(quad).toFixed(4)}`)
+      rows.push(`${photo.id},${name},${source},${score(quad).toFixed(4)},${every},${lag}`)
     }
+    if (failure) throw new Error(`${photo.id}: ${failure}`)
     if ((n + 1) % 100 === 0) {
       const s = (performance.now() - started) / 1000
       console.log(`${n + 1}/${pairs.length}  ${((n + 1) / s).toFixed(2)} photos/s`)

@@ -11,7 +11,7 @@ import type { Pixels } from './pipeline'
  * a camera frame's: the models read 256x256, and shrinking 12 MP to that in one step skips most
  * pixels.
  */
-export const MAX_SIDE = 1920
+const MAX_SIDE = 1920
 
 /** A picture ready for a detector, and how its annotations map onto it. */
 export interface Picture {

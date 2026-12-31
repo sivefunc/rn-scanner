@@ -11,7 +11,7 @@ import { type RGB, valueNoise } from './render'
 export type PageKind = 'document' | 'receipt' | 'card'
 
 /** Width of the printed page in mm: A4 and Letter about 210, a till roll 80, an ID-1 card 54. */
-export const PAGE_WIDTH_MM: Record<PageKind, number> = { document: 210, receipt: 80, card: 54 }
+const PAGE_WIDTH_MM: Record<PageKind, number> = { document: 210, receipt: 80, card: 54 }
 
 /** An RGB float image, channels 0..255, rows packed. */
 export interface Texture {
@@ -43,22 +43,22 @@ class Painter {
     }
   }
 
-  /** Blends `color` over the ellipse centered at cx, cy with radii rx, ry (mm). */
-  ellipse(cx: number, cy: number, rx: number, ry: number, color: RGB, alpha = 1): void {
+  /** Blends `color` over the disc of radius r centered at cx, cy (mm). */
+  disc(cx: number, cy: number, r: number, color: RGB, alpha = 1): void {
     const { w, h, data } = this.tex
-    const edge = Math.min(rx, ry) * this.s
+    const edge = r * this.s
     for (
-      let ty = Math.max(0, Math.floor((cy - ry) * this.s));
-      ty < Math.min(h, Math.ceil((cy + ry) * this.s));
+      let ty = Math.max(0, Math.floor((cy - r) * this.s));
+      ty < Math.min(h, Math.ceil((cy + r) * this.s));
       ty++
     ) {
       for (
-        let tx = Math.max(0, Math.floor((cx - rx) * this.s));
-        tx < Math.min(w, Math.ceil((cx + rx) * this.s));
+        let tx = Math.max(0, Math.floor((cx - r) * this.s));
+        tx < Math.min(w, Math.ceil((cx + r) * this.s));
         tx++
       ) {
-        const d = Math.hypot(((tx + 0.5) / this.s - cx) / rx, ((ty + 0.5) / this.s - cy) / ry)
-        // Distance to the edge in texels, about (d - 1) times the smaller radius.
+        const d = Math.hypot(((tx + 0.5) / this.s - cx) / r, ((ty + 0.5) / this.s - cy) / r)
+        // Distance to the edge in texels, about (d - 1) times the radius.
         const a = alpha * Math.min(1, Math.max(0, 0.5 - (d - 1) * edge))
         if (a <= 0) continue
         const o = (ty * w + tx) * 3
@@ -119,8 +119,6 @@ function word(
  * A line of words from x0 (mm), baseline y, x-height xh, ending at the last word that fits
  * before x1. Words have 1 to 11 characters, most 2 to 6; a character advances about one
  * x-height, a space about half of one.
- *
- * @returns where the last word ended, in mm.
  */
 function textLine(
   p: Painter,
@@ -131,20 +129,20 @@ function textLine(
   xh: number,
   ink: RGB,
   weight = 0.12,
-): number {
+): void {
   const cw = xh * (0.68 + 0.12 * rng())
   let x = x0
-  let end = x0
   for (;;) {
     const n = 1 + Math.floor(rng() * rng() * 11) + (rng() < 0.7 ? 1 : 0)
-    if (x + n * cw > x1) return end
+    if (x + n * cw > x1) return
     word(p, rng, x, y, n, cw, xh, ink, weight)
-    end = x + n * cw
-    x = end + cw * (0.45 + 0.15 * rng())
+    // Two additions, not one: the rounding is part of the committed set's pixels.
+    x += n * cw
+    x += cw * (0.45 + 0.15 * rng())
   }
 }
 
-/** A line of `words` words, or fewer when they do not fit before x1; returns where it ended. */
+/** A line of `words` words, or fewer when they do not fit before x1. */
 function shortLine(
   p: Painter,
   rng: () => number,
@@ -155,7 +153,7 @@ function shortLine(
   ink: RGB,
   words: number,
   weight = 0.12,
-): number {
+): void {
   const cw = xh * 0.74
   let x = x0
   for (let i = 0; i < words; i++) {
@@ -164,7 +162,6 @@ function shortLine(
     word(p, rng, x, y, n, cw, xh, ink, weight)
     x += n * cw + cw * 0.5
   }
-  return x - cw * 0.5
 }
 
 /** Accent colors of headings, logos and table headers. */
@@ -182,13 +179,13 @@ const pick = <T>(rng: () => number, xs: readonly T[]): T => xs[Math.floor(rng() 
 /** A logo-like block at x, y (mm) of size `s`: a disc, a square or two overlapping shapes. */
 function logo(p: Painter, rng: () => number, x: number, y: number, s: number, accent: RGB): void {
   const t = rng()
-  if (t < 0.35) p.ellipse(x + s / 2, y + s / 2, s / 2, s / 2, accent)
+  if (t < 0.35) p.disc(x + s / 2, y + s / 2, s / 2, accent)
   else if (t < 0.7) {
     p.rect(x, y, x + s, y + s, accent)
     p.rect(x + s * 0.25, y + s * 0.25, x + s * 0.75, y + s * 0.75, [250, 250, 248], 0.9)
   } else {
-    p.ellipse(x + s * 0.35, y + s / 2, s * 0.35, s * 0.35, accent)
-    p.ellipse(x + s * 0.65, y + s / 2, s * 0.35, s * 0.35, pick(rng, ACCENTS), 0.75)
+    p.disc(x + s * 0.35, y + s / 2, s * 0.35, accent)
+    p.disc(x + s * 0.65, y + s / 2, s * 0.35, pick(rng, ACCENTS), 0.75)
   }
 }
 

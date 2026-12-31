@@ -66,7 +66,7 @@ set. Its results order the models in [docs/PROVIDERS.md](../../docs/PROVIDERS.md
   RWMD-Extended 0.65, MIDV-2020 4.0, SmartDoc challenge 1 2.9 and challenge 2 1.8. SmartDoc's rows
   outside the standard run have no checksum, and Hugging Face serves them for hours.
 - **None of this reaches an app that installs the library**: the benchmark is a private workspace, and
-  the published package holds only the files its `package.json` lists (`src/standard.test.ts` checks it).
+  the published package holds only the files its `package.json` lists.
 - **A page is right** when its JI is 0.9 or more. **Readable** means a character error rate of 5 % or
   less, by Tesseract, which has to be installed (`brew install tesseract`); its version is in the
   results, and only results of one version compare.
@@ -234,7 +234,7 @@ camera at every placement, so within a dataset only the page's size or position 
 `src/speed.ts` times the inference of every model package on the same 40 synthetic scenes, the
 models taking turns on each one, and writes `results/speed-<name>.json` (the CPU, the power source
 on macOS, the file sizes, p50 and p95 of inference). These are computer timings; the providers page
-shows them only as a ratio to the default model, for models with no phone run.
+shows them only as a ratio to the default model.
 
 ```sh
 bun tools/benchmark/src/speed.ts --name mac
@@ -367,7 +367,7 @@ view except in the last one.
   run, with the same model; `device.ts` has since left them out.
 - The model runs on every frame whether or not a page is there, so the timings do not depend on it;
   the quality checks do, and these runs do not measure them.
-- A soak writes the same file name as a plain run: rename it to `-soak<minutes>` before the next run.
+- Pass `--label soak<minutes>` to a soak, or it overwrites the plain run's file.
 
 ### Where the time goes
 

@@ -16,6 +16,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
+import { adbFor, nearestRank } from './adb'
 
 const TAG = 'RNSCANNER_CAPTURE '
 /** A capture that takes longer than this counts as not taken, milliseconds. */
@@ -37,17 +38,7 @@ if (!args.serial || !args.package || !args.label || !(count > 0)) {
 }
 const { serial, package: appId, label } = args
 
-/** Runs `adb -s <serial> <args>` and returns its stdout; throws on a non-zero exit. */
-async function adb(...cmd: string[]): Promise<string> {
-  const proc = Bun.spawn(['adb', '-s', serial, ...cmd], { stdout: 'pipe', stderr: 'pipe' })
-  const [out, err, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ])
-  if (code !== 0) throw new Error(`adb ${cmd.join(' ')} exited with ${code}: ${err.trim()}`)
-  return out
-}
+const adb = adbFor(serial)
 
 /** With `--press`: how long the camera runs before the button is pressed, milliseconds. */
 const SETTLE_MS = 2500
@@ -135,9 +126,7 @@ for (let i = 0; i < count; i++) {
   await Bun.sleep(1000)
 }
 
-const waits = captures.flatMap((c) => (c ? [c.waitMs] : [])).sort((a, b) => a - b)
-/** Nearest-rank percentile, as in device.ts. */
-const rank = (p: number) => waits[Math.max(1, Math.ceil((p / 100) * waits.length)) - 1] ?? null
+const waits = captures.flatMap((c) => (c ? [c.waitMs] : []))
 /**
  * The median of every step over the captures, milliseconds, with the steps of `find` and `warp` as
  * `find.copyMs` and so on. `find.startMs` is a moment, not a duration, and is left out.
@@ -156,8 +145,7 @@ function medianSteps(): Record<string, number> | null {
     }
   }
   if (steps.size === 0) return null
-  const median = (v: number[]) => v.sort((a, b) => a - b)[Math.ceil(v.length / 2) - 1] as number
-  return Object.fromEntries([...steps].map(([k, v]) => [k, median(v)]))
+  return Object.fromEntries([...steps].map(([k, v]) => [k, nearestRank(v, 50) as number]))
 }
 const report = {
   device: { model, android },
@@ -166,7 +154,11 @@ const report = {
   trigger,
   captures: captures.length,
   notTaken: captures.filter((c) => c === null).length,
-  waitMs: { p50: rank(50), p90: rank(90), max: waits.at(-1) ?? null },
+  waitMs: {
+    p50: nearestRank(waits, 50),
+    p90: nearestRank(waits, 90),
+    max: waits.length ? Math.max(...waits) : null,
+  },
   over10s: waits.filter((w) => w > 10_000).length,
   stepMs: medianSteps(),
   sameProcess: (await pidOf()) === pid,

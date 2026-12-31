@@ -14,11 +14,7 @@
 //   6. smartdoc  with --smartdoc, the benchmark on SmartDoc and the synthetic set (summaries
 //                written to tools/benchmark/results/)
 //
-// When the smoke fails, the same pages are also read with the input's channel order swapped and
-// with the corners in the opposite order. One of those is named as the likely mistake only when it
-// reads clearly better than the manifest (`diagnoseSmoke`); otherwise the line says it could not
-// tell. Measured on DocAligner FastViT-T8, a wrong channel order barely changes the smoke (see
-// docs/ADDING-A-MODEL.md), so a pass does not prove the channel order right.
+// A passing smoke does not prove the input's channel order right (see docs/ADDING-A-MODEL.md).
 
 import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
@@ -26,7 +22,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { type ModelManifest, parseManifest } from 'rn-scanner/src/manifest'
-import { cornerErrorByPlacePct, type Quad4 } from './metrics'
+import { cornerErrorByPlacePct, percentile, type Quad4 } from './metrics'
 import { type BenchPipeline, loadBenchPipeline } from './pipeline'
 import { drawScene, EMPTY_SEEDS, HEIGHT, renderScene, WIDTH } from './synthetic'
 
@@ -34,17 +30,18 @@ import { drawScene, EMPTY_SEEDS, HEIGHT, renderScene, WIDTH } from './synthetic'
 export const SCENES = 50
 /**
  * Highest median corner error of the smoke, in % of the image diagonal. The smoke catches a wrongly
- * filled manifest, not a less precise model: a swapped channel order or corner order gives about
- * 10 % or no page found, while a correctly set up model that is less precise than the default
- * (DocAligner PReg-LC050-XAtt, 4.4 %) passes. Accuracy is compared on SmartDoc, in the providers matrix.
+ * filled manifest, not a less precise model: a wrong corner order or input scale gives about 10 %
+ * or no page found, while a correctly set up model that is less precise than the default
+ * (DocAligner PReg-LC050-XAtt, 4.4 %) passes. A swapped channel order may pass too. Accuracy is
+ * compared on SmartDoc, in the providers matrix.
  */
-export const SMOKE_LIMIT_PCT = 5
+const SMOKE_LIMIT_PCT = 5
 /**
  * Highest share of the empty scenes where a quad may be found. Like the smoke, it catches a broken
  * setup rather than ranking models: DocAligner PReg-LC050-XAtt, set up as its authors do, finds one in 12 %.
  * The false-positive rate of each model is compared in the providers matrix.
  */
-export const EMPTY_LIMIT = 0.2
+const EMPTY_LIMIT = 0.2
 
 /** One page of the smoke: its corner error, or null when the detector found no quad. */
 export interface SmokeCase {
@@ -68,17 +65,10 @@ export interface SmokeVerdict {
 
 /** The smoke's verdict on a list of pages: the median corner error must be at most `SMOKE_LIMIT_PCT`. */
 export function checkSmoke(results: readonly SmokeCase[]): SmokeVerdict {
-  const errors = results
-    .map((r) => r.cornerErrPct ?? Number.POSITIVE_INFINITY)
-    .sort((a, b) => a - b)
-  const n = errors.length
-  const mid = Math.floor(n / 2)
-  const median =
-    n === 0
-      ? Number.NaN
-      : n % 2 === 1
-        ? (errors[mid] as number)
-        : ((errors[mid - 1] as number) + (errors[mid] as number)) / 2
+  const median = percentile(
+    results.map((r) => r.cornerErrPct ?? Number.POSITIVE_INFINITY),
+    50,
+  )
   return {
     pass: median <= SMOKE_LIMIT_PCT,
     medianCornerErrPct: median,
@@ -91,10 +81,10 @@ export function checkSmoke(results: readonly SmokeCase[]): SmokeVerdict {
  * clearly better. On DocAligner FastViT-T8 the right and the swapped channel order differ by 4
  * pages (34 and 30 of 50), so a smaller margin would name a field that is not wrong.
  */
-export const CLEARLY_MORE_FOUND = 10
+const CLEARLY_MORE_FOUND = 10
 
 /** Which manifest mistake the smoke points to: `diagnoseSmoke`'s answer. */
-export type SmokeDiagnosis = 'channels' | 'corner-order' | null
+type SmokeDiagnosis = 'channels' | 'corner-order' | null
 
 /**
  * Names the likely mistake when the smoke fails: the variant (swapped channel order, or corners
@@ -126,7 +116,7 @@ export function diagnoseSmoke(
  * 1 px. About one seed in sixty qualifies, so the seeds go past the benchmark's page range; a
  * page seed outside that range is still a valid scene.
  */
-export function easySeeds(count: number): number[] {
+function easySeeds(count: number): number[] {
   const seeds: number[] = []
   for (let seed = 0; seeds.length < count; seed++) {
     const p = drawScene(seed, 'page').params
@@ -144,7 +134,7 @@ function toPixels(quad: readonly { x: number; y: number }[] | null): Quad4 | nul
 }
 
 /** Options of `checkModelPackage`. */
-export interface CheckOptions {
+interface CheckOptions {
   /** SmartDoc 2015 frames (see tools/benchmark/README.md): runs check 6. */
   readonly smartdoc?: string
   /** Keep one frame in N in check 6. Default 1. */

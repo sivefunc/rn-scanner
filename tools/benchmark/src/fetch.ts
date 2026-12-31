@@ -21,7 +21,7 @@ const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest(
  * @throws (rejects) when the manifest is invalid, the download fails, or the downloaded file's
  *   sha256 differs from the manifest's (nothing is written then).
  */
-export async function fetchModel(dir: string): Promise<string> {
+async function fetchModel(dir: string): Promise<string> {
   const manifest = parseManifest(await Bun.file(join(dir, 'manifest.json')).json())
   const target = join(dir, manifest.file)
   if (existsSync(target) && sha256(await Bun.file(target).bytes()) === manifest.sha256) {

@@ -13,10 +13,12 @@
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { gunzipSync } from 'node:zlib'
 import { measureQuadIn } from 'rn-scanner/src/logic/measure'
 import type { Quad } from 'rn-scanner/src/types'
+import { percentile } from './metrics'
 import { loadSmartDoc } from './smartdoc'
 import { drawScene, HEIGHT, WIDTH } from './synthetic'
 
@@ -24,22 +26,22 @@ import { drawScene, HEIGHT, WIDTH } from './synthetic'
 export const BIN_MIN_FRAMES = 100
 
 /** The median JI a bin needs, per preset. */
-export const PRESET_JI = { balanced: 0.95, strict: 0.98, permissive: 0.9 } as const
-export type Preset = keyof typeof PRESET_JI
+const PRESET_JI = { balanced: 0.95, strict: 0.98, permissive: 0.9 } as const
+type Preset = keyof typeof PRESET_JI
 
 /**
  * Width of the bins per measurement, in its own units: 0.05 for the fractions (coverage,
  * brightness), 5 degrees for the angle and 50 squared luma levels for the sharpness, whose units
  * a width of 0.05 does not fit.
  */
-export const BIN_WIDTH = { coverage: 0.05, brightness: 0.05, angle: 5, sharpness: 50 } as const
+const BIN_WIDTH = { coverage: 0.05, brightness: 0.05, angle: 5, sharpness: 50 } as const
 
-/** The margins measured for `redetectMargin`; mean JI within this of the best counts as equal. */
-export const MARGIN_TOLERANCE = 0.002
+/** Margins whose mean JI is within this of the best count as equal. */
+const MARGIN_TOLERANCE = 0.002
 /** Largest false-positive rate on the empty scenes for `appleVisionMinConfidence`. */
-export const MAX_FALSE_POSITIVE_RATE = 0.01
+const MAX_FALSE_POSITIVE_RATE = 0.01
 /** The confidence values tried for `appleVisionMinConfidence`: 0, 0.05, ..., 1. */
-export const CONFIDENCE_STEPS = Array.from({ length: 21 }, (_, i) => round(i * 0.05))
+const CONFIDENCE_STEPS = Array.from({ length: 21 }, (_, i) => round(i * 0.05))
 
 /** One frame: the value of the measurement a threshold is about, and the JI it got. */
 export interface Sample {
@@ -57,14 +59,6 @@ export interface Bin {
 
 function round(v: number, digits = 6): number {
   return Number(v.toFixed(digits))
-}
-
-/** The median of `values` (the mean of the two middle ones for an even count); NaN when empty. */
-export function median(values: readonly number[]): number {
-  const s = [...values].sort((a, b) => a - b)
-  const n = s.length
-  if (n === 0) return Number.NaN
-  return n % 2 ? (s[(n - 1) / 2] as number) : ((s[n / 2 - 1] as number) + (s[n / 2] as number)) / 2
 }
 
 /**
@@ -88,17 +82,12 @@ export function binByValue(samples: readonly Sample[], width: number): Bin[] {
       lo: round(k * width),
       hi: round((k + 1) * width),
       frames: jis.length,
-      medianJI: round(median(jis)),
+      medianJI: round(percentile(jis, 50)),
     }))
 }
 
-/** The bins with at least `BIN_MIN_FRAMES` frames and a median JI of at least `minMedianJI`. */
-export function meetingBins(bins: readonly Bin[], minMedianJI: number): Bin[] {
-  return bins.filter((b) => b.frames >= BIN_MIN_FRAMES && b.medianJI >= minMedianJI)
-}
-
 /** How one threshold came out. */
-export interface RuleResult {
+interface RuleResult {
   /** The calibrated value; null when no bin met the rule (the source keeps its value). */
   readonly value: number | null
   readonly status: 'calibrated' | 'no bin met the rule'
@@ -122,7 +111,7 @@ export function pickBin(
   minMedianJI: number,
   kind: 'min' | 'max',
 ): { bin: Bin; limitedBy: 'ji' | 'data' } | null {
-  const meeting = meetingBins(bins, minMedianJI)
+  const meeting = bins.filter((b) => b.frames >= BIN_MIN_FRAMES && b.medianJI >= minMedianJI)
   const bin = kind === 'min' ? meeting[0] : meeting[meeting.length - 1]
   if (!bin) return null
   const past = bins.filter(
@@ -181,7 +170,7 @@ export interface VisionAnswer {
 }
 
 /** Fraction of `answers` that the detector reports at `minConfidence` (found, confidence ≥ it). */
-export function reportedRate(answers: readonly VisionAnswer[], minConfidence: number): number {
+function reportedRate(answers: readonly VisionAnswer[], minConfidence: number): number {
   if (answers.length === 0) return Number.NaN
   return answers.filter((a) => a.found && a.confidence >= minConfidence).length / answers.length
 }
@@ -189,9 +178,33 @@ export function reportedRate(answers: readonly VisionAnswer[], minConfidence: nu
 /**
  * The smallest of `CONFIDENCE_STEPS` at which the rate of reported quads on scenes with no
  * document is at most `MAX_FALSE_POSITIVE_RATE`; null when even 1 is above it.
+ *
+ * @throws when `empty` has no answer (the Vision runs had no scene with no document), so no
+ *   calibration is written without a confidence measured on one.
  */
 export function pickMinConfidence(empty: readonly VisionAnswer[]): number | null {
+  if (empty.length === 0) {
+    throw new Error(
+      'no answer on a scene with no document in the --vision files: no confidence to pick',
+    )
+  }
   return CONFIDENCE_STEPS.find((c) => reportedRate(empty, c) <= MAX_FALSE_POSITIVE_RATE) ?? null
+}
+
+/**
+ * How the margin run was set up, in words, from the `every` and `lag` columns of its rows.
+ *
+ * @throws when the rows come from runs that differ in them, or lack them.
+ */
+export function marginSetup(rows: readonly Record<string, string | undefined>[]): string {
+  const runs = [...new Set(rows.map((r) => `${r.every},${r.lag}`))]
+  const [, every, lag] = /^(\d+),(\d+)$/.exec(runs[0] ?? '') ?? []
+  if (runs.length !== 1 || !every || !lag) {
+    throw new Error(
+      `the --margins files need one --every and --lag, in their columns; they give: ${runs.join(' and ')} (run src/margins.ts again)`,
+    )
+  }
+  return `SmartDoc: frame t - ${lag} is the live frame (the detector's quad on it, whole), frame t the photo, one photo in every ${every} frames; findPageQuad as capture runs it`
 }
 
 /** A per-frame CSV of `bun run bench` as rows keyed by column name. */
@@ -245,7 +258,7 @@ if (import.meta.main) {
   }
   const sdRows = new Map(readCsv(args['smartdoc-csv']).map((r) => [r.id as string, r]))
   const smartdoc: Frame[] = []
-  for await (const f of loadSmartDoc(args.smartdoc, 1)) {
+  for (const f of loadSmartDoc(args.smartdoc, 1)) {
     const r = sdRows.get(f.id)
     if (!r) throw new Error(`${f.id}: not in the SmartDoc CSV (it must come from --every 1)`)
     // SmartDoc frames are 1920x1080.
@@ -335,6 +348,7 @@ if (import.meta.main) {
 
   // redetectMargin: mean JI per mode over the photos of the margin run.
   const marginRows = args.margins.flatMap(readCsv)
+  const setup = marginSetup(marginRows)
   const byMode = new Map<string, { sum: number; n: number; sources: Record<string, number> }>()
   for (const r of marginRows) {
     const m = byMode.get(r.mode as string) ?? { sum: 0, n: 0, sources: {} }
@@ -404,8 +418,7 @@ if (import.meta.main) {
       value: margin.value,
       status: 'calibrated',
       rule: `the smallest margin whose mean JI is within ${MARGIN_TOLERANCE} of the best`,
-      setup:
-        "SmartDoc: frame t - 5 is the live frame (the detector's quad on it, whole), frame t the photo, every 10th frame; findPageQuad as capture runs it",
+      setup,
       photos,
       bestMeanJI: round(margin.best),
       modes: Object.fromEntries(
@@ -432,13 +445,13 @@ if (import.meta.main) {
   }
   const out = new URL('../results/calibration.json', import.meta.url)
   writeFileSync(out, `${JSON.stringify(calibration, null, 2)}\n`)
-  const summary = (Object.keys(PRESET_JI) as Preset[]).map((p) => {
-    const v = presets[p]?.thresholds as Record<string, { value: number | null }>
-    return `${p}: ${Object.entries(v)
-      .map(([k, r]) => `${k} ${r.value ?? '-'}`)
-      .join(', ')}`
-  })
+  const summary = Object.entries(presets).map(
+    ([p, { thresholds }]) =>
+      `${p}: ${Object.entries(thresholds)
+        .map(([k, r]) => `${k} ${r.value ?? '-'}`)
+        .join(', ')}`,
+  )
   console.log(summary.join('\n'))
   console.log(`redetectMargin ${margin.value}, appleVisionMinConfidence ${minConfidence ?? '-'}`)
-  console.log(`Wrote ${out.pathname}`)
+  console.log(`Wrote ${fileURLToPath(out)}`)
 }

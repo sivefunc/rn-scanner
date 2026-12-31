@@ -18,11 +18,9 @@ import { cpus, platform, release } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { detectorModel } from 'rn-scanner/src/detectorModel'
 import { parseManifest } from 'rn-scanner/src/manifest'
-import { loadCore } from 'rn-scanner/src/web/loadCore'
 import { percentile } from './metrics'
-import { renderScene } from './synthetic'
+import { INPUT_SCENES, writeInputs } from './pipeline'
 
 /** What `ort_bench` prints. */
 interface Sample {
@@ -34,7 +32,7 @@ interface Sample {
 }
 
 /** One `--run`: every number is the median over the rounds. */
-export interface NativeRun {
+interface NativeRun {
   model: string
   modelSha256: string
   fileBytes: number
@@ -51,7 +49,7 @@ export interface NativeRun {
 }
 
 /** The committed result. */
-export interface NativeSummary {
+interface NativeSummary {
   machine: string
   os: string
   power: string | null
@@ -65,9 +63,6 @@ export interface NativeSummary {
   runs: Record<string, NativeRun>
   date: string
 }
-
-/** Synthetic scenes (page seeds 0..SCENES-1) the runs go through. */
-const SCENES = 10
 
 const { values: args } = parseArgs({
   options: {
@@ -113,17 +108,9 @@ cmake('--build', build)
 
 // The scenes as the detector feeds them to the model, by the C++ core and the default manifest.
 const manifestPath = join(root, 'packages/models/docaligner-fastvit-t8/manifest.json')
-const { input } = detectorModel(parseManifest(JSON.parse(readFileSync(manifestPath, 'utf8'))))
-const core = await loadCore()
-const tensors = Array.from({ length: SCENES }, (_, seed) => {
-  const { data, width, height } = renderScene(seed, 'page').pixels
-  return core.preprocessRgba(data, width, height, input).tensor
-})
+const { input } = parseManifest(JSON.parse(readFileSync(manifestPath, 'utf8')))
 const inputs = join(build, 'inputs.f32')
-writeFileSync(
-  inputs,
-  Buffer.concat(tensors.map((t) => Buffer.from(t.buffer, t.byteOffset, t.byteLength))),
-)
+await writeInputs(inputs, input)
 
 const outputOf = (label: string) => join(build, `${label}.f32`)
 const samples = new Map<string, Sample[]>(runs.map((r) => [r.label as string, []]))
@@ -148,7 +135,7 @@ for (let round = 0; round < rounds; round++) {
 
 const floats = (path: string) => {
   const b = readFileSync(path)
-  const expected = SCENES * 4 * 128 * 128 * 4
+  const expected = INPUT_SCENES * 4 * 128 * 128 * 4
   if (b.byteLength !== expected) {
     throw new Error(`${path} has ${b.byteLength} bytes, expected ${expected}`)
   }

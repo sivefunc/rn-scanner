@@ -9,12 +9,18 @@
 // The pictures are shared out over several processes: each one opens or draws a picture once and gives
 // it to every model.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { cornerErrorPct, jaccardSmartDoc, percentile, type Quad4 } from './metrics'
-import { type BenchPipeline, createBenchPipeline, type Pixels, RUNTIME } from './pipeline'
+import {
+  type BenchPipeline,
+  createBenchPipeline,
+  modelFiles,
+  type Pixels,
+  RUNTIME,
+} from './pipeline'
 import { readPicture } from './pictures'
 import { characterErrorRate, createReader, READABLE_CER, tesseractVersion } from './reading'
 import {
@@ -36,7 +42,7 @@ export type Part = Source | 'synthetic' | 'synthetic-empty'
 export const RIGHT_JI = 0.9
 
 /** Seeds of the synthetic scenes in the standard run: one page in 5, one empty scene in 4. */
-export const SYNTHETIC_EVERY = { page: 5, empty: 4 } as const
+const SYNTHETIC_EVERY = { page: 5, empty: 4 } as const
 
 /** A picture to measure: one of the photo sets', or a synthetic scene by its seed. */
 export type Item =
@@ -186,13 +192,6 @@ async function measure(
   }
 }
 
-/** The manifest and the model file of a package folder. */
-function modelFiles(dir: string): [manifest: string, model: string] {
-  const manifest = join(dir, 'manifest.json')
-  const { file } = JSON.parse(readFileSync(manifest, 'utf8')) as { file: string }
-  return [manifest, join(dir, file)]
-}
-
 /** The model packages of the repository whose model file has been fetched. */
 function fetchedPackages(): string[] {
   const root = fileURLToPath(new URL('../../../packages/models/', import.meta.url))
@@ -249,6 +248,10 @@ export async function runStandard(options: StandardOptions): Promise<void> {
     options.providers.length > 0
       ? [...new Set(options.providers.map((d) => resolve(d)))]
       : fetchedPackages()
+  // Said before the pictures are downloaded, not by every process after it.
+  if (packages.length === 0) {
+    throw new Error('no model to run: fetch one first (bun run model:fetch <model package>)')
+  }
   const tesseract = tesseractVersion()
   if (!tesseract && items.some((i) => i.part === 'smartdoc15-ch2')) {
     throw new Error(
@@ -311,7 +314,6 @@ export async function runStandard(options: StandardOptions): Promise<void> {
   // A run of some of the sets only prints: it would replace the scores of a complete one.
   const complete = options.parts.length === 0
   const csv = join(cache, `${scope}.csv`)
-  mkdirSync(cache, { recursive: true })
   if (complete)
     writeFileSync(
       csv,

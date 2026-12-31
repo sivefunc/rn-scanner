@@ -94,7 +94,7 @@ const SHA256 = /^[0-9a-f]{64}$/
 const HEADER = 'source,standard,name,offset,length,sha256,rowSha256'
 
 /** Parses `pictures.csv` (its first line is `HEADER`). */
-export function parseEntries(csv: string): Entry[] {
+function parseEntries(csv: string): Entry[] {
   const [head, ...lines] = csv.trim().split('\n')
   if (head !== HEADER) throw new Error('pictures.csv: header')
   return lines.map((line, i) => {
@@ -116,8 +116,9 @@ export function parseEntries(csv: string): Entry[] {
 }
 
 /**
- * The pictures of the photo sets: those of `pictures.csv` and, with `full`, every row of SmartDoc.
- * Those rows are not in the file (33,159 lines more), so they come without checksums.
+ * The pictures of the photo sets: the standard rows of `pictures.csv`; with `full`, all of its rows
+ * plus every other row of SmartDoc. Those are not in the file (33,159 lines more), so they come
+ * without checksums.
  */
 export function loadEntries(full: boolean): Entry[] {
   const listed = parseEntries(readFileSync(new URL('../pictures.csv', import.meta.url), 'utf8'))
@@ -153,7 +154,8 @@ export function clockwise(points: readonly Pt[]): Quad4 {
  * `$RNSCANNER_BENCH_DIR` names, to share one copy between checkouts.
  */
 export const picturesDir = () =>
-  process.env.RNSCANNER_BENCH_DIR ?? fileURLToPath(new URL('../pictures', import.meta.url))
+  // `||`: an empty value (an unset shell variable's) would put the photos under the current folder.
+  process.env.RNSCANNER_BENCH_DIR || fileURLToPath(new URL('../pictures', import.meta.url))
 
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 /** Whether the folder has the file with the right content; one damaged or of another version is not. */
@@ -167,8 +169,6 @@ function check(name: string, bytes: Uint8Array, expected: string): void {
   throw new Error(`${name}: sha256 ${actual} instead of ${expected}. The source has changed.`)
 }
 
-const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
-
 /**
  * The bytes at `url` (`length` of them from `offset`, when given). Waits and tries again when the
  * host says there were too many requests (Zenodo allows 133 a minute, Hugging Face fewer) or fails.
@@ -181,19 +181,20 @@ async function download(url: string, offset = 0, length = 0): Promise<Uint8Array
   if (length > 0) headers.Range = `bytes=${offset}-${offset + length - 1}`
   let problem = ''
   for (let attempt = 0; attempt < 8; attempt++) {
+    let waitS = 2 ** attempt
     try {
       const response = await fetch(url, { headers, signal: AbortSignal.timeout(120_000) })
       // Without 206 the host ignored the range and would send the whole archive.
       if (response.status === (length > 0 ? 206 : 200)) return await response.bytes()
       problem = `HTTP ${response.status}`
       await response.body?.cancel()
-      const wait = Number(response.headers.get('retry-after'))
-      if (response.status === 429) await sleep(Math.max(1, wait || 2 ** attempt) * 1000)
-      else await sleep(1000 * 2 ** attempt)
+      const retryAfter = Number(response.headers.get('retry-after'))
+      if (response.status === 429) waitS = Math.max(1, retryAfter || waitS)
     } catch (e) {
       problem = e instanceof Error ? e.message : String(e)
-      await sleep(1000 * 2 ** attempt)
     }
+    // No wait after the last attempt: only the error is left.
+    if (attempt < 7) await Bun.sleep(waitS * 1000)
   }
   throw new Error(`${url}: ${problem}`)
 }
