@@ -6,17 +6,19 @@ const HOLD_MS = 100
 /**
  * Makes the camera of `track` focus again: holds the lens for a moment and gives it back to the camera's
  * continuous autofocus, which then searches from the start. The picture is blurred meanwhile, sharp again
- * within about a second. The torch and the size of the video stay as they are.
+ * within about a second. The torch and the size of the video stay as they are. Does nothing where the camera
+ * cannot do both: Safari and Firefox tell no focus modes, and a lens that is held must be let go.
  *
  * Not `focusMode: 'single-shot'`: Chrome on Android accepts it and starts no search
  * (`VideoCaptureCamera2.java` sets no AF trigger), so the lens stays where it is.
  *
- * @throws (rejects) when the browser or the camera refuses the focus modes (Firefox; Safari ignores them):
- *         nothing has changed then.
+ * @throws (rejects) when the track has ended.
  */
 export async function focusAgain(track: MediaStreamTrack, holdMs = HOLD_MS): Promise<void> {
-  const ask = (focusMode: string) =>
-    track.applyConstraints({ advanced: [{ focusMode } as MediaTrackConstraintSet] })
+  const { focusMode = [] } = (track.getCapabilities?.() ?? {}) as { focusMode?: readonly string[] }
+  if (!focusMode.includes('manual') || !focusMode.includes('continuous')) return
+  const ask = (mode: string) =>
+    track.applyConstraints({ advanced: [{ focusMode: mode } as MediaTrackConstraintSet] })
   try {
     await ask('manual')
     await new Promise((resolve) => setTimeout(resolve, holdMs))

@@ -2,25 +2,37 @@
 import { expect, test } from 'bun:test'
 import { focusAgain } from './focus.web'
 
-/** A track that notes the focus modes asked of it, and refuses `refused`. */
-function fakeTrack(refused?: string) {
+/** A track of a camera with these focus modes: notes the ones asked of it, and refuses `refused`. */
+function fakeTrack(focusMode: string[] | undefined, refused?: string) {
   const asked: string[] = []
-  const applyConstraints = async ({ advanced }: { advanced: { focusMode: string }[] }) => {
-    const mode = advanced[0]?.focusMode ?? ''
-    asked.push(mode)
-    if (mode === refused) throw new Error('refused')
+  const track = {
+    getCapabilities: () => ({ focusMode }),
+    applyConstraints: async ({ advanced }: { advanced: { focusMode: string }[] }) => {
+      const mode = advanced[0]?.focusMode ?? ''
+      asked.push(mode)
+      if (mode === refused) throw new Error('refused')
+    },
   }
-  return { asked, track: { applyConstraints } as unknown as MediaStreamTrack }
+  return { asked, track: track as unknown as MediaStreamTrack }
 }
+const BOTH = ['manual', 'single-shot', 'continuous']
 
 test('the lens is held and then given back to the autofocus', async () => {
-  const { asked, track } = fakeTrack()
+  const { asked, track } = fakeTrack(BOTH)
   await focusAgain(track, 1)
   expect(asked).toEqual(['manual', 'continuous'])
 })
 
-test('the lens never stays held, also when holding it failed', async () => {
-  const { asked, track } = fakeTrack('manual')
+test('the lens is given back also when holding it failed', async () => {
+  const { asked, track } = fakeTrack(BOTH, 'manual')
   await expect(focusAgain(track, 1)).rejects.toThrow('refused')
   expect(asked).toEqual(['manual', 'continuous'])
+})
+
+test('a lens that could not be given back is not held', async () => {
+  for (const modes of [['manual'], ['continuous'], [], undefined]) {
+    const { asked, track } = fakeTrack(modes)
+    await focusAgain(track, 1)
+    expect(asked).toEqual([])
+  }
 })
