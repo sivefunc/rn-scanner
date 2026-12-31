@@ -61,7 +61,7 @@ function useViewDetector(props: DocumentScannerViewProps) {
   )
   const start = useCallback(() => {
     if (pair.vision) return pair.detector.start(DEFAULT_MIN_CONFIDENCE)
-    const options = { coreML, ...(threads ? { threads } : {}) }
+    const options = { coreML, ...(threads === undefined ? {} : { threads }) }
     // Set whenever `provider` is the model's (ModelDetectorProps).
     return pair.detector.configure(
       detectorModel(manifest as ModelManifest, options),

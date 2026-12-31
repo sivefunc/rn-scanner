@@ -203,10 +203,13 @@ function ImagePreview({ image }: { image: WebImage }) {
       c.height = height
       c.getContext('2d')?.drawImage(image, 0, 0)
     }
-    // An `<img>` that is still loading has no size yet. One that cannot be loaded stays undrawn:
-    // its detection has the error.
-    if (image instanceof HTMLImageElement && !image.complete) image.decode().then(draw, () => {})
-    else draw()
+    // An `<img>` that is still loading has no size yet, and drawing one that failed to load throws:
+    // it stays undrawn, and its detection has the error.
+    if (image instanceof HTMLImageElement && !(image.complete && image.naturalWidth > 0)) {
+      image.decode().then(draw, () => {})
+    } else {
+      draw()
+    }
     return () => {
       shown = false
     }

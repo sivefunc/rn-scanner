@@ -283,7 +283,9 @@ export class WebDocumentDetector {
       const message = `rn-scanner: the detector's worker failed: ${event.message}`
       this.failAll(new Error(message))
       // No call waits for a camera frame: without this result the camera would just stop finding pages.
-      if (running) this.onResult?.(failure(message, NO_FRAME))
+      // Stamped as `enqueue` stamps frames: a time before the last one would reset the scanner.
+      if (running)
+        this.onResult?.(failure(message, { ...NO_FRAME, timestampMs: performance.now() }))
     }
     this.worker = worker
     return worker

@@ -66,7 +66,7 @@ export function useDocumentDetector({
 }: UseDocumentDetectorOptions): DocumentDetectorState {
   const detector = useMemo(() => createDocumentDetector(), [])
   const start = useCallback(() => {
-    const options = { ...(threads ? { threads } : {}), ...(coreML ? { coreML } : {}) }
+    const options = { ...(threads === undefined ? {} : { threads }), ...(coreML ? { coreML } : {}) }
     return detector.configure(
       detectorModel(manifest, options),
       modelPath,

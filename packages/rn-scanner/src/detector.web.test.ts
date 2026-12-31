@@ -138,10 +138,13 @@ test('a worker that fails while the camera runs reports it as a result', async (
   worker().reply(worker().configureIds()[0] ?? 0, { coreVersion: '1', backend: 'wasm' })
   await first
   d.enqueue(frame())
+  const failed = performance.now()
   worker().onerror?.({ preventDefault() {}, message: 'out of memory' })
   expect(results.map((r) => r.error)).toEqual([
     "rn-scanner: the detector's worker failed: out of memory",
   ])
+  // A time before the last frame's would read as a new camera session and re-arm auto-capture.
+  expect(results[0]?.frame.timestampMs).toBeGreaterThanOrEqual(failed)
   expect(d.enqueue(frame())).toBe(false)
 })
 
