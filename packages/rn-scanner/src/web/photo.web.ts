@@ -66,8 +66,8 @@ export async function takePhoto(
 
 /**
  * A photo of about `size` with the camera of `track`, upright, and how long taking and decoding it took;
- * null when there is none better than `frame`: the browser takes none, the camera failed (the console
- * says why), or the photo is no larger. The caller closes `image`.
+ * null when there is none better than `frame`: the browser takes none, `size` is no larger than the
+ * frame, the camera failed (the console says why), or its photo is no larger. The caller closes `image`.
  */
 export async function photoBeyond(
   frame: Size,
@@ -75,6 +75,8 @@ export async function photoBeyond(
   size: Size,
 ): Promise<{ image: ImageBitmap; photoMs: number; decodeMs: number } | null> {
   if (!takesPhotos()) return null
+  // The frame is already as large as what was asked: a photo would only stop the video.
+  if (size.width * size.height <= frame.width * frame.height) return null
   try {
     const started = performance.now()
     const file = await takePhoto(track, size)

@@ -61,6 +61,14 @@ test('a camera that does not tell its sizes is asked all the same', async () => 
   capabilities = async () => SENSOR
 })
 
+test('no photo is taken for a size the frame already has', async () => {
+  camera = async () => DOCUMENT
+  asked = undefined
+  expect(await photoBeyond(FRAME, track, { width: 900, height: 1200 })).toBeNull()
+  expect(await photoBeyond({ width: 3840, height: 2160 }, track, DOCUMENT)).toBeNull()
+  expect(asked).toBeUndefined()
+})
+
 test('no photo, or one no larger than the frame, leaves the frame', async () => {
   camera = async () => ({ width: 240, height: 320 })
   closed = 0
