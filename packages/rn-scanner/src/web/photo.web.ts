@@ -41,12 +41,13 @@ export function videoSize({
     const { width, height } = photoSize
     return { width: Math.max(width, height), height: Math.min(width, height) }
   }
-  // WebKit adds the photo to the running camera session (`AVVideoCaptureSource.mm`), so a photo does not
-  // replace the video as in Chrome (`takePhoto` below).
-  const appleBrowser = navigator.vendor.startsWith('Apple')
+  // `takesPhotos` first: the view asks this while rendering, also on a server, where there is no
+  // `navigator.vendor`. WebKit adds the photo to the running camera session (`AVVideoCaptureSource.mm`),
+  // so there a photo does not replace the video as in Chrome (`takePhoto` below).
   const photos =
     takesPhotos() &&
-    (webSource === 'photo' || (webSource === 'auto' && (photoSize !== 'document' || appleBrowser)))
+    (webSource === 'photo' ||
+      (webSource === 'auto' && (photoSize !== 'document' || navigator.vendor.startsWith('Apple'))))
   return photos ? { width: 1280, height: 960 } : { width: 1920, height: 1440 }
 }
 

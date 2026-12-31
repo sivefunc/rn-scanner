@@ -398,11 +398,13 @@ once. `capture.webSource` says which one a capture keeps:
 - `DocumentScannerView` asks the camera for the video that goes with the choice: 1920x1440 when a frame
   will be kept, 1280x960 when a photo will. With `'video'` and a `photoSize` in pixels, that size. In a
   test that kept frames of 2560x1920 one after another, the browser of a budget phone closed the page.
-- In Safari `'auto'` takes a photo: it adds the photo to the camera that is running. Not tried on an iPhone.
+- In Safari `DocumentScannerView` asks for 1280x960 with `'auto'`, so a capture is a photo: Safari adds it to
+  the camera that is running. Not tried on an iPhone.
 - The live search looks at frames shrunk to 1280 pixels, so a larger video does not slow it down.
 - Without a photo (a browser that takes none, such as Firefox; a camera that gives none in 10 seconds, or one
   no larger than the frame; the console says so) the frame is kept.
-- With your own `<video>`, `capturePage` follows the same rules with the frames you asked for.
+- With your own `<video>`, `capturePage` follows the same rules with the frames you asked for, in Safari
+  too: from a frame of 1440x1920 it takes a photo only with `webSource: 'photo'`.
 
 ### Threads on the web
 

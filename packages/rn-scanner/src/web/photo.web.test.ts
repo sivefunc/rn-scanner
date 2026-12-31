@@ -98,6 +98,9 @@ test('the video asked for is large only when a capture keeps its frame', () => {
     // A browser that takes no photos keeps the frame whatever is asked.
     Reflect.deleteProperty(globalThis, 'ImageCapture')
     expect(videoSize({ webSource: 'photo' })).toEqual(large)
+    // A server that renders the view: neither photos nor a browser to ask.
+    Reflect.defineProperty(globalThis, 'navigator', { value: undefined, configurable: true })
+    expect(videoSize()).toEqual(large)
   } finally {
     Reflect.defineProperty(globalThis, 'navigator', { value: navigator, configurable: true })
     Object.assign(globalThis, { ImageCapture: FakeImageCapture })
