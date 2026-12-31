@@ -566,8 +566,8 @@ Requirements: [Bun](https://bun.com) 1.5.0, CMake ≥ 3.21, Ninja, a C++20 compi
 ```sh
 bun install
 bun run fmt:check && bun run lint && bun run check && bun run test   # with the next line, what CI's js job runs
-bun run bench                                                         # accuracy of every model on 1,000 public pictures
 bun run providers:report --check                                      # docs/PROVIDERS.md matches the results
+bun run bench                                                         # accuracy of every model on 1,000 public pictures
 bun run cpp:test                                                      # C++ core, native
 bun run native:test                                                   # native module's portable C++ (+ Apple Vision on macOS)
 bun run wasm:build && bun run wasm:test                               # C++ core as WebAssembly

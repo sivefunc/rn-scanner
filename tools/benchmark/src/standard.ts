@@ -178,6 +178,8 @@ async function measure(
         })
       }
       report(scores)
+      // Lets the process see that the one that started it is gone: nothing else here waits for events.
+      await new Promise((next) => setImmediate(next))
     }
   } finally {
     reader.close()
@@ -244,7 +246,9 @@ export async function fetchStandard(
 export async function runStandard(options: StandardOptions): Promise<void> {
   const items = itemsOf(loadEntries(options.full), options.full, partsOf(options))
   const packages =
-    options.providers.length > 0 ? options.providers.map((d) => resolve(d)) : fetchedPackages()
+    options.providers.length > 0
+      ? [...new Set(options.providers.map((d) => resolve(d)))]
+      : fetchedPackages()
   const tesseract = tesseractVersion()
   if (!tesseract && items.some((i) => i.part === 'smartdoc15-ch2')) {
     throw new Error(
@@ -262,43 +266,63 @@ export async function runStandard(options: StandardOptions): Promise<void> {
   const started = performance.now()
   const scores: Score[] = []
   let printed = 0
-  await Promise.all(
-    Array.from({ length: jobs }, async (_, i) => {
-      // Dealt out one by one: neighbors in the list take alike long.
-      const job: Job = { items: items.filter((_, k) => k % jobs === i), packages, cache }
-      const child = Bun.spawn([process.execPath, fileURLToPath(import.meta.url)], {
-        stdout: 'inherit',
-        stderr: 'inherit',
-        ipc(message: Score[]) {
-          scores.push(...message)
-          const done = scores.length / packages.length
-          if (done - printed >= 100) {
-            printed = Math.floor(done / 100) * 100
-            console.log(`${printed}/${items.length}`)
-          }
-        },
-      })
-      child.send(job)
-      if ((await child.exited) !== 0) throw new Error(`process ${i + 1} of ${jobs} failed`)
-    }),
-  )
+  const children: Bun.Subprocess[] = []
+  const share = async (i: number) => {
+    // Dealt out one by one: neighbors in the list take alike long.
+    const job: Job = { items: items.filter((_, k) => k % jobs === i), packages, cache }
+    let done = false
+    const child = Bun.spawn([process.execPath, fileURLToPath(import.meta.url)], {
+      stdout: 'inherit',
+      stderr: 'inherit',
+      ipc(message: Score[] | 'done', from) {
+        if (message === 'done') {
+          // Every score before this message has arrived: the process may end now.
+          done = true
+          from.disconnect()
+          return
+        }
+        scores.push(...message)
+        const measured = scores.length / packages.length
+        if (measured - printed >= 100) {
+          printed = Math.floor(measured / 100) * 100
+          console.log(`${printed}/${items.length}`)
+        }
+      },
+    })
+    children.push(child)
+    child.send(job)
+    await child.exited
+    if (!done) throw new Error(`process ${i + 1} of ${jobs} failed`)
+  }
+  try {
+    await Promise.all(Array.from({ length: jobs }, (_, i) => share(i)))
+  } catch (e) {
+    // One failure ends the run: the others would go on for minutes for nothing.
+    for (const child of children) child.kill()
+    throw e
+  }
+  const expected = items.length * packages.length
+  if (scores.length !== expected) throw new Error(`${scores.length} scores instead of ${expected}`)
   const seconds = (performance.now() - started) / 1000
 
   // The order of arrival depends on the processes.
   scores.sort((a, b) => a.part.localeCompare(b.part) || a.id.localeCompare(b.id))
   const scope = options.full ? 'full' : 'standard'
+  // A run of some of the sets only prints: it would replace the scores of a complete one.
+  const complete = options.parts.length === 0
   const csv = join(cache, `${scope}.csv`)
   mkdirSync(cache, { recursive: true })
-  writeFileSync(
-    csv,
-    `part,id,model,found,ji,cornerErrPct,cer\n${scores
-      .map((s) =>
-        [s.part, s.id, s.model, s.found ? 1 : 0, s.ji, s.cornerErrPct, s.cer]
-          .map((v) => (typeof v === 'number' ? Number(v.toFixed(5)) : (v ?? '')))
-          .join(','),
-      )
-      .join('\n')}\n`,
-  )
+  if (complete)
+    writeFileSync(
+      csv,
+      `part,id,model,found,ji,cornerErrPct,cer\n${scores
+        .map((s) =>
+          [s.part, s.id, s.model, s.found ? 1 : 0, s.ji, s.cornerErrPct, s.cer]
+            .map((v) => (typeof v === 'number' ? Number(v.toFixed(5)) : (v ?? '')))
+            .join(','),
+        )
+        .join('\n')}\n`,
+    )
   for (const dir of packages) {
     const manifest = JSON.parse(readFileSync(modelFiles(dir)[0], 'utf8'))
     const own = scores.filter((s) => s.model === manifest.id)
@@ -321,21 +345,23 @@ export async function runStandard(options: StandardOptions): Promise<void> {
     }
     console.log(manifest.id)
     console.table(parts)
-    if (options.parts.length === 0) {
+    if (complete) {
       const file = new URL(`../results/${manifest.id}-${scope}.json`, import.meta.url)
       writeFileSync(file, `${JSON.stringify(summary, null, 2)}\n`)
     }
   }
-  console.log(`${items.length} pictures in ${Math.round(seconds)} s. Every score: ${csv}`)
+  console.log(`${items.length} pictures in ${Math.round(seconds)} s`)
+  if (complete) console.log(`Every score: ${csv}`)
 }
 
 // A process `runStandard` started: it gets its share of the pictures and sends back the scores.
 if (import.meta.main) {
+  // The channel closes when the other side has every score, or when it is gone: nothing left to do.
+  process.once('disconnect', () => process.exit(0))
   process.once('message', async (job: Job) => {
     try {
       await measure(job.items, job.packages, job.cache, (scores) => process.send?.(scores))
-      process.disconnect?.()
-      process.exit(0)
+      process.send?.('done')
     } catch (e) {
       console.error(e instanceof Error ? e.message : String(e))
       process.exit(1)

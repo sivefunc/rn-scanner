@@ -135,6 +135,10 @@ export const picturesDir = () =>
   process.env.RNSCANNER_BENCH_DIR ?? fileURLToPath(new URL('../pictures', import.meta.url))
 
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
+/** Whether the folder has the file with the right content; one damaged or of another version is not. */
+const have = (path: string, expected: string) =>
+  existsSync(path) && (expected === '' || sha256(readFileSync(path)) === expected)
+
 /** @throws when `bytes` are not the file that was measured before: scores would not compare. */
 function check(name: string, bytes: Uint8Array, expected: string): void {
   const actual = sha256(bytes)
@@ -260,12 +264,11 @@ const ANNOTATIONS: Partial<
 const pictureFile = (cache: string, e: Entry) => join(cache, e.source, 'pictures', e.name)
 const rowFile = (cache: string, e: Entry) => join(cache, e.source, 'rows', `${e.name}.json`)
 
-/** Downloads one picture (and its row, for SmartDoc) unless the cache has it, and checks it. */
+/** Downloads one picture (and its row, for SmartDoc) and checks it. */
 async function fetchPicture(cache: string, e: Entry): Promise<void> {
   const path = pictureFile(cache, e)
   const { url } = SOURCES[e.source]
   const isRow = e.source === 'smartdoc15-ch1' || e.source === 'smartdoc15-ch2'
-  if (existsSync(path) && (!isRow || existsSync(rowFile(cache, e)))) return
   let bytes: Uint8Array
   if (isRow) {
     // A row of the mirror's test part: the picture's address (signed, valid for a while) and the rest.
@@ -284,26 +287,33 @@ async function fetchPicture(cache: string, e: Entry): Promise<void> {
   keep(path, bytes)
 }
 
-/** Downloads the pictures of `entries` that the cache folder does not have, several at a time. */
+/**
+ * Downloads the pictures of `entries` that the cache folder does not have, several at a time. The ones
+ * it has are checked by their sha256 first, and downloaded again when it differs.
+ */
 export async function fetchPictures(entries: readonly Entry[], cache: string): Promise<void> {
   for (const source of new Set(entries.map((e) => e.source))) {
     for (const [name, offset, length, hash] of ANNOTATIONS[source] ?? []) {
       const path = join(cache, source, name)
-      if (existsSync(path)) continue
+      if (have(path, hash)) continue
       const packed = await download(SOURCES[source].url, offset, length)
       const bytes = source === 'rwmd' ? inflateRawSync(packed) : packed
       check(`${source}/${name}`, bytes, hash)
       keep(path, bytes)
     }
-    const left = entries.filter((e) => e.source === source && !existsSync(pictureFile(cache, e)))
+    const rows = source === 'smartdoc15-ch1' || source === 'smartdoc15-ch2'
+    const left = entries.filter(
+      (e) =>
+        e.source === source &&
+        !(have(pictureFile(cache, e), e.sha256) && (!rows || existsSync(rowFile(cache, e)))),
+    )
     if (left.length > 0)
       console.log(`${SOURCES[source].title}: ${left.length} pictures to download`)
     // Hugging Face answers 429 to more than about two at a time.
-    const lanes = source.startsWith('smartdoc') ? 2 : 8
-    const queue = entries.filter((e) => e.source === source)
+    const lanes = rows ? 2 : 8
     await Promise.all(
       Array.from({ length: lanes }, async () => {
-        for (let e = queue.pop(); e; e = queue.pop()) await fetchPicture(cache, e)
+        for (let e = left.pop(); e; e = left.pop()) await fetchPicture(cache, e)
       }),
     )
   }

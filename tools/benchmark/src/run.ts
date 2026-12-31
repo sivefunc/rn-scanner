@@ -85,7 +85,7 @@ const { values: args } = parseArgs({
     jobs: { type: 'string' },
     dataset: { type: 'string' },
     smartdoc: { type: 'string' },
-    every: { type: 'string', default: '1' },
+    every: { type: 'string' },
     out: { type: 'string' },
   },
 })
@@ -94,6 +94,14 @@ function fail(message: string): never {
   console.error(`${message}\n${USAGE}`)
   process.exit(2)
 }
+
+// Options of the other mode are refused: ignored, they would start a run nobody asked for.
+const others = args.dataset
+  ? { fetch: args.fetch, full: args.full, set: args.set.length > 0, jobs: args.jobs }
+  : { smartdoc: args.smartdoc, every: args.every, out: args.out }
+const misplaced = Object.entries(others).find(([, value]) => value)
+if (misplaced) fail(`--${misplaced[0]} does not go ${args.dataset ? 'with' : 'without'} --dataset`)
+if (args.fetch && args.provider.length > 0) fail('--fetch downloads the pictures of every model')
 
 if (!args.dataset) {
   const jobs = args.jobs === undefined ? undefined : Number(args.jobs)
@@ -114,9 +122,9 @@ if (!args.dataset) {
     fail(e instanceof Error ? e.message : String(e))
   }
 }
-const [provider] = args.provider
-if (!provider || !args.out) fail('--provider and --out are required with --dataset')
-const every = Number(args.every)
+const [provider, second] = args.provider
+if (!provider || second || !args.out) fail('--dataset needs one --provider and --out')
+const every = Number(args.every ?? 1)
 if (!Number.isInteger(every) || every < 1) fail('--every must be a positive integer')
 
 const providerDir = resolve(provider)

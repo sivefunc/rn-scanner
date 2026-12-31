@@ -156,6 +156,13 @@ function standardSection(inp: Inputs, label: (m: Inputs['models'][number]) => st
     return { k: p.right, n: p.pictures, interval: wilson(p.right, p.pictures) }
   }
   runs.sort((a, b) => right(b, 'rwmd').k - right(a, 'rwmd').k)
+  // A reading error is only comparable within one version of the program that read the page.
+  const readers = new Set(runs.map(({ run }) => run.tesseract))
+  if (readers.size > 1) {
+    throw new Error(
+      `the standard runs used Tesseract ${[...readers].join(' and ')}: run all the models again`,
+    )
+  }
   const ranks = rankSpreads(runs.map((r) => right(r, 'rwmd').interval))
   const share = (r: (typeof runs)[number], part: Part) => {
     const { k, n, interval } = right(r, part)
