@@ -13,7 +13,6 @@ Detection decodeHeatmaps(const float* data, int h, int w, float threshold,
   if (data == nullptr || h <= 0 || w <= 0) return det;
 
   const size_t plane = static_cast<size_t>(h) * static_cast<size_t>(w);
-  bool allAbove = true;
 
   for (int c = 0; c < 4; ++c) {
     const float* ch = data + static_cast<size_t>(c) * plane;
@@ -48,13 +47,12 @@ Detection decodeHeatmaps(const float* data, int h, int w, float threshold,
 
     det.quad.p[c] = {(cx + 0.5f) / static_cast<float>(w), (cy + 0.5f) / static_cast<float>(h)};
     det.peaks[c] = best;
-    if (!(best >= threshold)) allAbove = false;
   }
 
   det.confidence = *std::min_element(det.peaks.begin(), det.peaks.end());
-  // The heatmap aspect is not known to be the image aspect, so validity is judged in heatmap
-  // space, where convexity and self-intersection are unaffected by any stretch.
-  det.found = allAbove && isValidQuad(det.quad, static_cast<float>(w) / static_cast<float>(h));
+  // Validity is judged before the mapping to the image: a stretch changes neither convexity nor
+  // self-intersection.
+  det.found = det.confidence >= threshold && isValidQuad(det.quad);
   for (Point& p : det.quad.p) p = toImage.toSource(p);
   return det;
 }
@@ -86,7 +84,7 @@ Detection decodeCoords(const float* points, const float* presence, float thresho
   }
 
   const bool present = presence == nullptr || *presence >= threshold;  // false for NaN
-  det.found = present && inside && isValidQuad(det.quad, 1.f);
+  det.found = present && inside && isValidQuad(det.quad);
   for (Point& p : det.quad.p) p = toImage.toSource(p);
   return det;
 }

@@ -7,6 +7,7 @@
 namespace rnscanner {
 namespace {
 
+// Smallest area of a quad, as a fraction of the image.
 constexpr float kMinArea = 1e-3f;
 // Smallest turn, as the cross product of two consecutive edges in image-fraction units, that
 // still counts as a corner rather than three collinear points.
@@ -25,7 +26,7 @@ inline float dot(Vec a, Vec b) { return a.x * b.x + a.y * b.y; }
 
 inline Vec sub(Vec a, Vec b) { return {a.x - b.x, a.y - b.y}; }
 
-// Signed area (shoelace) of the corners in pixel-proportional space.
+// Signed area (shoelace) of the corners, in the units of `v`.
 float signedArea(const std::array<Vec, 4>& v) {
   float a = 0.f;
   for (int i = 0; i < 4; ++i) a += cross(v[i], v[(i + 1) % 4]);
@@ -41,22 +42,21 @@ bool allFinite(const Quad& q) {
 
 }  // namespace
 
-bool isValidQuad(const Quad& q, float aspect) {
-  if (!allFinite(q) || !std::isfinite(aspect) || aspect <= 0.f) return false;
+bool isValidQuad(const Quad& q) {
+  if (!allFinite(q)) return false;
 
   std::array<Vec, 4> v;
-  for (int i = 0; i < 4; ++i) v[i] = scaled(q.p[i], aspect);
+  for (int i = 0; i < 4; ++i) v[i] = {q.p[i].x, q.p[i].y};
 
   // A closed 4-gon whose consecutive turns all go the same way is convex and simple: a bow-tie
   // has two turns of opposite sign, a concave quad has one. With y pointing down, a positive turn
   // is clockwise on screen; a quad whose turns are all negative is mirrored.
   for (int i = 0; i < 4; ++i) {
-    const float c = cross(sub(v[(i + 1) % 4], v[i]), sub(v[(i + 2) % 4], v[(i + 1) % 4])) / aspect;
+    const float c = cross(sub(v[(i + 1) % 4], v[i]), sub(v[(i + 2) % 4], v[(i + 1) % 4]));
     if (!(c > kMinCross)) return false;
   }
 
-  // Dividing by the aspect turns the area into a fraction of the image.
-  return std::fabs(signedArea(v)) / aspect > kMinArea;
+  return std::fabs(signedArea(v)) > kMinArea;
 }
 
 QuadMetrics measureQuad(const Quad& q, float aspect, float edgeMargin, Rect bounds) {

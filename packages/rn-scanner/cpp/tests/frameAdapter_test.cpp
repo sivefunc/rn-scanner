@@ -25,6 +25,16 @@ InputSpec unitSpec(int w, int h) {
   return {w, h, Layout::NCHW, Channels::RGB, 1.f / 255.f, {0, 0, 0}, {1, 1, 1}, Resize::Stretch, 0};
 }
 
+// The core's tensor of the whole of `img` turned by `rot`, one output pixel per upright pixel, so
+// every luma and chroma sample is read, the last column and row of odd sizes included.
+std::vector<float> tensorOf(const ImageView& img, Rotation rot) {
+  const bool sideways = rot == Rotation::R90 || rot == Rotation::R270;
+  const int w = sideways ? img.height : img.width, h = sideways ? img.width : img.height;
+  std::vector<float> out(static_cast<size_t>(w) * h * 3);
+  preprocess(img, rot, {0.f, 0.f, 1.f, 1.f}, unitSpec(w, h), out.data());
+  return out;
+}
+
 // The reference: tightly packed I420 planes and the tensor the core makes of them.
 struct Reference {
   int w, h, cw, ch;
@@ -47,17 +57,9 @@ struct Reference {
   std::vector<float> tensor(Rotation rot) const {
     const ImageView img{
         PixelFormat::Yuv420, w, h, {{y.data(), w, 1}, {u.data(), cw, 1}, {v.data(), cw, 1}}};
-    std::vector<float> out(24 * 20 * 3);
-    preprocess(img, rot, {0.05f, 0.1f, 0.9f, 0.8f}, unitSpec(24, 20), out.data());
-    return out;
+    return tensorOf(img, rot);
   }
 };
-
-std::vector<float> tensorOf(const AdaptedFrame& f, Rotation rot) {
-  std::vector<float> out(24 * 20 * 3);
-  preprocess(f.image, rot, {0.05f, 0.1f, 0.9f, 0.8f}, unitSpec(24, 20), out.data());
-  return out;
-}
 
 float maxAbsDiff(const std::vector<float>& a, const std::vector<float>& b) {
   REQUIRE(a.size() == b.size());
@@ -144,7 +146,8 @@ struct IosNv12 {
 
 TEST_CASE("Android and iOS plane layouts give the same tensor as packed I420") {
   // Even and odd sizes: odd ones have a chroma column and row covering one luma column/row.
-  for (auto [w, h] : {std::pair{64, 48}, std::pair{63, 47}}) {
+  // 72 wide: its NV12 chroma rows, 72 bytes, are padded to 128.
+  for (auto [w, h] : {std::pair{64, 48}, std::pair{63, 47}, std::pair{72, 48}}) {
     CAPTURE(w);
     const Reference ref(w, h);
     const AndroidInterleaved interleaved(ref);
@@ -156,12 +159,12 @@ TEST_CASE("Android and iOS plane layouts give the same tensor as packed I420") {
       AdaptedFrame f{};
       REQUIRE(planesToImageView(interleaved.planes, 3, w, h, CameraOrientation::Up, copies, f));
       CHECK(f.image.planes[1].pixelStride == 2);
-      CHECK(maxAbsDiff(tensorOf(f, rot), expected) <= 1e-6f);
+      CHECK(maxAbsDiff(tensorOf(f.image, rot), expected) <= 1e-6f);
       REQUIRE(planesToImageView(planar.planes, 3, w, h, CameraOrientation::Up, copies, f));
       CHECK(f.image.planes[1].pixelStride == 1);
-      CHECK(maxAbsDiff(tensorOf(f, rot), expected) <= 1e-6f);
+      CHECK(maxAbsDiff(tensorOf(f.image, rot), expected) <= 1e-6f);
       REQUIRE(planesToImageView(nv12.planes, 2, w, h, CameraOrientation::Up, copies, f));
-      CHECK(maxAbsDiff(tensorOf(f, rot), expected) <= 1e-6f);
+      CHECK(maxAbsDiff(tensorOf(f.image, rot), expected) <= 1e-6f);
     }
   }
 }
@@ -234,7 +237,7 @@ TEST_CASE("plane copies reuse their buffers") {
   REQUIRE(planesToImageView(a.planes, 3, 64, 48, CameraOrientation::Up, copies, f));
   REQUIRE(planesToImageView(b.planes, 3, 32, 24, CameraOrientation::Up, copies, f));
   for (int i = 0; i < 3; ++i) CHECK(copies.bytes[i].data() == first[i]);
-  CHECK(maxAbsDiff(tensorOf(f, Rotation::R0), small.tensor(Rotation::R0)) <= 1e-6f);
+  CHECK(maxAbsDiff(tensorOf(f.image, Rotation::R0), small.tensor(Rotation::R0)) <= 1e-6f);
 }
 
 TEST_CASE("unusable frames are refused") {

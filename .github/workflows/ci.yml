@@ -50,6 +50,15 @@ jobs:
       - run: >-
           find cpp packages/rn-scanner/cpp packages/rn-scanner/android/src packages/rn-scanner/ios -name '*.hpp' -o -name '*.cpp' -o -name '*.mm'
           | xargs clang-format-18 --dry-run -Werror
+  # The native module's host tests on macOS, where they include the Apple Vision runner
+  # (ios/visionRunner.mm) on the real framework; `cpp` runs the others with sanitizers.
+  vision:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: cmake -S packages/rn-scanner/cpp/tests -B build-native
+      - run: cmake --build build-native --parallel
+      - run: ctest --test-dir build-native --output-on-failure
   # The core compiled to WebAssembly: the C++ suite, the TypeScript wrapper tests and the
   # end-to-end model tests run on it, and the example app is built for the web with it.
   # Independent of `js`, which skips those when the build or the model is missing.

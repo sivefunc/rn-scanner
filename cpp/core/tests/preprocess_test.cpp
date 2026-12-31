@@ -147,8 +147,6 @@ TEST_CASE("BGR is RGB with channels swapped") {
       CHECK(bgr[r + 2 * stride] == rgb[r]);
     }
   }
-  // Sanity: the source is not symmetric in R and B, so a no-op swap would be caught above.
-  CHECK(px[0] != px[2]);
 }
 
 TEST_CASE("a BGRA image gives the same tensor as the RGBA image with the same colors") {

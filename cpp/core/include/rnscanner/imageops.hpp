@@ -1,7 +1,8 @@
-// Image operations of the capture path: perspective correction and enhancement of a document
-// image. Pure C++20, standard library only.
+// Image operations: perspective correction and enhancement of a document image on the capture
+// path, and the luma of an RGBA or BGRA image. Pure C++20, standard library only.
 //
-// These run once per capture, not per frame, so unlike the per-frame functions they may allocate.
+// Warp and enhance run once per capture, not per frame, so unlike the per-frame functions they may
+// allocate. `lumaPlane` runs per frame on the web and does not.
 #pragma once
 
 #include <cstdint>
@@ -47,6 +48,19 @@ std::pair<int, int> warpSize(const Quad& q, int srcWidth, int srcHeight);
 ///         or a non-positive size, or `q` is not a valid quad (`isValidQuad`; a counter-clockwise
 ///         quad would come out mirrored).
 bool warpPerspective(const ImageView& src, const Quad& q, RgbaImage& dst);
+
+/// Writes the BT.601 luma of an RGBA or BGRA image, with integer weights (77 R + 150 G + 29 B,
+/// rounded, over 256): the plane `measureLuma` reads, for images that have none. Native still
+/// images and the web build both use it, so both give the same photometrics, and `Enhance::Gray`
+/// gives the same values.
+///
+/// Per-frame hot path on the web: it does not allocate and does not throw.
+///
+/// @param src `Rgba8` or `Bgra8` image with 4 bytes per pixel; rows may be padded. Nothing is
+///            written for `Yuv420` or a null plane.
+/// @param out Caller-owned buffer of `src.width * src.height` bytes, rows tightly packed, in the
+///            orientation of `src`.
+void lumaPlane(const ImageView& src, uint8_t* out);
 
 /// Look of the scanned page.
 enum class Enhance {

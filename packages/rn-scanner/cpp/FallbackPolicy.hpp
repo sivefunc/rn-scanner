@@ -2,26 +2,34 @@
 // machine in TypeScript (src/logic/fallback.ts), checked against the same cases.
 #pragma once
 
+#include <algorithm>
+#include <climits>
+#include <cmath>
+#include <stdexcept>
+
 namespace rnscanner {
 
+/// `afterMisses` of the JavaScript API as the `n` of a `FallbackPolicy`. Accepts what the web
+/// detector accepts (`createFallbackPolicy` in src/logic/fallback.ts): any whole number from 1.
+/// Values above INT_MAX count as INT_MAX, a number of frames no session reaches. Throws
+/// std::invalid_argument for anything else.
+inline int afterMissesCount(double value) {
+  if (!(value >= 1) || !std::isfinite(value) || std::floor(value) != value) {
+    throw std::invalid_argument("afterMisses must be a whole number of at least 1");
+  }
+  return static_cast<int>(std::min(value, static_cast<double>(INT_MAX)));
+}
+
 /// Which model runs on each camera frame of a detector with a fallback (`FallbackModel` of the
-/// JavaScript API). `n` is `afterMisses`.
-///
-/// - On the main model: a frame where it finds the page sets the counter to 0. After `n` frames in
-///   a row where it finds nothing, the fallback runs on the same frame (its result is the frame's);
-///   if the fallback finds the page, the next frames go to the fallback, else the counter restarts
-///   from 0, so the fallback runs on one frame in `n` while there is no page in view.
-/// - On the fallback: a frame where it finds nothing goes back to the main model (counter 0). After
-///   `n` frames in a row where it finds the page, the main model gets the next frame with the
-///   counter at `n - 1`: if it finds the page it keeps it; if not, the fallback runs on that same
-///   frame again, so the page does not drop out of view.
+/// JavaScript API). `n` is `afterMisses`. It switches by the rule documented on the
+/// `FallbackPolicy` interface of src/logic/fallback.ts.
 ///
 /// Two ints and a flag; no allocation, no exception. Not thread-safe: the detector uses it under
 /// its model mutex. Still images do not use it.
 class FallbackPolicy {
  public:
-  /// A policy on the main model, counter 0. `afterMisses` below 1 counts as 1.
-  explicit FallbackPolicy(int afterMisses = 1) : n_(afterMisses < 1 ? 1 : afterMisses) {}
+  /// A policy on the main model, counter 0; `afterMisses` is at least 1 (`afterMissesCount`).
+  explicit FallbackPolicy(int afterMisses = 1) : n_(afterMisses) {}
 
   /// True when the next frame goes to the fallback model.
   bool onFallback() const { return onFallback_; }

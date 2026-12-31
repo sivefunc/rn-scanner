@@ -35,7 +35,8 @@ changing it.
 
 ## How work lands
 
-- `main` is protected: required checks `js`, `cpp`, `wasm`; no force pushes. Every change is a PR;
+- `main` is protected: required checks `js`, `cpp`, `wasm`; no force pushes. CI also runs `vision`
+  (macOS: the Apple Vision runner's tests), which is not a required check. Every change is a PR;
   commits follow Conventional Commits.
 - CI's `android` and `ios` jobs (the example app built for each platform, 13 to 16 minutes each)
   run only on a release tag (`v*`) or by hand (Actions tab, "Run workflow"), not on pull requests.

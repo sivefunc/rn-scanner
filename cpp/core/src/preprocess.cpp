@@ -37,13 +37,9 @@ inline float at(const Plane& p, int col, int row) {
 }
 
 inline float bilinear(const Plane& p, const Taps& tx, const Taps& ty, int channelOffset) {
-  const uint8_t* base = p.data + channelOffset;
-  auto px = [&](int col, int row) {
-    return static_cast<float>(base[static_cast<std::ptrdiff_t>(row) * p.rowStride +
-                                   static_cast<std::ptrdiff_t>(col) * p.pixelStride]);
-  };
-  const float top = lerp(px(tx.i0, ty.i0), px(tx.i1, ty.i0), tx.t);
-  const float bottom = lerp(px(tx.i0, ty.i1), px(tx.i1, ty.i1), tx.t);
+  const Plane channel{p.data + channelOffset, p.rowStride, p.pixelStride};
+  const float top = lerp(at(channel, tx.i0, ty.i0), at(channel, tx.i1, ty.i0), tx.t);
+  const float bottom = lerp(at(channel, tx.i0, ty.i1), at(channel, tx.i1, ty.i1), tx.t);
   return lerp(top, bottom, ty.t);
 }
 

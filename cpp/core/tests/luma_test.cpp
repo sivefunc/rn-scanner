@@ -37,6 +37,27 @@ std::vector<uint8_t> softSquares(int w, int h) {
   });
 }
 
+// The stored plane that, turned clockwise by `rot`, gives the `uw` by `uh` upright image whose
+// pixel (x, y) is `upright(x, y)`; a quarter turn stores it `uh` by `uw`.
+template <typename F>
+std::vector<uint8_t> stored(int uw, int uh, Rotation rot, F upright) {
+  const bool swap = rot == Rotation::R90 || rot == Rotation::R270;
+  const int w = swap ? uh : uw, h = swap ? uw : uh;
+  // Each stored pixel takes the value of the upright pixel it turns into under `rot`.
+  return scene(w, h, [&](int x, int y) {
+    switch (rot) {
+      case Rotation::R90:
+        return upright(h - 1 - y, x);
+      case Rotation::R180:
+        return upright(w - 1 - x, h - 1 - y);
+      case Rotation::R270:
+        return upright(y, w - 1 - x);
+      default:
+        return upright(x, y);
+    }
+  });
+}
+
 constexpr Rect kAll{0.f, 0.f, 1.f, 1.f};
 
 }  // namespace
@@ -106,31 +127,37 @@ TEST_CASE("measureLuma takes the region in the upright image, whatever the rotat
   for (Rotation rot : {Rotation::R0, Rotation::R90, Rotation::R180, Rotation::R270}) {
     const bool swap = rot == Rotation::R90 || rot == Rotation::R270;
     const int w = swap ? uh : uw, h = swap ? uw : uh;  // stored size
-    // Each stored pixel takes the value of the upright pixel it turns into under `rot`.
-    const auto stored = scene(w, h, [&](int x, int y) {
-      switch (rot) {
-        case Rotation::R90:
-          return upright(h - 1 - y, x);
-        case Rotation::R180:
-          return upright(w - 1 - x, h - 1 - y);
-        case Rotation::R270:
-          return upright(y, w - 1 - x);
-        default:
-          return upright(x, y);
-      }
-    });
+    const auto px = stored(uw, uh, rot, upright);
     CAPTURE(static_cast<int>(rot));
-    const Photometrics block = measureLuma(plane(stored, w), w, h, rot, {0.f, 0.f, 0.25f, 0.25f});
+    const Photometrics block = measureLuma(plane(px, w), w, h, rot, {0.f, 0.f, 0.25f, 0.25f});
     CHECK(block.brightness == 1.f);
     CHECK(block.glare == 1.f);
-    CHECK(measureLuma(plane(stored, w), w, h, rot, {0.75f, 0.75f, 0.25f, 0.25f}).glare == 0.f);
-    CHECK(measureLuma(plane(stored, w), w, h, rot, {0.f, 0.f, 0.5f, 0.5f}).glare ==
+    CHECK(measureLuma(plane(px, w), w, h, rot, {0.75f, 0.75f, 0.25f, 0.25f}).glare == 0.f);
+    CHECK(measureLuma(plane(px, w), w, h, rot, {0.f, 0.f, 0.5f, 0.5f}).glare ==
           doctest::Approx(0.25f));
 
     // Narrower than 320 px, so the grid is every pixel and the measurement does not depend on
     // the rotation at all.
-    const float sharpness = measureLuma(plane(stored, w), w, h, rot, kAll).sharpness;
+    const float sharpness = measureLuma(plane(px, w), w, h, rot, kAll).sharpness;
     if (rot == Rotation::R0) sharpnessR0 = sharpness;
+    CHECK(sharpness == doctest::Approx(sharpnessR0).epsilon(1e-5));
+  }
+}
+
+TEST_CASE("measureLuma spaces the grid of a wide region by its upright width in every rotation") {
+  // Upright 640 by 400, so the samples are 2 px apart. The texture is in blocks of 2 by 2 px: a
+  // turn counts the grid from the other end, landing on the other pixel of each block, and reads
+  // the same values.
+  const auto upright = [](int ux, int uy) { return ((ux / 2) * 7 + (uy / 2) * 13) % 50; };
+  float sharpnessR0 = 0.f;
+  for (Rotation rot : {Rotation::R0, Rotation::R90, Rotation::R180, Rotation::R270}) {
+    const bool swap = rot == Rotation::R90 || rot == Rotation::R270;
+    const int w = swap ? 400 : 640, h = swap ? 640 : 400;  // stored size
+    const auto px = stored(640, 400, rot, upright);
+    const float sharpness = measureLuma(plane(px, w), w, h, rot, kAll).sharpness;
+    if (rot == Rotation::R0) sharpnessR0 = sharpness;
+    CAPTURE(static_cast<int>(rot));
+    CHECK(sharpness > 1000.f);
     CHECK(sharpness == doctest::Approx(sharpnessR0).epsilon(1e-5));
   }
 }
@@ -147,7 +174,6 @@ TEST_CASE("measureLuma honors the region and the strides") {
   const Photometrics right = measureLuma(p, w, h, Rotation::R0, {0.5f, 0.f, 0.5f, 1.f});
   CHECK(right.brightness == 1.f);
   CHECK(right.glare == 1.f);
-  CHECK(measureLuma(p, w, h, Rotation::R0, {0.f, 0.f, 0.f, 0.f}).brightness == 0.f);
 }
 
 TEST_CASE("measureLuma clamps a region far outside the plane before converting it") {

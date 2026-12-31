@@ -14,9 +14,10 @@ namespace rnscanner {
 /// bow-tie), clockwise on screen (see `Quad`), no three consecutive corners collinear and an area
 /// above 1e-3 of the image.
 ///
-/// Corners are checked in pixel-proportional space (x scaled by `aspect`, the image width divided
-/// by its height). Which corner comes first is not checked: a page turned upside down is valid.
-bool isValidQuad(const Quad& q, float aspect);
+/// Checked on the normalized corners, so no aspect ratio is needed: stretching an image changes
+/// neither convexity nor winding, nor the fraction of it a quad covers. Which corner comes first
+/// is not checked: a page turned upside down is valid.
+bool isValidQuad(const Quad& q);
 
 /// Quality measurements of a quad, used to decide whether a detection is worth showing.
 struct QuadMetrics {

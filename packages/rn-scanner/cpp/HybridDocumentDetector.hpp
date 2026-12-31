@@ -11,10 +11,9 @@
 #include <rnscanner/preprocess.hpp>
 #include <rnscanner/types.hpp>
 #include <string>
-#include <thread>
 
 #include "FallbackPolicy.hpp"
-#include "FrameMailbox.hpp"
+#include "FrameWorker.hpp"
 #include "HybridDocumentDetectorSpec.hpp"
 #include "LoadGate.hpp"
 #include "OrtSession.hpp"
@@ -27,14 +26,11 @@ namespace margelo::nitro::rnscanner {
 /// `useDocumentDetector()`. Default-constructible, as Nitro autolinking requires.
 ///
 /// Threading: every member may be called from any thread. `configure`, `detectImage` and
-/// `warpImage` run on Nitro's thread pool. Camera frames go from `enqueue` (camera thread) through
-/// a one-slot mailbox to a worker `std::thread`, started by `configure` and joined by `release` and
-/// the destructor. Detections hold a mutex, so they run one at a time over the models' tensors.
-/// With a fallback model, camera frames choose the model by a `FallbackPolicy` (under the same
-/// mutex); still images try the fallback when the main model finds nothing.
-/// Model loads are ordered by a `LoadGate`: only the newest `configure` commits, none after a
-/// `release`, and each commit or release swaps the model and starts or stops the worker as one
-/// step.
+/// `warpImage` run on Nitro's thread pool. Camera frames go from `enqueue` (camera thread) to a
+/// `FrameWorker`, started by `configure` and joined by `release` and the destructor. Detections
+/// hold a mutex, so they run one at a time over the models' tensors. A `FallbackPolicy` (under the
+/// same mutex) picks the model of each camera frame, and a `LoadGate` orders model loads against
+/// each other and against `release`.
 ///
 /// Inside this namespace `rnscanner::` names this namespace, not the core's: refer to the core as
 /// `::rnscanner::`.
@@ -54,9 +50,9 @@ class HybridDocumentDetector : public HybridDocumentDetectorSpec {
   /// given, off the calling thread; replaces the models loaded before, then starts the frame worker
   /// if it is not running. The promise rejects with the reason when a model cannot be loaded (its
   /// tensors' fixed sizes must match its description) or `afterMisses` is not a whole number from
-  /// 1, and without loading anything when a later `configure` or a `release` came first: models
-  /// that finish loading late never replace newer ones. On a rejection the models loaded before
-  /// stay.
+  /// 1, and when a later `configure` or a `release` came first: no further model is loaded then,
+  /// and models that finish loading late never replace newer ones. On a rejection the models
+  /// loaded before stay.
   std::shared_ptr<Promise<void>> configure(
       const DetectorModel& model, const std::string& modelPath,
       const std::optional<DetectorFallback>& fallback) override;
@@ -140,12 +136,8 @@ class HybridDocumentDetector : public HybridDocumentDetectorSpec {
   /// allocation-free otherwise.
   static std::optional<std::string> run(Model& model, const Input& in, ::rnscanner::Detection& d,
                                         DetectionTimings& timings);
-  /// Under `loads_`: opens the mailbox and starts the worker unless it runs; on failure leaves
-  /// both closed and throws.
+  /// Under `loads_`: starts the frame worker on `analyze` (`FrameWorker::start`).
   void startWorker();
-  /// Under `loads_`, or from the destructor: closes the mailbox and joins the worker.
-  void stopWorker();
-  void runWorker();
 
   std::mutex mutex_;  // guards model_, fallback_, policy_ and the use of the models' tensors
   std::unique_ptr<Model> model_;
@@ -154,15 +146,8 @@ class HybridDocumentDetector : public HybridDocumentDetectorSpec {
   std::atomic<bool> usesCoreML_{false};
   ::rnscanner::FallbackPolicy policy_;
 
-  std::mutex settingsMutex_;  // guards onResult_ and visibleRegion_
-  // A shared_ptr, so the worker takes a reference per frame without copying the function.
-  std::shared_ptr<const std::function<void(const FrameResult&)>> onResult_;
-  ::rnscanner::Rect visibleRegion_{0.f, 0.f, 1.f, 1.f};
-
-  ::rnscanner::LoadGate loads_;  // orders configure commits and release; guards worker_
-  std::thread worker_;
-  ::rnscanner::FrameMailbox mailbox_;
-  FrameResult frameResult_;  // the worker's result, filled in place for every frame
+  ::rnscanner::LoadGate loads_;  // orders configure commits and release
+  FrameWorker frames_;           // started and stopped under loads_
 };
 
 }  // namespace margelo::nitro::rnscanner

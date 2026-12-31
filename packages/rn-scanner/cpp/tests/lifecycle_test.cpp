@@ -2,7 +2,7 @@
 // the load gate's ordering of configure and release.
 #include <doctest/doctest.h>
 
-#include <atomic>
+#include <chrono>
 #include <thread>
 
 #include "FrameMailbox.hpp"
@@ -64,14 +64,12 @@ TEST_CASE("FrameMailbox: close drops a posted frame and wakes the worker") {
 
   FrameMailbox waiting;
   waiting.open();
-  std::atomic<bool> woke{false};
-  std::thread worker([&] {
-    CHECK(waiting.take() == nullptr);
-    woke = true;
-  });
+  std::thread worker([&] { CHECK(waiting.take() == nullptr); });
+  // So the worker is blocked in take() and close() has to wake it; a close() that does not makes
+  // join() hang.
+  std::this_thread::sleep_for(std::chrono::milliseconds(50));
   waiting.close();
   worker.join();
-  CHECK(woke);
 }
 
 TEST_CASE("LoadGate: only the newest load commits, none after invalidate") {
@@ -94,6 +92,17 @@ TEST_CASE("LoadGate: only the newest load commits, none after invalidate") {
   const auto d = gate.begin();
   CHECK(gate.commit(d, [&] { model = 4; }));
   CHECK(model == 4);
+}
+
+TEST_CASE("LoadGate: a ticket is current until a later load or an invalidate") {
+  LoadGate gate;
+  const auto a = gate.begin();
+  CHECK(gate.current(a));
+  const auto b = gate.begin();
+  CHECK_FALSE(gate.current(a));
+  CHECK(gate.current(b));
+  gate.invalidate([] {});
+  CHECK_FALSE(gate.current(b));
 }
 
 TEST_CASE("LoadGate: a commit that throws leaves its ticket current") {

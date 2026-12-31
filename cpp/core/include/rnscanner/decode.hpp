@@ -46,8 +46,9 @@ using CornerOrder = std::array<Corner, 4>;
 /// Upstream (DocAligner) resizes the heatmaps, applies Otsu thresholding and keeps the largest
 /// blob at a 0.3 threshold. Argmax plus centroid is a deliberate, cheaper choice. The centroid of
 /// a wide peak is pulled slightly toward the argmax pixel: with a Gaussian of sigma 2 px the
-/// error stays below about 0.35 heatmap pixels, and reaches about 0.47 for a corner on the
-/// heatmap's border, where the window is clipped.
+/// error on each axis is at most about 0.42 heatmap pixels for a corner between the centers of
+/// pixel 1 and pixel `size - 2`. In a border pixel, where the window is clipped, it is about 0.47
+/// with the corner at the pixel's center and rises to about 0.94 at the heatmap's edge.
 ///
 /// Per-frame hot path: it does not allocate and does not throw.
 ///

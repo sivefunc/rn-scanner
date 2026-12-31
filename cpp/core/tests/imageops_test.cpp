@@ -21,7 +21,6 @@ struct Image {
 
   Image(int w_, int h_) : w(w_), h(h_), px(static_cast<size_t>(w_) * h_ * 4) {}
   uint8_t* at(int x, int y) { return &px[(static_cast<size_t>(y) * w + x) * 4]; }
-  const uint8_t* at(int x, int y) const { return &px[(static_cast<size_t>(y) * w + x) * 4]; }
   void set(int x, int y, uint8_t r, uint8_t g, uint8_t b) {
     uint8_t* p = at(x, y);
     p[0] = r;
@@ -64,6 +63,34 @@ TEST_CASE("warpSize is the larger of the opposite edges, in pixels") {
   // A valid quad reaching far outside the image: each side stops at twice the longer source side.
   const Quad far = quad({-50.f, -50.f}, {50.f, -50.f}, {50.f, 50.f}, {-50.f, 50.f});
   CHECK(warpSize(far, 4000, 3000) == std::pair{8000, 8000});
+
+  // Any corner that is not finite gives {0, 0}.
+  const float nan = std::nanf("");
+  for (int corner = 0; corner < 4; ++corner) {
+    Quad inX = q, inY = q;
+    inX.p[corner].x = nan;
+    inY.p[corner].y = nan;
+    CAPTURE(corner);
+    CHECK(warpSize(inX, 1000, 500) == std::pair{0, 0});
+    CHECK(warpSize(inY, 1000, 500) == std::pair{0, 0});
+  }
+}
+
+TEST_CASE("lumaPlane is BT.601 luma, in RGBA and BGRA, without the row padding") {
+  // Two pixels per row and 4 bytes of padding: (200, 100, 50) and pure red, green and blue.
+  const std::vector<uint8_t> rgba = {200, 100, 50, 255, 255, 0, 0,   255, 9, 9, 9, 9,
+                                     0,   255, 0,  255, 0,   0, 255, 255, 9, 9, 9, 9};
+  const std::vector<uint8_t> bgra = {50, 100, 200, 255, 0,   0, 255, 255, 9, 9, 9, 9,
+                                     0,  255, 0,   255, 255, 0, 0,   255, 9, 9, 9, 9};
+  // (77 R + 150 G + 29 B + 128) / 256, rounded down: 31978 / 256 for the first pixel.
+  const std::vector<uint8_t> want = {124, 77, 149, 29};
+  for (const auto& [format, px] :
+       {std::pair{PixelFormat::Rgba8, &rgba}, std::pair{PixelFormat::Bgra8, &bgra}}) {
+    CAPTURE(static_cast<int>(format));
+    std::vector<uint8_t> luma(4);
+    lumaPlane({format, 2, 2, {{px->data(), 12, 4}, {}, {}}}, luma.data());
+    CHECK(luma == want);
+  }
 }
 
 TEST_CASE("warpPerspective of an axis-aligned quad is a crop") {
@@ -131,7 +158,7 @@ TEST_CASE("warpPerspective straightens a distorted checkerboard") {
     const auto p = apply(boardToSrc, corner[i][0], corner[i][1]);
     q.p[i] = {static_cast<float>(p[0] / srcW), static_cast<float>(p[1] / srcH)};
   }
-  REQUIRE(isValidQuad(q, static_cast<float>(srcW) / srcH));
+  REQUIRE(isValidQuad(q));
 
   const auto [w, h] = warpSize(q, srcW, srcH);
   Image dst(w, h);

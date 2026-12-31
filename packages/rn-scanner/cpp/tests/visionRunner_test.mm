@@ -151,7 +151,7 @@ TEST_CASE("Vision on a still image: the tilted page, upright, TL first, clockwis
   const Quad want{
       {{{0.2569f, 0.1875f}, {0.7222f, 0.1992f}, {0.8472f, 0.8008f}, {0.1458f, 0.7930f}}}};
   CHECK(maxGap(a.quad, want) < 0.02f);
-  CHECK(isValidQuad(a.quad, static_cast<float>(img.w) / img.h));
+  CHECK(isValidQuad(a.quad));
 }
 
 TEST_CASE("Vision on a crop of a still image places the quad in the whole image") {
@@ -188,7 +188,7 @@ TEST_CASE("Vision on camera frames: each stored orientation gives the upright qu
       // Same corners, in the same order, as on the upright still image: YUV and the turn only
       // move them by Vision's mask step.
       CHECK(maxGap(a.quad, still.quad) < 0.02f);
-      CHECK(isValidQuad(a.quad, static_cast<float>(img.w) / img.h));
+      CHECK(isValidQuad(a.quad));
     }
   }
 }
@@ -198,7 +198,10 @@ TEST_CASE("Vision refuses a frame that is not YUV and a still image that is not 
   VisionFrameDetector frames;
   VisionAnswer a;
   double copyMs = 0, visionMs = 0;
-  CHECK(frames.detect(img.view(), Rotation::R0, a, copyMs, visionMs).has_value());
+  // By message: without a format check, a later step fails with another one.
+  CHECK(frames.detect(img.view(), Rotation::R0, a, copyMs, visionMs).value_or("") ==
+        "Apple Vision: camera frames must be YUV 4:2:0");
   const Frame f = storedFrame(img, Rotation::R0, true);
-  CHECK(visionDetectStill(f.view, kWhole, a).has_value());
+  CHECK(visionDetectStill(f.view, kWhole, a).value_or("") ==
+        "Apple Vision: only RGBA and BGRA images are read");
 }
