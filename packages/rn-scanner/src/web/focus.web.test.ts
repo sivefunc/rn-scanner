@@ -29,6 +29,12 @@ test('the lens is given back also when holding it failed', async () => {
   expect(asked).toEqual(['manual', 'continuous'])
 })
 
+test('a camera that refuses to take the lens back is told', async () => {
+  const { asked, track } = fakeTrack(BOTH, 'continuous')
+  await expect(focusAgain(track, 1)).rejects.toThrow('refused')
+  expect(asked).toEqual(['manual', 'continuous'])
+})
+
 test('a lens that could not be given back is not held', async () => {
   for (const modes of [['manual'], ['continuous'], [], undefined]) {
     const { asked, track } = fakeTrack(modes)
