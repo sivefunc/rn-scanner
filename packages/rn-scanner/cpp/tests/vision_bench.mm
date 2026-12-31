@@ -92,7 +92,7 @@ int main() {
       std::printf("{\"path\":\"%s\",\"error\":\"%s\"}\n", p.c_str(), jsonEscape(*error).c_str());
       continue;
     }
-    const bool found = a.any && isValidQuad(a.quad, static_cast<float>(w) / h);
+    const bool found = a.any && isValidQuad(a.quad);
     std::printf("{\"path\":\"%s\",\"found\":%s,\"confidence\":%.4f,\"quad\":", p.c_str(),
                 found ? "true" : "false", a.confidence);
     if (a.any) {

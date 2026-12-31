@@ -34,6 +34,18 @@ ImageView rgbaView(const uint8_t* rgba, int width, int height) {
   return v;
 }
 
+// Writes 13 floats to `out` (the quad, the confidence, the 4 peaks), the layout src/web/core.ts
+// reads, and returns 1 when found.
+int writeDetection(const Detection& d, float* out) {
+  for (int i = 0; i < 4; ++i) {
+    out[2 * i] = d.quad.p[i].x;
+    out[2 * i + 1] = d.quad.p[i].y;
+    out[9 + i] = d.peaks[i];
+  }
+  out[8] = d.confidence;
+  return d.found ? 1 : 0;
+}
+
 }  // namespace
 
 extern "C" {
@@ -78,14 +90,7 @@ EMSCRIPTEN_KEEPALIVE void rns_preprocess_rgba(const uint8_t* rgba, int width, in
 /// confidence, then the 4 peaks. Returns 1 when found.
 EMSCRIPTEN_KEEPALIVE int rns_decode_heatmaps(const float* data, int h, int w, float threshold,
                                              float sx, float sy, float tx, float ty, float* out) {
-  const Detection d = decodeHeatmaps(data, h, w, threshold, {sx, sy, tx, ty});
-  for (int i = 0; i < 4; ++i) {
-    out[2 * i] = d.quad.p[i].x;
-    out[2 * i + 1] = d.quad.p[i].y;
-    out[9 + i] = d.peaks[i];
-  }
-  out[8] = d.confidence;
-  return d.found ? 1 : 0;
+  return writeDetection(decodeHeatmaps(data, h, w, threshold, {sx, sy, tx, ty}), out);
 }
 
 /// decodeCoords() of the 8 floats at `points` with the transform sx, sy, tx, ty. `hasPresence` 0
@@ -101,13 +106,7 @@ EMSCRIPTEN_KEEPALIVE int rns_decode_coords(const float* points, int hasPresence,
   const CornerOrder order{corner(order0), corner(order1), corner(order2), corner(order3)};
   const Detection d = decodeCoords(points, hasPresence != 0 ? &presence : nullptr, threshold, order,
                                    yx != 0, {sx, sy, tx, ty});
-  for (int i = 0; i < 4; ++i) {
-    out[2 * i] = d.quad.p[i].x;
-    out[2 * i + 1] = d.quad.p[i].y;
-    out[9 + i] = d.peaks[i];
-  }
-  out[8] = d.confidence;
-  return d.found ? 1 : 0;
+  return writeDetection(d, out);
 }
 
 /// measureQuad() of the quad in `quad` (8 floats) against the bounds bx, by, bw, bh. Writes
@@ -120,9 +119,9 @@ EMSCRIPTEN_KEEPALIVE int rns_measure_quad(const float* quad, float aspect, float
   return m.touchesEdge ? 1 : 0;
 }
 
-/// measureLuma() of a `width` by `height` RGBA image. The image is first converted to BT.601
-/// luma, the same integer weights as the Gray enhancement, because measureLuma reads a luma
-/// plane (what native camera frames provide). `luma` is caller-owned scratch of `width * height`
+/// measureLuma() of a `width` by `height` RGBA image. The image is first converted with
+/// lumaPlane(), because measureLuma reads a luma plane (what native camera frames provide).
+/// `luma` is caller-owned scratch of `width * height`
 /// bytes for that plane, so this per-frame call does not allocate. Writes brightness, glare and
 /// sharpness to `out`.
 EMSCRIPTEN_KEEPALIVE void rns_measure_luma(const uint8_t* rgba, int width, int height, float rx,
@@ -130,11 +129,7 @@ EMSCRIPTEN_KEEPALIVE void rns_measure_luma(const uint8_t* rgba, int width, int h
                                            float* out) {
   Photometrics p{0.f, 0.f, 0.f};
   if (rgba != nullptr && luma != nullptr && width > 0 && height > 0) {
-    const size_t n = static_cast<size_t>(width) * static_cast<size_t>(height);
-    for (size_t i = 0; i < n; ++i) {
-      const uint8_t* px = rgba + 4 * i;
-      luma[i] = static_cast<uint8_t>((77 * px[0] + 150 * px[1] + 29 * px[2] + 128) >> 8);
-    }
+    lumaPlane(rgbaView(rgba, width, height), luma);
     p = measureLuma({luma, width, 1}, width, height, Rotation::R0, {rx, ry, rw, rh});
   }
   out[0] = p.brightness;

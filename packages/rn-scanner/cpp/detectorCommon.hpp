@@ -50,8 +50,8 @@ void nameThisThread(const char* name);
 /// Turns `out` into an error result in place (`fallback` false); keeps its timings and frame.
 void setFailure(FrameResult& out, std::string message);
 
-/// A new error result for `frame` (by default a still image's: zeros).
-FrameResult failure(std::string message, const FrameInfo& frame = FrameInfo(0, 0, 0, 0, false));
+/// A new error result of a still image: its `frame` is all zeros.
+FrameResult failure(std::string message);
 
 /// Runs a still-image detection, `detect()`, and turns an exception it throws into an error
 /// result, so `detectImage` resolves as documented instead of rejecting. Reporting
@@ -78,9 +78,6 @@ FrameResult stillResult(Clock::time_point start, Detect&& detect) {
 /// float, and an empty region would leave the model's input unwritten).
 ::rnscanner::Rect toVisibleRegion(const Rect& region);
 
-/// The part of `a` inside `b`; zero-sized when they do not overlap.
-::rnscanner::Rect intersect(const ::rnscanner::Rect& a, const ::rnscanner::Rect& b);
-
 /// `crop` of `detectImage` checked and clamped to the image: the whole image when unset, an error
 /// message when a value is not finite or it does not overlap the image.
 std::variant<::rnscanner::Rect, std::string> clampCrop(const std::optional<Rect>& crop);
@@ -95,9 +92,9 @@ struct ImagePixels {
 std::optional<std::string> readPixels(margelo::nitro::image::HybridImageSpec& image,
                                       ImagePixels& out);
 
-/// BT.601 luma of an RGBA or BGRA view, `width * height` bytes with no padding, with the integer
-/// weights of the web build (rns_measure_luma in cpp/core/wasm/exports.cpp), so both give the same
-/// photometrics. For still images: allocates.
+/// BT.601 luma of an RGBA or BGRA view, `width * height` bytes with no padding
+/// (`::rnscanner::lumaPlane`, as in the web build, so both give the same photometrics). For still
+/// images: allocates.
 std::vector<uint8_t> lumaOf(const ::rnscanner::ImageView& view);
 
 /// Camera thread: copies an 8-bit YUV 4:2:0 frame's planes into `slot` (`planesToImageView`) with

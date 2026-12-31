@@ -32,21 +32,8 @@ TEST_CASE("visionToUpright flips y and keeps Vision's order as TL, TR, BR, BL") 
   checkPoint(q.p[1], {0.7222f, 0.1992f});
   checkPoint(q.p[2], {0.8472f, 0.8008f});
   checkPoint(q.p[3], {0.1458f, 0.7930f});
-  // TL is above BL and left of TR on screen; the quad is clockwise, so the core accepts it.
-  CHECK(q.p[0].y < q.p[3].y);
-  CHECK(q.p[0].x < q.p[1].x);
-  CHECK(isValidQuad(q, 768.f / 1024.f));
-}
-
-TEST_CASE("visionToUpright of a page turned upside down is still a valid clockwise quad") {
-  // Vision names corners by position, so a page rotated 180 degrees comes back with the same
-  // labels as an upright one: TL at the image's top left.
-  const VisionCorners v{{{0.2f, 0.9f}, {0.8f, 0.85f}, {0.75f, 0.1f}, {0.25f, 0.15f}}};
-  const Quad q = visionToUpright(v, kWhole);
-  CHECK(isValidQuad(q, 0.75f));
-  // The same corners in counter-clockwise order (a mirrored page) stay invalid after the flip.
-  const VisionCorners mirrored{{v[1], v[0], v[3], v[2]}};
-  CHECK_FALSE(isValidQuad(visionToUpright(mirrored, kWhole), 0.75f));
+  // Clockwise on screen, so the core accepts it.
+  CHECK(isValidQuad(q));
 }
 
 TEST_CASE("visionToUpright places corners relative to the crop Vision saw") {

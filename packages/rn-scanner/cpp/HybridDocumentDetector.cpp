@@ -100,7 +100,6 @@ std::unique_ptr<HybridDocumentDetector::Model> HybridDocumentDetector::load(
   // src/web/engine.ts).
   loaded->coords = model.outputKind == OutputKind::COORDS;
   if (loaded->coords) {
-    loaded->heatmapHeight = loaded->heatmapWidth = 0;
     loaded->order = toCore(model.cornerOrder);
     loaded->yx = model.yx;
     loaded->hasPresence = model.presenceName.has_value();
@@ -109,10 +108,6 @@ std::unique_ptr<HybridDocumentDetector::Model> HybridDocumentDetector::load(
   } else {
     loaded->heatmapHeight = positiveInt(model.outputHeight, "outputHeight");
     loaded->heatmapWidth = positiveInt(model.outputWidth, "outputWidth");
-    loaded->hasPresence = false;
-    loaded->order = {::rnscanner::Corner::TL, ::rnscanner::Corner::TR, ::rnscanner::Corner::BR,
-                     ::rnscanner::Corner::BL};
-    loaded->yx = false;
     spec.outputs.push_back(
         {model.outputName, {{1, 4, loaded->heatmapHeight, loaded->heatmapWidth}}});
   }
@@ -129,12 +124,21 @@ std::shared_ptr<Promise<void>> HybridDocumentDetector::configure(
   // Taken now, on the caller's thread, so the newest call is the one JavaScript made last.
   const ::rnscanner::LoadGate::Ticket ticket = loads_.begin();
   return Promise<void>::async([self, model, modelPath, fallback, ticket] {
+    // Refused before any model is loaded, as the web detector does.
+    ::rnscanner::FallbackPolicy policy;
+    if (fallback) {
+      policy = ::rnscanner::FallbackPolicy(::rnscanner::afterMissesCount(fallback->afterMisses));
+    }
+    const auto superseded = [] {
+      return std::runtime_error("superseded by a later configure() or release()");
+    };
+    // Checked before each model: whatever a superseded call loads is thrown away.
+    if (!self->loads_.current(ticket)) throw superseded();
     std::unique_ptr<Model> loaded = load(model, modelPath);
     // The second session is loaded only when a fallback is set: it costs its own memory.
     std::unique_ptr<Model> loadedFallback;
-    ::rnscanner::FallbackPolicy policy;
     if (fallback) {
-      policy = ::rnscanner::FallbackPolicy(positiveInt(fallback->afterMisses, "afterMisses"));
+      if (!self->loads_.current(ticket)) throw superseded();
       loadedFallback = load(fallback->model, fallback->modelPath);
     }
 
@@ -157,9 +161,7 @@ std::shared_ptr<Promise<void>> HybridDocumentDetector::configure(
         throw;
       }
     });
-    if (!current) {
-      throw std::runtime_error("superseded by a later configure() or release()");
-    }
+    if (!current) throw superseded();
   });
 }
 

@@ -29,7 +29,8 @@ class OrtSession {
       /// Name of the output tensor.
       std::string name;
       /// The shapes it may have, batch included, for example {{1, 8}, {1, 4, 2}}. The first one
-      /// the model's own shape matches is used (the first one when the model states no shape).
+      /// the model's own shape matches is used; an output whose rank the model does not state is
+      /// refused.
       std::vector<std::vector<int64_t>> shapes;
     };
     /// The outputs, in the order `output(i)` gives them; at least one.
@@ -55,13 +56,12 @@ class OrtSession {
   OrtSession(const OrtSession&) = delete;
   OrtSession& operator=(const OrtSession&) = delete;
 
-  /// The input buffer, `inputSize()` floats laid out as `Spec::inputShape`; fill it before `run`.
+  /// The input buffer, one float per element of `Spec::inputShape` and laid out as it; fill it
+  /// before `run`.
   float* input() { return input_.data(); }
   /// Whether CoreML runs the model or parts of it, as ONNX Runtime divided it: false without
   /// `Spec::coreML`, when CoreML refused the model, and when it took no part of it.
   bool usesCoreML() const { return usesCoreML_; }
-  /// Number of floats in `input()`.
-  size_t inputSize() const { return input_.size(); }
   /// The buffer of output `i` (in the order of `Spec::outputs`), laid out as the shape it matched;
   /// valid after a successful `run`.
   const float* output(size_t i) const { return outputs_[i].data(); }

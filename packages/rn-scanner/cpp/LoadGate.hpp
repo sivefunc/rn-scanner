@@ -8,7 +8,8 @@ namespace rnscanner {
 
 /// Each load gets a ticket when it is asked for; a later ticket, or `invalidate` (release), makes
 /// it stale. A load commits its result with `commit`, which runs only for the newest ticket, so a
-/// slow load that finishes after a newer one, or after a release, changes nothing. `commit` and
+/// slow load that finishes after a newer one, or after a release, changes nothing; `current` lets
+/// it skip work that `commit` would throw away. `commit` and
 /// `invalidate` run their function under one lock: a model swap and the worker start or stop it
 /// goes with are never interleaved with another's.
 ///
@@ -23,6 +24,12 @@ class LoadGate {
   Ticket begin() {
     std::lock_guard<std::mutex> lock(mutex_);
     return ++newest_;
+  }
+
+  /// Whether `ticket` is still the newest. It may stop being so right after: only `commit` decides.
+  bool current(Ticket ticket) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return ticket == newest_;
   }
 
   /// Runs `f` if `ticket` is still the newest; returns whether it ran. Exceptions of `f` propagate

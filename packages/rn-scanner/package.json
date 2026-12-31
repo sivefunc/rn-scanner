@@ -28,8 +28,7 @@
     "ios/HybridAppleVisionDetector.hpp",
     "ios/HybridAppleVisionDetector.cpp",
     "ios/visionRunner.hpp",
-    "ios/visionRunner.mm",
-    "react-native.config.js"
+    "ios/visionRunner.mm"
   ],
   "scripts": {
     "specs": "nitrogen"

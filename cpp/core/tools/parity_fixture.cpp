@@ -2,11 +2,8 @@
 // (packages/rn-scanner/src/web/core.test.ts): preprocess() of a fixed RGBA gradient under a few
 // input specs, computed by the native build of the core.
 //
-// Regenerate after a change to preprocess (from the repository root):
-//
-//   bun run cpp:test
-//   ./build/rnscanner_parity_fixture packages/rn-scanner/src/web/fixtures
-//   bun fmt packages/rn-scanner/src/web/fixtures
+// Regenerate after a change to preprocess: the commands are in
+// packages/rn-scanner/src/web/fixtures/README.md.
 //
 // Output: preprocess-parity.json (image size, specs, transforms) and one little-endian float32
 // tensor file per case. The gradient formula is repeated in core.test.ts; keep the two in sync.

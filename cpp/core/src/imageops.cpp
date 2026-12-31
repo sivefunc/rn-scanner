@@ -63,8 +63,9 @@ inline uint8_t toByte(double v) {
   return static_cast<uint8_t>(std::clamp(static_cast<int>(v + 0.5), 0, 255));
 }
 
-inline uint8_t luma601(const uint8_t* px) {
-  return static_cast<uint8_t>((77 * px[0] + 150 * px[1] + 29 * px[2] + 128) >> 8);
+// `r` is the offset of red in the pixel: 0 for RGBA, 2 for BGRA.
+inline uint8_t luma601(const uint8_t* px, int r = 0) {
+  return static_cast<uint8_t>((77 * px[r] + 150 * px[1] + 29 * px[2 - r] + 128) >> 8);
 }
 
 void toGray(RgbaImage& img) {
@@ -77,15 +78,18 @@ void toGray(RgbaImage& img) {
   }
 }
 
-// Bradley adaptive threshold. `Sum` is wide enough for 255 * width * height.
-template <typename Sum>
+// Bradley adaptive threshold.
+//
+// The integral image wraps past 2^32 on purpose: only window differences are read, unsigned
+// arithmetic is exact modulo 2^32, and a window's sum (at most 255 * (min(w, h) / 16 + 1)^2) fits
+// 32 bits while the shorter side is below about 65,000 px. Do not widen it.
 void bradley(RgbaImage& img) {
   const int w = img.width, h = img.height;
   const std::size_t stride = static_cast<std::size_t>(w) + 1;
-  std::vector<Sum> integral(stride * (static_cast<std::size_t>(h) + 1), 0);
+  std::vector<uint32_t> integral(stride * (static_cast<std::size_t>(h) + 1), 0);
   for (int y = 0; y < h; ++y) {
     const uint8_t* row = img.data + static_cast<std::ptrdiff_t>(y) * img.rowStride;
-    Sum rowSum = 0;
+    uint32_t rowSum = 0;
     for (int x = 0; x < w; ++x) {
       rowSum += luma601(row + 4 * x);
       integral[(y + 1) * stride + x + 1] = integral[y * stride + x + 1] + rowSum;
@@ -98,8 +102,8 @@ void bradley(RgbaImage& img) {
     const int ya = std::max(0, y - half), yb = std::min(h, y + half + 1);
     for (int x = 0; x < w; ++x) {
       const int xa = std::max(0, x - half), xb = std::min(w, x + half + 1);
-      const Sum sum = integral[yb * stride + xb] - integral[ya * stride + xb] -
-                      integral[yb * stride + xa] + integral[ya * stride + xa];
+      const uint32_t sum = integral[yb * stride + xb] - integral[ya * stride + xb] -
+                           integral[yb * stride + xa] + integral[ya * stride + xa];
       const double count = static_cast<double>(xb - xa) * (yb - ya);
       uint8_t* px = row + 4 * x;
       const bool black = luma601(px) * count <= static_cast<double>(sum) * (1.0 - kBradleyT);
@@ -152,11 +156,15 @@ void stretchColor(RgbaImage& img) {
 
 std::pair<int, int> warpSize(const Quad& q, int srcWidth, int srcHeight) {
   if (srcWidth <= 0 || srcHeight <= 0) return {0, 0};
+  // Checked per corner: std::max below drops a NaN that comes as its second argument. Finite
+  // floats give finite edge lengths in double.
+  for (const Point& p : q.p) {
+    if (!std::isfinite(p.x) || !std::isfinite(p.y)) return {0, 0};
+  }
   const double w = std::max(edgeLength(q.p[0], q.p[1], srcWidth, srcHeight),
                             edgeLength(q.p[3], q.p[2], srcWidth, srcHeight));
   const double h = std::max(edgeLength(q.p[0], q.p[3], srcWidth, srcHeight),
                             edgeLength(q.p[1], q.p[2], srcWidth, srcHeight));
-  if (!std::isfinite(w) || !std::isfinite(h)) return {0, 0};
   const double maxSide = std::min(2.0 * std::max(srcWidth, srcHeight), double{INT_MAX});
   return {static_cast<int>(std::clamp(std::round(w), 1.0, maxSide)),
           static_cast<int>(std::clamp(std::round(h), 1.0, maxSide))};
@@ -169,9 +177,7 @@ bool warpPerspective(const ImageView& src, const Quad& q, RgbaImage& dst) {
     return false;
   }
   if (dst.data == nullptr || dst.width <= 0 || dst.height <= 0) return false;
-  if (!isValidQuad(q, static_cast<float>(src.width) / static_cast<float>(src.height))) {
-    return false;
-  }
+  if (!isValidQuad(q)) return false;
 
   // Continuous coordinates: pixel i covers [i, i + 1), so the destination corners are the
   // corners of the rectangle and a pixel is sampled at its center.
@@ -213,6 +219,17 @@ bool warpPerspective(const ImageView& src, const Quad& q, RgbaImage& dst) {
   return true;
 }
 
+void lumaPlane(const ImageView& src, uint8_t* out) {
+  const Plane& plane = src.planes[0];
+  if (src.format == PixelFormat::Yuv420 || plane.data == nullptr || out == nullptr) return;
+  const int r = src.format == PixelFormat::Bgra8 ? 2 : 0;
+  for (int y = 0; y < src.height; ++y) {
+    const uint8_t* row = plane.data + static_cast<std::ptrdiff_t>(y) * plane.rowStride;
+    uint8_t* dst = out + static_cast<std::ptrdiff_t>(y) * src.width;
+    for (int x = 0; x < src.width; ++x) dst[x] = luma601(row + 4 * x, r);
+  }
+}
+
 void enhance(RgbaImage& img, Enhance mode) {
   if (img.data == nullptr || img.width <= 0 || img.height <= 0) return;
   switch (mode) {
@@ -220,12 +237,7 @@ void enhance(RgbaImage& img, Enhance mode) {
       toGray(img);
       break;
     case Enhance::BlackWhite:
-      // 255 * pixels must fit the sum type: 32 bits up to about 16.8 million pixels.
-      if (static_cast<long long>(img.width) * img.height <= 16000000) {
-        bradley<uint32_t>(img);
-      } else {
-        bradley<uint64_t>(img);
-      }
+      bradley(img);
       break;
     case Enhance::Color:
       stretchColor(img);

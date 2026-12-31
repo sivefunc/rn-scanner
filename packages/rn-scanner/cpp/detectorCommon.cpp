@@ -52,6 +52,13 @@ double degrees(::rnscanner::Rotation r) {
   return 0;
 }
 
+// The part of `a` inside `b`; zero-sized when they do not overlap.
+::rnscanner::Rect intersect(const ::rnscanner::Rect& a, const ::rnscanner::Rect& b) {
+  const float x0 = std::max(a.x, b.x), y0 = std::max(a.y, b.y);
+  const float x1 = std::min(a.x + a.w, b.x + b.w), y1 = std::min(a.y + a.h, b.y + b.h);
+  return {x0, y0, std::max(0.f, x1 - x0), std::max(0.f, y1 - y0)};
+}
+
 ::rnscanner::Rect boundingBox(const ::rnscanner::Quad& q) {
   float x0 = q.p[0].x, x1 = x0, y0 = q.p[0].y, y1 = y0;
   for (const auto& p : q.p) {
@@ -149,10 +156,10 @@ void setFailure(FrameResult& out, std::string message) {
   out.metrics = MetricsOrNull(nitro::null);
 }
 
-FrameResult failure(std::string message, const FrameInfo& frame) {
+FrameResult failure(std::string message) {
   FrameResult r;
   r.timings = DetectionTimings(0, 0, 0, 0, 0, 0, 0);
-  r.frame = frame;
+  r.frame = FrameInfo(0, 0, 0, 0, false);
   setFailure(r, std::move(message));
   return r;
 }
@@ -166,12 +173,6 @@ FrameResult failure(std::string message, const FrameInfo& frame) {
     throw std::invalid_argument("the visible region needs finite values and a positive size");
   }
   return r;
-}
-
-::rnscanner::Rect intersect(const ::rnscanner::Rect& a, const ::rnscanner::Rect& b) {
-  const float x0 = std::max(a.x, b.x), y0 = std::max(a.y, b.y);
-  const float x1 = std::min(a.x + a.w, b.x + b.w), y1 = std::min(a.y + a.h, b.y + b.h);
-  return {x0, y0, std::max(0.f, x1 - x0), std::max(0.f, y1 - y0)};
 }
 
 std::variant<::rnscanner::Rect, std::string> clampCrop(const std::optional<Rect>& crop) {
@@ -232,19 +233,8 @@ std::optional<std::string> readPixels(margelo::nitro::image::HybridImageSpec& im
 }
 
 std::vector<uint8_t> lumaOf(const ::rnscanner::ImageView& view) {
-  const int width = view.width, height = view.height;
-  const size_t rowStride = static_cast<size_t>(view.planes[0].rowStride);
-  const uint8_t* data = view.planes[0].data;
-  std::vector<uint8_t> luma(static_cast<size_t>(width) * static_cast<size_t>(height));
-  const int r = view.format == ::rnscanner::PixelFormat::Bgra8 ? 2 : 0, b = 2 - r;
-  for (int y = 0; y < height; ++y) {
-    const uint8_t* row = data + static_cast<size_t>(y) * rowStride;
-    uint8_t* dst = luma.data() + static_cast<size_t>(y) * static_cast<size_t>(width);
-    for (int x = 0; x < width; ++x) {
-      const uint8_t* px = row + 4 * x;
-      dst[x] = static_cast<uint8_t>((77 * px[r] + 150 * px[1] + 29 * px[b] + 128) >> 8);
-    }
-  }
+  std::vector<uint8_t> luma(static_cast<size_t>(view.width) * static_cast<size_t>(view.height));
+  ::rnscanner::lumaPlane(view, luma.data());
   return luma;
 }
 

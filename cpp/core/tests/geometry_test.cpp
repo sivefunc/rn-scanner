@@ -13,24 +13,23 @@ Quad quad(Point a, Point b, Point c, Point d) { return {{a, b, c, d}}; }
 }  // namespace
 
 TEST_CASE("isValidQuad accepts a trapezoid and rejects degenerate shapes") {
-  CHECK(isValidQuad(quad({0.3f, 0.2f}, {0.7f, 0.2f}, {0.9f, 0.8f}, {0.1f, 0.8f}), 1.f));
-  CHECK(isValidQuad(quad({0.3f, 0.2f}, {0.7f, 0.2f}, {0.9f, 0.8f}, {0.1f, 0.8f}), 4.f / 3.f));
+  CHECK(isValidQuad(quad({0.3f, 0.2f}, {0.7f, 0.2f}, {0.9f, 0.8f}, {0.1f, 0.8f})));
 
   // Bow-tie: the bottom corners are swapped.
-  CHECK_FALSE(isValidQuad(quad({0.2f, 0.2f}, {0.8f, 0.2f}, {0.2f, 0.8f}, {0.8f, 0.8f}), 1.f));
+  CHECK_FALSE(isValidQuad(quad({0.2f, 0.2f}, {0.8f, 0.2f}, {0.2f, 0.8f}, {0.8f, 0.8f})));
   // Three collinear corners.
-  CHECK_FALSE(isValidQuad(quad({0.2f, 0.2f}, {0.5f, 0.2f}, {0.8f, 0.2f}, {0.5f, 0.8f}), 1.f));
+  CHECK_FALSE(isValidQuad(quad({0.2f, 0.2f}, {0.5f, 0.2f}, {0.8f, 0.2f}, {0.5f, 0.8f})));
   // Concave: the bottom-right corner is pushed inside.
-  CHECK_FALSE(isValidQuad(quad({0.2f, 0.2f}, {0.8f, 0.2f}, {0.4f, 0.4f}, {0.2f, 0.8f}), 1.f));
+  CHECK_FALSE(isValidQuad(quad({0.2f, 0.2f}, {0.8f, 0.2f}, {0.4f, 0.4f}, {0.2f, 0.8f})));
   // Too small.
-  CHECK_FALSE(isValidQuad(quad({0.5f, 0.5f}, {0.52f, 0.5f}, {0.52f, 0.52f}, {0.5f, 0.52f}), 1.f));
+  CHECK_FALSE(isValidQuad(quad({0.5f, 0.5f}, {0.52f, 0.5f}, {0.52f, 0.52f}, {0.5f, 0.52f})));
 }
 
 TEST_CASE("isValidQuad accepts a page turned upside down and rejects a mirrored one") {
   // Clockwise on screen, TL at the image's bottom right: a page upside down in the photo.
-  CHECK(isValidQuad(quad({0.8f, 0.8f}, {0.2f, 0.8f}, {0.2f, 0.2f}, {0.8f, 0.2f}), 1.f));
+  CHECK(isValidQuad(quad({0.8f, 0.8f}, {0.2f, 0.8f}, {0.2f, 0.2f}, {0.8f, 0.2f})));
   // Counter-clockwise: TL and TR swapped sides, which paper cannot show.
-  CHECK_FALSE(isValidQuad(quad({0.8f, 0.2f}, {0.2f, 0.2f}, {0.2f, 0.8f}, {0.8f, 0.8f}), 1.f));
+  CHECK_FALSE(isValidQuad(quad({0.8f, 0.2f}, {0.2f, 0.2f}, {0.2f, 0.8f}, {0.8f, 0.8f})));
 }
 
 TEST_CASE("measureQuad: a full-frame rectangle covers everything and touches the edge") {
@@ -65,7 +64,12 @@ TEST_CASE("measureQuad measures against the visible part of the image") {
   const QuadMetrics seen = measureQuad(cut, aspect, 0.02f, visible);
   CHECK(seen.touchesEdge);
   CHECK(seen.coverage == doctest::Approx(0.6f * (0.75f - visible.x) / visible.w));
-  CHECK(seen.maxAngleDevDeg == doctest::Approx(full.maxAngleDevDeg));
+
+  // Angles are those in the image, whatever the bounds. On a sheared quad, not a rectangle: with
+  // an aspect of 3:4 its sides lean atan(0.1 * 0.75 / 0.4) = 10.62 degrees.
+  const Quad lean = quad({0.3f, 0.3f}, {0.6f, 0.3f}, {0.7f, 0.7f}, {0.4f, 0.7f});
+  CHECK(measureQuad(lean, aspect, 0.02f).maxAngleDevDeg == doctest::Approx(10.6197f));
+  CHECK(measureQuad(lean, aspect, 0.02f, visible).maxAngleDevDeg == doctest::Approx(10.6197f));
 
   // Bounds that are not a positive, finite size fall back to the whole image.
   const QuadMetrics fallback = measureQuad(cut, aspect, 0.02f, {0.f, 0.f, 0.f, 1.f});
@@ -75,5 +79,5 @@ TEST_CASE("measureQuad measures against the visible part of the image") {
 TEST_CASE("measureQuad: a sheared quad registers an angle deviation") {
   const QuadMetrics sheared =
       measureQuad(quad({0.3f, 0.3f}, {0.7f, 0.3f}, {0.8f, 0.7f}, {0.4f, 0.7f}), 2.f, 0.02f);
-  CHECK(sheared.maxAngleDevDeg > 5.f);
+  CHECK(sheared.maxAngleDevDeg == doctest::Approx(26.565f));
 }

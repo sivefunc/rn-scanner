@@ -7,8 +7,6 @@ project(rnscanner_native_tests LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# The core as a library only; its own tests are built by its own project.
-set(RNSCANNER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 add_subdirectory(../../../../cpp/core "${CMAKE_CURRENT_BINARY_DIR}/rnscanner_core")
 
 # Same test framework and version as the core's tests (cpp/core/CMakeLists.txt).

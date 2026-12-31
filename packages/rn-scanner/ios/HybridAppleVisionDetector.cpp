@@ -1,7 +1,6 @@
 #include "HybridAppleVisionDetector.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <rnscanner/geometry.hpp>
 #include <stdexcept>
 #include <string>
@@ -16,14 +15,13 @@ namespace margelo::nitro::rnscanner {
 namespace {
 
 // Fills `confidence` and `peaks` of `out` from Vision's answer and says whether the page counts as
-// found. `aspect` is the upright image's width divided by its height.
-bool report(const ::rnscanner::VisionAnswer& a, float minConfidence, float aspect,
-            FrameResult& out) {
+// found.
+bool report(const ::rnscanner::VisionAnswer& a, float minConfidence, FrameResult& out) {
   out.confidence = a.confidence;
   // Vision has one score for the page, no per-corner one.
   out.peaks.resize(4);  // frames: within the capacity start() reserved, no allocation
   std::fill(out.peaks.begin(), out.peaks.end(), a.confidence);
-  return a.any && a.confidence >= minConfidence && ::rnscanner::isValidQuad(a.quad, aspect);
+  return a.any && a.confidence >= minConfidence && ::rnscanner::isValidQuad(a.quad);
 }
 
 }  // namespace
@@ -77,8 +75,7 @@ std::shared_ptr<Promise<FrameResult>> HybridAppleVisionDetector::detectImage(
         return result;
       }
       start = Clock::now();
-      const bool found = report(a, self->minConfidence_.load(),
-                                static_cast<float>(view.width) / view.height, result);
+      const bool found = report(a, self->minConfidence_.load(), result);
       result.timings.decodeMs = msSince(start);
 
       start = Clock::now();
@@ -152,9 +149,7 @@ void HybridAppleVisionDetector::runWorker() {
         setFailure(out, std::move(*error));
       } else {
         auto start = Clock::now();
-        const bool found =
-            report(a, minConfidence_.load(),
-                   static_cast<float>(out.frame.width) / static_cast<float>(out.frame.height), out);
+        const bool found = report(a, minConfidence_.load(), out);
         out.timings.decodeMs = msSince(start);
         start = Clock::now();
         measureDetection(

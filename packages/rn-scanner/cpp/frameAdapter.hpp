@@ -1,6 +1,6 @@
 // Camera frame planes to a core `ImageView`, copied into reusable buffers. Standard library and
 // the core only, so it builds and is tested on the host (tests/frameAdapter_test.cpp); the code
-// that reads VisionCamera's Frame lives in HybridDocumentDetector.cpp.
+// that reads VisionCamera's Frame is `copyFrame` in detectorCommon.cpp.
 #pragma once
 
 #include <array>
@@ -32,7 +32,7 @@ enum class CameraOrientation { Up, Right, Down, Left };
 /// The clockwise rotation that makes a frame with orientation `o` upright: Left → R90,
 /// Right → R270, Down → R180. On Android VisionCamera derives the orientation from CameraX's
 /// `rotationDegrees` (90 → Left, 270 → Right; CameraOrientation+degrees.kt), the clockwise turn
-/// that makes the image upright. Pinned by the host test; to be confirmed on a device.
+/// that makes the image upright. Pinned by the host test; not yet confirmed on a real iPhone.
 Rotation rotationFor(CameraOrientation o);
 
 /// Buffers that hold copies of a frame's planes. Reused for every frame: once they have held the

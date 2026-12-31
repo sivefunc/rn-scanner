@@ -177,11 +177,9 @@ OrtSession::OrtSession(const std::string& modelPath, Spec spec)
   outputs_.reserve(spec_.outputs.size());
   outputTensors_.reserve(spec_.outputs.size());
   outputNames_.reserve(spec_.outputs.size());
-  for (Spec::Output& out : spec_.outputs) {
+  for (const Spec::Output& out : spec_.outputs) {
     // The model's own shape among the accepted ones: an output given to `Run` must have it.
-    std::vector<int64_t> matched = checkTensor(session_, false, out.name, out.shapes);
-    out.shapes = {std::move(matched)};
-    const std::vector<int64_t>& shape = out.shapes.front();
+    const std::vector<int64_t>& shape = checkTensor(session_, false, out.name, out.shapes);
     std::vector<float>& buffer = outputs_.emplace_back(elementCount(shape));
     outputTensors_.push_back(Ort::Value::CreateTensor<float>(
         memoryInfo_, buffer.data(), buffer.size(), shape.data(), shape.size()));

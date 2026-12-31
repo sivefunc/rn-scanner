@@ -54,9 +54,9 @@ class HybridDocumentDetector : public HybridDocumentDetectorSpec {
   /// given, off the calling thread; replaces the models loaded before, then starts the frame worker
   /// if it is not running. The promise rejects with the reason when a model cannot be loaded (its
   /// tensors' fixed sizes must match its description) or `afterMisses` is not a whole number from
-  /// 1, and without loading anything when a later `configure` or a `release` came first: models
-  /// that finish loading late never replace newer ones. On a rejection the models loaded before
-  /// stay.
+  /// 1, and when a later `configure` or a `release` came first: no further model is loaded then,
+  /// and models that finish loading late never replace newer ones. On a rejection the models
+  /// loaded before stay.
   std::shared_ptr<Promise<void>> configure(
       const DetectorModel& model, const std::string& modelPath,
       const std::optional<DetectorFallback>& fallback) override;

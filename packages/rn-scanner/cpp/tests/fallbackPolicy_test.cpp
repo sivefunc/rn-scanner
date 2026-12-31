@@ -4,6 +4,10 @@
 
 #include <doctest/doctest.h>
 
+#include <climits>
+#include <cmath>
+#include <limits>
+#include <stdexcept>
 #include <string>
 
 namespace {
@@ -54,5 +58,17 @@ TEST_CASE("fallback policy: the main model gets the next frame when the fallback
 
 TEST_CASE("fallback policy: with n = 1 every miss of the main model tries the fallback") {
   CHECK(run(1, "f.f") == "BFB");
-  CHECK(run(0, "f.f") == "BFB");  // below 1 counts as 1
+}
+
+TEST_CASE("fallback policy: afterMisses is any whole number from 1, as in the web detector") {
+  using rnscanner::afterMissesCount;
+  CHECK(afterMissesCount(1) == 1);
+  // No upper limit: above 2^20, the limit of a tensor dimension, and above what an int holds.
+  CHECK(afterMissesCount(1048577) == 1048577);
+  CHECK(afterMissesCount(1e300) == INT_MAX);
+  const double inf = std::numeric_limits<double>::infinity();
+  for (const double bad : {0.0, -1.0, 1.5, std::nan(""), inf}) {
+    CAPTURE(bad);
+    CHECK_THROWS_AS(afterMissesCount(bad), std::invalid_argument);
+  }
 }

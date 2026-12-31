@@ -15,25 +15,19 @@ int toStride(double value) {
   return static_cast<int>(std::lround(value));
 }
 
-// Bytes needed to read `cols` by `rows` samples with these strides, plus `extra` bytes after
-// the last sample (1 for the V byte that follows a CbCr pair's last U byte in NV12).
-size_t bytesNeeded(int cols, int rows, int rowStride, int pixelStride, int extra) {
-  return static_cast<size_t>(rows - 1) * static_cast<size_t>(rowStride) +
-         static_cast<size_t>(cols - 1) * static_cast<size_t>(pixelStride) + 1 +
-         static_cast<size_t>(extra);
-}
-
-// Checks that `p` holds `cols` by `rows` samples with these strides; returns the byte count to
-// copy, or 0.
+// Checks that `p` holds `cols` by `rows` samples with these strides, plus `extra` bytes after the
+// last sample (1 for the V byte that follows a CbCr pair's last U byte in NV12); returns the byte
+// count to copy, or 0.
 size_t checkedSize(const CameraPlane& p, int cols, int rows, int rowStride, int pixelStride,
                    int extra) {
   if (p.data == nullptr || rowStride <= 0 || pixelStride <= 0) return 0;
+  // From a row's first sample to the last byte read in it.
+  const size_t rowBytes = static_cast<size_t>(cols - 1) * static_cast<size_t>(pixelStride) + 1 +
+                          static_cast<size_t>(extra);
   // A row must hold its samples, or rows would overlap.
-  if (static_cast<size_t>(rowStride) <
-      static_cast<size_t>(cols - 1) * static_cast<size_t>(pixelStride) + 1 + extra) {
-    return 0;
-  }
-  const size_t n = bytesNeeded(cols, rows, rowStride, pixelStride, extra);
+  if (static_cast<size_t>(rowStride) < rowBytes) return 0;
+  // The last row ends at its last sample, not at its stride.
+  const size_t n = static_cast<size_t>(rows - 1) * static_cast<size_t>(rowStride) + rowBytes;
   return n <= p.size ? n : 0;
 }
 
