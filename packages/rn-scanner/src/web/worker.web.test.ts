@@ -6,8 +6,9 @@ import type { DetectorModel, FrameResult } from '../types'
 import type { WorkerMessage, WorkerRequest } from './protocol'
 
 const released: string[] = []
+const ortEnv: { wasm: { numThreads?: number } } = { wasm: {} }
 mock.module('onnxruntime-web', () => ({
-  env: { wasm: {} },
+  env: ortEnv,
   Tensor: class {},
   InferenceSession: {
     // A model's bytes are its name (see `fetch` below).
@@ -59,7 +60,10 @@ const globals = {
   },
 }
 const saved = Object.fromEntries(
-  [...Object.keys(globals), 'onmessage'].map((k) => [k, Reflect.get(globalThis, k)]),
+  [...Object.keys(globals), 'onmessage', 'crossOriginIsolated', 'name'].map((k) => [
+    k,
+    Reflect.get(globalThis, k),
+  ]),
 )
 beforeAll(async () => {
   Object.assign(globalThis, globals)
@@ -71,11 +75,11 @@ afterAll(() => {
 
 const send = (request: WorkerRequest) =>
   (globalThis.onmessage as unknown as (e: { data: WorkerRequest }) => void)({ data: request })
-const configure = (id: number, name: string) =>
+const configure = (id: number, name: string, threads = 2) =>
   send({
     type: 'configure',
     id,
-    model: { outputName: name } as DetectorModel,
+    model: { outputName: name, threads } as DetectorModel,
     modelUrl: name,
     files: { coreWasm: 'core', ortWasm: 'ort' },
     fallback: undefined,
@@ -124,4 +128,23 @@ test("a detection's total counts from its start, with the waits and the reading"
   expect(copyMs).toBeGreaterThan(0.5)
   expect(totalMs).toBeGreaterThanOrEqual(100 + copyMs)
   expect(totalMs).toBeLessThan(1000)
+})
+
+test('the model runs on the threads asked for only on a cross-origin isolated page', async () => {
+  configure(8, 'd')
+  expect(await answer(8)).toMatchObject({ value: {} })
+  expect(ortEnv.wasm.numThreads).toBe(1)
+  Reflect.set(globalThis, 'crossOriginIsolated', true)
+  configure(9, 'e', 3)
+  expect(await answer(9)).toMatchObject({ value: {} })
+  expect(ortEnv.wasm.numThreads).toBe(3)
+})
+
+test("the script loaded as one of ONNX Runtime's threads leaves its onmessage alone", async () => {
+  const ofOnnxRuntime = () => {}
+  Object.assign(globalThis, { name: 'em-pthread-1', onmessage: ofOnnxRuntime })
+  // The query makes it another module: the script runs again, as in a thread's worker.
+  const script = './worker?thread'
+  await import(script)
+  expect(globalThis.onmessage).toBe(ofOnnxRuntime)
 })

@@ -144,6 +144,7 @@ returns `pause()` for a page the app takes itself, and `reset()` to re-arm.
 | `manifest`, `modelPath`               | required for the model                                            | The model's `manifest.json` and the path of its `.onnx` file (on the web, its URL)                          |
 | `provider`                            | `'model'`                                                         | `'apple-vision'`: Apple Vision instead of the model, iOS only; see [Apple Vision](#apple-vision-ios-opt-in) |
 | `coreML`                              | `false`                                                           | iOS only: runs the model with CoreML instead of on the CPU; see [CoreML](#coreml-ios-opt-in)                |
+| `threads`                             | `2`                                                               | Threads the model runs on; on the web more than one needs [two headers](#threads-on-the-web)                |
 | `source`                              | `'camera'`                                                        | `{ replay: images }`: still images instead of the camera, no permission (simulator, tests, demos)           |
 | `autoCapture`                         | `{ enabled: true, sensitivity: 0.7 }`                             | Sensitivity 0..1: the page must be held 2000 ms at 0, 600 ms at 1; `rearmAfterMs`: see above                |
 | `quality`                             | `'balanced'`                                                      | `'strict'`, `'permissive'`, or your own limits (`QualityThresholds`)                                        |
@@ -382,13 +383,36 @@ The API is the one of iOS and Android, with these differences:
   Runtime Web. A Content Security Policy must allow `worker-src blob:`. The detector resolves the
   model and WebAssembly URLs against the page before handing them to the worker, since a `blob:`
   worker has no base for relative URLs.
-- ONNX Runtime Web uses WebGPU when the browser has it, else WebAssembly. Its binary is 29.5 MB,
-  downloaded on first use.
+- ONNX Runtime Web uses WebGPU when the browser has it, else WebAssembly, which runs on one thread
+  unless the page is cross-origin isolated (below). Its binary is 29.5 MB, downloaded on first use.
 - `useDocumentDetector` returns `frameOutput` as a ref for a `<video>` that plays a camera stream;
   `DocumentScannerView` opens the camera itself (`getUserMedia`). The camera needs HTTPS or
   localhost.
 - `detectImage` and replay sources take an `ImageBitmap` or an `<img>`. Captured pages are JPEG
   object URLs (`blob:`); the photo is the camera frame on show, so `photoSize` is ignored.
+
+### Threads on the web
+
+On iOS and Android the model runs on two threads (`threads`, default 2). A browser allows that only
+on a cross-origin isolated page, one whose server sends these two headers with the HTML:
+
+```
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: credentialless
+```
+
+Nothing changes in the app: with them WebAssembly uses `threads`; without them, or in a browser that
+does not know them, it uses one, with the same corners. `crossOriginIsolated` in the browser's
+console says which. They change how the page treats other sites, so try the whole app with them:
+
+- With `credentialless`, images and scripts of other sites load, but are asked for without cookies.
+  Chrome 96 and Firefox 119 (desktop) know it; Safari and Firefox for Android do not, and stay on one
+  thread.
+- With `require-corp` instead, Safari 16.4, Firefox for Android and Chrome from 87 also use the
+  threads, but every image, script or font of another site is blocked unless that site allows it
+  (CORS or `Cross-Origin-Resource-Policy`).
+- With either, an `<iframe>` of another site is blocked unless that site sends the headers too, and a
+  window the page opens on another site (a login popup, for example) has no `window.opener`.
 
 ## Models
 

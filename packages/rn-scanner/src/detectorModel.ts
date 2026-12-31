@@ -43,8 +43,9 @@ export interface FallbackModel {
 /** Options of `loadDetector` and `useDocumentDetector`. */
 export interface DetectorOptions {
   /**
-   * Threads ONNX Runtime uses inside one operator (intra-op), at least 1. Default 2. On the web
-   * ONNX Runtime runs on one thread and this is ignored.
+   * Threads ONNX Runtime uses inside one operator (intra-op), at least 1. Default 2. On the web more
+   * than one needs a cross-origin isolated page (README, "Web"): without it the model runs on one,
+   * with the same corners. There the first model a detector loads sets it until `release()`.
    */
   readonly threads?: number
   /**

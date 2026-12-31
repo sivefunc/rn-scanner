@@ -125,7 +125,9 @@ Gotchas:
 - The web worker runs from a `blob:` URL, which is no base for relative URLs: the main thread
   resolves every URL the worker fetches (model, WebAssembly) against the page
   (`src/web/urls.ts`), and the worker sets ONNX Runtime's `env.wasm.wasmPaths` itself. A new file
-  the worker fetches goes the same way. The worker is prebuilt with Bun because Metro rejects ONNX
+  the worker fetches goes the same way. ONNX Runtime starts its threads from that same `blob:` URL, so
+  the whole script also runs in every thread (a worker named `em-pthread`): nothing at the top level
+  of `worker.ts` may touch `self.onmessage` there. The worker is prebuilt with Bun because Metro rejects ONNX
   Runtime Web's dynamic `import()`.
 - `./gradlew :app:assembleRelease` does not bundle the JavaScript again when only
   `packages/rn-scanner/src` changed (the task says UP-TO-DATE), and the APK keeps the old code:
