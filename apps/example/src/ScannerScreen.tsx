@@ -71,7 +71,13 @@ function Scanner({ modelPath }: { modelPath: string }) {
   // When the camera last started: the tab opened, or "Scan again".
   const opened = useRef(performance.now())
 
+  // The page shown last. The button during an automatic capture gets that capture's page, after
+  // `onCapture` did: it is not another one.
+  const last = useRef<Page | null>(null)
+
   const onPage = useCallback((p: Page, trigger: 'auto' | 'button') => {
+    if (p === last.current) return
+    last.current = p
     const now = performance.now()
     const captureMs = started.current === null ? null : now - started.current
     setMs(captureMs)

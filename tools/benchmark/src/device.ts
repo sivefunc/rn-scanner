@@ -126,7 +126,11 @@ async function cpuSeconds(pid: string): Promise<number | null> {
   }
 }
 
-/** CPU time each thread of process `pid` has used so far, in seconds, by thread id. */
+/**
+ * CPU time each thread of process `pid` has used so far, in seconds. The key is the thread's id with
+ * its start time (the 22nd field of its `stat`), because Linux gives the id of a thread that ended to
+ * a new one.
+ */
 async function threadSeconds(pid: string): Promise<Map<string, { name: string; usedS: number }>> {
   const all = await adb('shell', `cat /proc/${pid}/task/*/stat 2>/dev/null; true`)
   const threads = new Map<string, { name: string; usedS: number }>()
@@ -137,7 +141,8 @@ async function threadSeconds(pid: string): Promise<Map<string, { name: string; u
     const fields = line.slice(close + 2).split(' ')
     const usedS = (Number(fields[11]) + Number(fields[12])) / 100
     if (Number.isFinite(usedS)) {
-      threads.set(line.slice(0, open).trim(), { name: line.slice(open + 1, close), usedS })
+      const key = `${line.slice(0, open).trim()} ${fields[19]}`
+      threads.set(key, { name: line.slice(open + 1, close), usedS })
     }
   }
   return threads
@@ -336,14 +341,12 @@ function threadPercents(): Record<string, number> | null {
   const [first, last] = [during[0], during.at(-1)]
   if (pidChanged || !first || !last || !(last.atS > first.atS)) return null
   const byName = new Map<string, number>()
-  const lastS = new Map([...first.used].map(([tid, { usedS }]) => [tid, usedS]))
+  const lastS = new Map([...first.used].map(([key, { usedS }]) => [key, usedS]))
   for (const { used } of during.slice(1)) {
-    for (const [tid, { name, usedS }] of used) {
-      const had = lastS.get(tid) ?? 0
-      // Less than before: the id was given to a new thread.
-      const percent = (100 * (usedS < had ? usedS : usedS - had)) / (last.atS - first.atS)
+    for (const [key, { name, usedS }] of used) {
+      const percent = (100 * (usedS - (lastS.get(key) ?? 0))) / (last.atS - first.atS)
       byName.set(name, (byName.get(name) ?? 0) + percent)
-      lastS.set(tid, usedS)
+      lastS.set(key, usedS)
     }
   }
   const sorted = [...byName].sort((a, b) => b[1] - a[1])

@@ -151,12 +151,12 @@ function usePerfRun(
   const samples = useRef<PerfSample[]>([])
   const found = useRef(0)
   /**
-   * The result on its way to the screen: its steps so far, whether it found the page, and when its
-   * listener was done. One that React never drew is replaced by the next, and is not a sample.
+   * The result on its way to the screen, its steps so far, and when its listener was done. One that
+   * React never drew is replaced by the next, and is not a sample.
    */
   const pending = useRef<{
+    result: FrameResult
     steps: Omit<PerfSample, 'drawMs'>
-    found: boolean
     since: number
   } | null>(null)
   const [startedAt, setStartedAt] = useState<number | null>(null)
@@ -173,18 +173,18 @@ function usePerfRun(
       const since = performance.now()
       const steps = stepsOf(r.timings, r.frame.timestampMs, arrivedMs)
       pending.current = {
+        result: r,
         steps: { ...steps, decideMs: since - arrivedMs },
-        found: r.found,
         since,
       }
     })
   }, [detector])
-  // The commit that shows the result.
+  // The commit that shows the result. It can be of another one: an error, or the one before.
   useLayoutEffect(() => {
     const p = pending.current
-    if (!result || !p) return
+    if (!p || p.result !== result) return
     pending.current = null
-    if (p.found) found.current++
+    if (result.found) found.current++
     samples.current.push({ ...p.steps, drawMs: performance.now() - p.since })
   }, [result])
   useEffect(() => {
