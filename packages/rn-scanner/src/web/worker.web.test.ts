@@ -2,7 +2,7 @@
 // The worker's ordering: what a model that is still downloading may hold up. The core, the engine
 // and ONNX Runtime are fakes; their own tests run the real ones.
 import { afterAll, beforeAll, expect, mock, test } from 'bun:test'
-import type { DetectorModel } from '../types'
+import type { DetectorModel, FrameResult } from '../types'
 import type { WorkerMessage, WorkerRequest } from './protocol'
 
 const released: string[] = []
@@ -46,7 +46,15 @@ const globals = {
       : Promise.resolve(new Response(url)),
   OffscreenCanvas: class {
     getContext() {
-      return { clearRect() {}, drawImage() {}, getImageData: () => ({ data: [] }) }
+      return {
+        clearRect() {},
+        drawImage() {},
+        // Slow enough to show in `copyMs`.
+        getImageData() {
+          Bun.sleepSync(1)
+          return { data: [] }
+        },
+      }
     }
   },
 }
@@ -72,10 +80,12 @@ const configure = (id: number, name: string) =>
     files: { coreWasm: 'core', ortWasm: 'ort' },
     fallback: undefined,
   })
-const detect = (id: number) =>
+/** Asks for a detection that started `agoMs` ago. */
+const detect = (id: number, agoMs = 0) =>
   send({
     type: 'detect',
     id,
+    startedAt: performance.timeOrigin + performance.now() - agoMs,
     image: { width: 1, height: 1, close() {} } as unknown as ImageBitmap,
     crop: undefined,
   })
@@ -103,4 +113,15 @@ test('a model that never downloads holds up neither detection nor a later model'
   detect(5)
   expect(await answer(5)).toMatchObject({ value: { detectedBy: 'b' } })
   expect(released).toEqual(['a'])
+})
+
+test("a detection's total counts from its start, with the waits and the reading", async () => {
+  configure(6, 'c')
+  await answer(6)
+  detect(7, 100)
+  const reply = (await answer(7)) as { value: FrameResult }
+  const { copyMs, totalMs } = reply.value.timings
+  expect(copyMs).toBeGreaterThan(0.5)
+  expect(totalMs).toBeGreaterThanOrEqual(100 + copyMs)
+  expect(totalMs).toBeLessThan(1000)
 })

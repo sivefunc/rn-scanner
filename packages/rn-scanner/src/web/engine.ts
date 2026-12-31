@@ -7,6 +7,7 @@ import { createFallbackPolicy } from '../logic/fallback'
 import { EDGE_MARGIN } from '../logic/measure'
 import type {
   Detection,
+  DetectionTimings,
   DetectorModel,
   FrameInfo,
   InputTransform,
@@ -89,7 +90,15 @@ function boundingBox(quad: Quad): Rect {
   return { x: x0, y: y0, w: Math.max(...xs) - x0, h: Math.max(...ys) - y0 }
 }
 
-const NO_TIMINGS = { preprocessMs: 0, inferMs: 0, decodeMs: 0 }
+const NO_TIMINGS: DetectionTimings = {
+  startMs: 0,
+  copyMs: 0,
+  preprocessMs: 0,
+  inferMs: 0,
+  decodeMs: 0,
+  measureMs: 0,
+  totalMs: 0,
+}
 
 /** An error result, as the native detector's `failure`. */
 export function failure(error: string, frame: FrameInfo, timings = NO_TIMINGS): FrameResult {
@@ -211,8 +220,11 @@ export interface EngineFallback {
   readonly afterMisses: number
 }
 
-/** Time spent in each step, summed over the models that ran on one image. */
-type Timings = { preprocessMs: number; inferMs: number; decodeMs: number }
+/**
+ * Time spent in each step, summed over the models that ran on one image. The engine is handed
+ * pixels, so `startMs` and `copyMs` stay 0: the worker and the detector that started it know them.
+ */
+type Timings = { -readonly [K in keyof DetectionTimings]: DetectionTimings[K] }
 
 /** A model of an engine: what it expects, how to run it, and its input tensor's shape. */
 interface Pipe {
@@ -308,7 +320,13 @@ export function createEngine(
     cameraFrame: boolean,
   ): Promise<FrameResult> => {
     const { data, width, height } = image
-    const timings: Timings = { preprocessMs: 0, inferMs: 0, decodeMs: 0 }
+    const timings: Timings = { ...NO_TIMINGS }
+    const started = performance.now()
+    /** An error result with the time spent until now. */
+    const failed = (error: string) => {
+      timings.totalMs = performance.now() - started
+      return failure(error, frame, timings)
+    }
     // Camera frames go where the policy says; a still image starts with the main model. A failed
     // run of the main model leaves the policy as it was; a failed run of the fallback counts as a
     // miss, so the next frame goes back to the main model instead of to a fallback that may fail
@@ -317,7 +335,7 @@ export function createEngine(
     let d = await detectWith(byFallback && second ? second : main, image, bounds, crop, timings)
     if (typeof d === 'string') {
       if (byFallback) policy?.fallback(false)
-      return failure(d, frame, timings)
+      return failed(d)
     }
     if (byFallback) {
       policy?.fallback(d.found)
@@ -325,7 +343,7 @@ export function createEngine(
       // The fallback on the same image; its detection is the result.
       const other = await detectWith(second, image, bounds, crop, timings)
       if (cameraFrame) policy.fallback(typeof other !== 'string' && other.found)
-      if (typeof other === 'string') return failure(other, frame, timings)
+      if (typeof other === 'string') return failed(other)
       d = other
       byFallback = true
     }
@@ -333,6 +351,11 @@ export function createEngine(
     // The pixels the quality checks are about: the page when one was found, else what the user
     // sees.
     const region = d.found ? intersect(boundingBox(d.quad), bounds) : bounds
+    const measuring = performance.now()
+    const metrics = d.found ? core.measureQuad(d.quad, width / height, EDGE_MARGIN, bounds) : null
+    const photo = core.measureLuma(data, width, height, region)
+    timings.measureMs = performance.now() - measuring
+    timings.totalMs = performance.now() - started
     return {
       found: d.found,
       // Only a found quad is reported, as on native.
@@ -340,8 +363,8 @@ export function createEngine(
       confidence: d.confidence,
       peaks: [...d.peaks],
       timings,
-      metrics: d.found ? core.measureQuad(d.quad, width / height, EDGE_MARGIN, bounds) : null,
-      photo: core.measureLuma(data, width, height, region),
+      metrics,
+      photo,
       frame,
       fallback: byFallback,
     }
@@ -380,13 +403,20 @@ export function createEngine(
     },
 
     warpImage(image, quad, filter) {
+      const started = performance.now()
       const out = core.warpPerspective(image.data, image.width, image.height, quad)
       if (!out) throw new Error('the quad is not valid: it must be finite, convex and clockwise')
       // Opaque output, as on native: a saved JPEG has no alpha.
       for (let i = 3; i < out.data.length; i += 4) out.data[i] = 255
+      const warped = performance.now()
       core.enhance(out, filter)
       const buffer = out.data.buffer as ArrayBuffer
-      return { buffer, width: out.width, height: out.height }
+      const timings = {
+        copyMs: 0,
+        warpMs: warped - started,
+        filterMs: performance.now() - warped,
+      }
+      return { buffer, width: out.width, height: out.height, timings }
     },
   }
 }

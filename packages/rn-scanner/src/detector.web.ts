@@ -44,6 +44,14 @@ async function toBitmap(image: WebImage): Promise<ImageBitmap> {
 }
 
 /**
+ * `result` with the time its detection started. Set here: the worker's `performance.now()` counts
+ * from another origin than the page's.
+ */
+function withStart(result: FrameResult, startMs: number): FrameResult {
+  return { ...result, timings: { ...result.timings, startMs } }
+}
+
+/**
  * The web document detector. Create it with `useDocumentDetector()` for a camera, or
  * `loadDetector()`. Detections run one at a time in its worker, in the order they were asked
  * for. Use it from the main thread.
@@ -60,6 +68,8 @@ export class WebDocumentDetector {
   private worker: Worker | null = null
   private configured = false
   private frameInFlight = false
+  /** When the frame in flight was handed over: its result's `timings.startMs`. */
+  private frameStartMs = 0
   private nextId = 1
   private readonly pending = new Map<
     number,
@@ -133,23 +143,33 @@ export class WebDocumentDetector {
    *              metrics are measured against the whole image.
    */
   async detectImage(image: WebImage, crop?: Rect): Promise<FrameResult> {
+    // `configured` too: a worker that never loaded a model has no engine.
+    const worker = this.worker
+    if (!worker || !this.configured) {
+      return failure(NOT_LOADED, NO_FRAME)
+    }
+    const startMs = performance.now()
+    /** The error result of a detection that ended here, not in the worker. */
+    const failed = (error: string) => {
+      const result = failure(error, NO_FRAME)
+      const totalMs = performance.now() - startMs
+      return { ...result, timings: { ...result.timings, startMs, totalMs } }
+    }
     try {
-      // `configured` too: a worker that never loaded a model has no engine.
-      const worker = this.worker
-      if (!worker || !this.configured) {
-        return failure(NOT_LOADED, NO_FRAME)
-      }
       const bitmap = await toBitmap(image)
       // Released (or replaced) while the image was read: a request now would start a new worker.
       if (this.worker !== worker) {
         bitmap.close()
-        return failure(RELEASED, NO_FRAME)
+        return failed(RELEASED)
       }
-      return (await this.request({ type: 'detect', id: 0, image: bitmap, crop }, [
-        bitmap,
-      ])) as FrameResult
+      const startedAt = performance.timeOrigin + startMs
+      const result = (await this.request(
+        { type: 'detect', id: 0, image: bitmap, startedAt, crop },
+        [bitmap],
+      )) as FrameResult
+      return withStart(result, startMs)
     } catch (e) {
-      return failure(e instanceof Error ? e.message : String(e), NO_FRAME)
+      return failed(e instanceof Error ? e.message : String(e))
     }
   }
 
@@ -188,10 +208,12 @@ export class WebDocumentDetector {
       frame.close()
       return false
     }
+    this.frameStartMs = performance.now()
     const request: WorkerRequest = {
       type: 'frame',
       frame,
-      timestampMs: performance.now(),
+      timestampMs: this.frameStartMs,
+      startedAt: performance.timeOrigin + this.frameStartMs,
       visible: this.visible,
     }
     worker.postMessage(request, [frame])
@@ -268,7 +290,7 @@ export class WebDocumentDetector {
   private receive(message: WorkerMessage): void {
     if (message.type === 'frame') {
       this.frameInFlight = false
-      this.onResult?.(message.result)
+      this.onResult?.(withStart(message.result, this.frameStartMs))
       return
     }
     const call = this.pending.get(message.id)

@@ -1,7 +1,55 @@
 // What a capture produces and how it is configured, on every platform.
 
 import type { QuadSource, RedetectMode, Size } from './logic'
-import type { PageFilter, Quad } from './types'
+import type { DetectionTimings, PageFilter, Quad, WarpTimings } from './types'
+
+/**
+ * How long each step of a capture took, in milliseconds. The whole photo is saved while the page is
+ * straightened and saved, so the steps add up to more than `totalMs`.
+ */
+export interface CaptureTimings {
+  /** The camera taking the photo. 0 for `pageFromImage`, which is given an image. */
+  readonly photoMs: number
+  /** The photo decoded into an upright bitmap. 0 for `pageFromImage`. */
+  readonly decodeMs: number
+  /**
+   * Finding the page on the photo: the steps of every search added up (one, or two when the first
+   * finds nothing). Zeros with `redetect: 'off'`.
+   */
+  readonly find: DetectionTimings
+  /** Straightening the page: the steps of `warpImage`. */
+  readonly warp: WarpTimings
+  /** The whole photo encoded as JPEG and written to a file. */
+  readonly saveOriginalMs: number
+  /** The page encoded as JPEG and written to a file. */
+  readonly savePageMs: number
+  /** From the call to the finished page, waits included. */
+  readonly totalMs: number
+}
+
+/** The timings of no detection: what `addTimings` starts from. */
+export const NO_DETECTION: DetectionTimings = {
+  startMs: 0,
+  copyMs: 0,
+  preprocessMs: 0,
+  inferMs: 0,
+  decodeMs: 0,
+  measureMs: 0,
+  totalMs: 0,
+}
+
+/** Two detections, one after the other, added up; `startMs` is the first one's. */
+export function addTimings(a: DetectionTimings, b: DetectionTimings): DetectionTimings {
+  return {
+    startMs: a.startMs || b.startMs,
+    copyMs: a.copyMs + b.copyMs,
+    preprocessMs: a.preprocessMs + b.preprocessMs,
+    inferMs: a.inferMs + b.inferMs,
+    decodeMs: a.decodeMs + b.decodeMs,
+    measureMs: a.measureMs + b.measureMs,
+    totalMs: a.totalMs + b.totalMs,
+  }
+}
 
 /** A captured page. */
 export interface Page {
@@ -29,6 +77,8 @@ export interface Page {
    * mapped to the photo, or `none` (the whole photo: nothing found and nothing seen live).
    */
   readonly quadSource: QuadSource
+  /** How long each step of the capture took. */
+  readonly timings: CaptureTimings
 }
 
 /**

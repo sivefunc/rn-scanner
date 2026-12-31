@@ -52,20 +52,23 @@ std::shared_ptr<Promise<FrameResult>> HybridAppleVisionDetector::detectImage(
     const std::shared_ptr<margelo::nitro::image::HybridImageSpec>& image,
     const std::optional<Rect>& crop) {
   auto self = shared_cast<HybridAppleVisionDetector>();
-  return Promise<FrameResult>::async([self, image, crop] {
-    return stillResult([&]() -> FrameResult {
+  const auto called = Clock::now();
+  return Promise<FrameResult>::async([self, image, crop, called] {
+    return stillResult(called, [&]() -> FrameResult {
       const auto clamped = clampCrop(crop);
       if (const auto* error = std::get_if<std::string>(&clamped)) return failure(*error);
+      auto start = Clock::now();
       ImagePixels pixels;
       if (auto error = readPixels(*image, pixels)) return failure(std::move(*error));
+      const double copyMs = msSince(start);
       const ::rnscanner::ImageView& view = pixels.view;
 
       FrameResult result;
       result.frame = FrameInfo(view.width, view.height, 0, 0, false);
-      result.timings = DetectionTimings(0, 0, 0);
+      result.timings = startTimings(called, copyMs);
       // The pixels are taken as upright, as by DocumentDetector (warpImage reads the same ones).
       // Wrapping them for Vision is part of the request, so preprocessMs stays 0.
-      auto start = Clock::now();
+      start = Clock::now();
       ::rnscanner::VisionAnswer a;
       auto error = ::rnscanner::visionDetectStill(view, std::get<::rnscanner::Rect>(clamped), a);
       result.timings.inferMs = msSince(start);
@@ -78,10 +81,12 @@ std::shared_ptr<Promise<FrameResult>> HybridAppleVisionDetector::detectImage(
                                 static_cast<float>(view.width) / view.height, result);
       result.timings.decodeMs = msSince(start);
 
+      start = Clock::now();
       const std::vector<uint8_t> luma = lumaOf(view);
       measureDetection(found, a.quad, view.width, view.height, ::rnscanner::Rotation::R0,
                        kWholeImage, {luma.data(), view.width, 1}, ::rnscanner::LumaRange::Full,
                        result);
+      result.timings.measureMs = msSince(start);
       return result;
     });
   });
@@ -123,6 +128,7 @@ void HybridAppleVisionDetector::stopWorker() {
 }
 
 void HybridAppleVisionDetector::runWorker() {
+  nameThisThread("rnscanner");
   // Made on this thread and used only by it, for every frame.
   ::rnscanner::VisionFrameDetector vision;
   while (::rnscanner::FrameMailbox::Slot* slot = mailbox_.take()) {
@@ -137,7 +143,7 @@ void HybridAppleVisionDetector::runWorker() {
       }
       const ::rnscanner::AdaptedFrame& f = slot->frame;
       FrameResult& out = frameResult_;
-      out.timings = DetectionTimings(0, 0, 0);
+      out.timings = startTimings(slot->startedAt, slot->copyMs);
       out.frame = frameInfoOf(*slot);
       ::rnscanner::VisionAnswer a;
       double copyMs = 0, visionMs = 0;
@@ -145,17 +151,20 @@ void HybridAppleVisionDetector::runWorker() {
       if (auto error = vision.detect(f.image, f.rotation, a, copyMs, visionMs)) {
         setFailure(out, std::move(*error));
       } else {
-        const auto start = Clock::now();
+        auto start = Clock::now();
         const bool found =
             report(a, minConfidence_.load(),
                    static_cast<float>(out.frame.width) / static_cast<float>(out.frame.height), out);
         out.timings.decodeMs = msSince(start);
+        start = Clock::now();
         measureDetection(
             found, a.quad, f.image.width, f.image.height, f.rotation, visible, f.image.planes[0],
             slot->videoRange ? ::rnscanner::LumaRange::Video : ::rnscanner::LumaRange::Full, out);
+        out.timings.measureMs = msSince(start);
       }
       out.timings.preprocessMs = copyMs;
       out.timings.inferMs = visionMs;
+      out.timings.totalMs = msSince(slot->startedAt);
       analyzed = true;
     } catch (...) {
       // Nothing may escape a std::thread. An analysis that throws (an error result that cannot

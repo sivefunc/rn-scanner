@@ -167,8 +167,10 @@ std::shared_ptr<Promise<FrameResult>> HybridDocumentDetector::detectImage(
     const std::shared_ptr<margelo::nitro::image::HybridImageSpec>& image,
     const std::optional<Rect>& crop) {
   auto self = shared_cast<HybridDocumentDetector>();
-  return Promise<FrameResult>::async(
-      [self, image, crop] { return stillResult([&] { return self->detect(*image, crop); }); });
+  const auto start = Clock::now();
+  return Promise<FrameResult>::async([self, image, crop, start] {
+    return stillResult(start, [&] { return self->detect(*image, crop, start); });
+  });
 }
 
 std::shared_ptr<Promise<WarpedImage>> HybridDocumentDetector::warpImage(
@@ -231,6 +233,7 @@ void HybridDocumentDetector::stopWorker() {
 
 void HybridDocumentDetector::runWorker() {
   // A plain std::thread: never attached to the JVM, so the garbage collector never waits for it.
+  nameThisThread("rnscanner");
   while (::rnscanner::FrameMailbox::Slot* slot = mailbox_.take()) {
     std::shared_ptr<const std::function<void(const FrameResult&)>> onResult;
     bool analyzed = false;
@@ -244,8 +247,10 @@ void HybridDocumentDetector::runWorker() {
       const ::rnscanner::AdaptedFrame& f = slot->frame;
       const auto range =
           slot->videoRange ? ::rnscanner::LumaRange::Video : ::rnscanner::LumaRange::Full;
+      frameResult_.timings = startTimings(slot->startedAt, slot->copyMs);
       analyze({f.image, f.rotation, visible, f.image.planes[0], range}, frameResult_, true);
       frameResult_.frame = frameInfoOf(*slot);
+      frameResult_.timings.totalMs = msSince(slot->startedAt);
       analyzed = true;
     } catch (...) {
       // Nothing may escape a std::thread. An analysis that throws (an error result that cannot
@@ -292,7 +297,6 @@ std::optional<std::string> HybridDocumentDetector::run(Model& model, const Input
 }
 
 void HybridDocumentDetector::analyze(const Input& in, FrameResult& out, bool cameraFrame) {
-  out.timings = DetectionTimings(0, 0, 0);
   ::rnscanner::Detection d{};
   bool byFallback = false;
   {
@@ -323,21 +327,28 @@ void HybridDocumentDetector::analyze(const Input& in, FrameResult& out, bool cam
   out.peaks.resize(4);  // frames: within the capacity startWorker reserved, no allocation
   std::copy(d.peaks.begin(), d.peaks.end(), out.peaks.begin());
   // Only a found quad is reported; `peaks` still shows how close the model came.
+  const auto start = Clock::now();
   measureDetection(d.found, d.quad, in.image.width, in.image.height, in.rotation, in.bounds,
                    in.luma, in.range, out);
+  out.timings.measureMs += msSince(start);
   out.fallback = byFallback;
 }
 
 FrameResult HybridDocumentDetector::detect(margelo::nitro::image::HybridImageSpec& image,
-                                           const std::optional<Rect>& crop) {
+                                           const std::optional<Rect>& crop,
+                                           Clock::time_point start) {
   const auto fed = clampCrop(crop);
   if (const auto* error = std::get_if<std::string>(&fed)) return failure(*error);
+  FrameResult result;
+  auto step = Clock::now();
   ImagePixels pixels;
   if (auto error = readPixels(image, pixels)) return failure(std::move(*error));
+  result.timings = startTimings(start, msSince(step));
+  step = Clock::now();
   const ::rnscanner::ImageView& view = pixels.view;
   const std::vector<uint8_t> luma = lumaOf(view);
+  result.timings.measureMs = msSince(step);
 
-  FrameResult result;
   result.frame = FrameInfo(view.width, view.height, 0, 0, false);
   // The pixels are taken as upright (R0). Metrics and photometrics are about the whole image; the
   // model sees `fed`. preprocess reads the crop in place: no copy of the image.

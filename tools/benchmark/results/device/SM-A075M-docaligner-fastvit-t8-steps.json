@@ -1,0 +1,187 @@
+{
+  "device": {
+    "model": "SM-A075M",
+    "android": "16"
+  },
+  "package": "dev.rnscanner.example",
+  "provider": "docaligner-fastvit-t8",
+  "cameraMs": {
+    "p50": 136.5,
+    "p95": 145.2
+  },
+  "platform": "android",
+  "detectionsPerS": 6.61,
+  "foundShare": 1,
+  "copyMs": {
+    "p50": 1.37,
+    "p95": 2.01
+  },
+  "preprocessMs": {
+    "p50": 3.74,
+    "p95": 5.2
+  },
+  "inferMs": {
+    "p50": 106.74,
+    "p95": 126.59
+  },
+  "decodeMs": {
+    "p50": 0.12,
+    "p95": 0.15
+  },
+  "measureMs": {
+    "p50": 2.02,
+    "p95": 2.57
+  },
+  "waitMs": {
+    "p50": 0.2,
+    "p95": 0.5
+  },
+  "totalMs": {
+    "p50": 114.76,
+    "p95": 133.71
+  },
+  "deliverMs": {
+    "p50": 0.56,
+    "p95": 1
+  },
+  "decideMs": {
+    "p50": 0.25,
+    "p95": 0.7
+  },
+  "drawMs": {
+    "p50": 5.12,
+    "p95": 10.54
+  },
+  "cpuPercent": 164,
+  "cpuPercentByThread": {
+    "rnscanner": 70.6,
+    "nitro-thread-1": 57.2,
+    "scanner.example": 10.9,
+    "mqt_v_js": 5.5,
+    "RenderThread": 5.3,
+    "lo.camera.frame": 2.4,
+    "binder:12586_1": 1.9,
+    "mali-cmar-backe": 1.6,
+    "binder:12586_3": 1.5,
+    "binder:12586_2": 1.3,
+    "binder:12586_6": 1.2,
+    "CXCP-Camera-H": 0.9,
+    "CameraX-camerax": 0.9,
+    "binder:12586_4": 0.8,
+    "CameraDeviceExe": 0.5,
+    "other": 1.6
+  },
+  "memory": {
+    "source": "adb shell dumpsys meminfo, TOTAL PSS",
+    "everyS": 5,
+    "samples": 25,
+    "pssKb": {
+      "p50": 190339,
+      "max": 193163
+    },
+    "series": [
+      {
+        "tS": 0,
+        "pssKb": 182561
+      },
+      {
+        "tS": 6,
+        "pssKb": 180580
+      },
+      {
+        "tS": 11,
+        "pssKb": 182924
+      },
+      {
+        "tS": 17,
+        "pssKb": 183415
+      },
+      {
+        "tS": 22,
+        "pssKb": 184345
+      },
+      {
+        "tS": 27,
+        "pssKb": 186495
+      },
+      {
+        "tS": 33,
+        "pssKb": 187221
+      },
+      {
+        "tS": 38,
+        "pssKb": 188327
+      },
+      {
+        "tS": 44,
+        "pssKb": 189919
+      },
+      {
+        "tS": 49,
+        "pssKb": 190095
+      },
+      {
+        "tS": 55,
+        "pssKb": 191019
+      },
+      {
+        "tS": 60,
+        "pssKb": 190863
+      },
+      {
+        "tS": 65,
+        "pssKb": 191175
+      },
+      {
+        "tS": 71,
+        "pssKb": 191527
+      },
+      {
+        "tS": 76,
+        "pssKb": 192255
+      },
+      {
+        "tS": 82,
+        "pssKb": 192337
+      },
+      {
+        "tS": 87,
+        "pssKb": 192297
+      },
+      {
+        "tS": 92,
+        "pssKb": 193104
+      },
+      {
+        "tS": 98,
+        "pssKb": 190065
+      },
+      {
+        "tS": 103,
+        "pssKb": 192091
+      },
+      {
+        "tS": 109,
+        "pssKb": 190339
+      },
+      {
+        "tS": 114,
+        "pssKb": 190292
+      },
+      {
+        "tS": 119,
+        "pssKb": 191136
+      },
+      {
+        "tS": 125,
+        "pssKb": 193163
+      },
+      {
+        "tS": 130,
+        "pssKb": 191499
+      }
+    ]
+  },
+  "soak": null,
+  "date": "2026-12-30"
+}

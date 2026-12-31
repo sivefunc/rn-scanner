@@ -15,12 +15,12 @@ detection core is C++, shared across platforms and compiled to WebAssembly for t
 The same API on every platform: a ready-made scanner view, a headless hook, and still-image
 detection. Each platform runs the same C++ core and the same model by default.
 
-| Platform                       | Checked on                                                                                                                                                                                                                                 | Not checked yet                                                       |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| Android                        | Emulator (API 36, arm64). A budget Android phone: self-test equal to the reference, live outline on the page held upright and in landscape (5–6 detections a second), capture, 30 minutes of live camera without a crash (no page in view) | A page lying flat under the phone                                     |
-| iOS                            | Simulator: self-test equal to the reference, replay, capture                                                                                                                                                                               | A real iPhone: live camera frames, photo capture                      |
-| Web                            | Chromium: self-test equal to the reference (WebGPU), replay outline                                                                                                                                                                        | A webcam (Live camera and Scanner tabs), the WebAssembly-only backend |
-| Apple Vision provider (opt-in) | macOS's Vision framework (`bun run native:test`): still images, crops, camera frames in each orientation                                                                                                                                   | A real iPhone; the iOS simulator's Vision cannot be used (see below)  |
+| Platform                       | Checked on                                                                                                                                                                                                                                                                                        | Not checked yet                                                                   |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Android                        | Emulator (API 36, arm64). A budget Android phone: self-test equal to the reference, live outline on the page with the phone held upright, in landscape and flat over the page (5 to 6.6 detections a second), capture, 30 minutes of live camera without a crash, with a page in view and without | Other phones; that a page captured with the phone flat comes out the right way up |
+| iOS                            | Simulator: self-test equal to the reference, replay, capture                                                                                                                                                                                                                                      | A real iPhone: live camera frames, photo capture                                  |
+| Web                            | Chromium: self-test equal to the reference (WebGPU), replay outline                                                                                                                                                                                                                               | A webcam (Live camera and Scanner tabs), the WebAssembly-only backend             |
+| Apple Vision provider (opt-in) | macOS's Vision framework (`bun run native:test`): still images, crops, camera frames in each orientation                                                                                                                                                                                          | A real iPhone; the iOS simulator's Vision cannot be used (see below)              |
 
 "Self-test equal to the reference": the example app's Self-test tab runs the detector on a test
 photo and compares its corners with the ones the web pipeline gives on desktop (largest difference
@@ -349,8 +349,24 @@ export async function findPage(modelPath: string, photoPath: string) {
 ```
 
 `detectImage` never rejects for a missing page: `found` is false and `quad` null. `warpImage`
-returns `{ buffer, width, height }`; `pageFromImage` does the whole capture (search, warp, JPEG
+returns `{ buffer, width, height, timings }`; `pageFromImage` does the whole capture (search, warp, JPEG
 files) for an image that did not come from the camera.
+
+### Where the time goes
+
+Every result says how long each of its steps took, in milliseconds, on every platform:
+
+- `FrameResult.timings` (`DetectionTimings`): getting the pixels, preprocess, the model, decode, the
+  quality measurements, and the whole from start to result. What the total has over the steps is
+  waiting. `startMs` is on the clock of `performance.now()`, so a listener can also tell how long the
+  result took to reach JavaScript.
+- `Page.timings` (`CaptureTimings`): the photo, decoding it, finding the page on it, straightening it
+  and saving both files. The whole photo is saved while the page is straightened, so these add up to
+  more than `totalMs`.
+- `WarpedImage.timings` (`WarpTimings`): reading the image, the warp and the filter.
+
+Measured on a budget phone, step by step, also inside the model:
+[tools/benchmark/README.md](tools/benchmark/README.md), "Where the time goes".
 
 ## Web
 

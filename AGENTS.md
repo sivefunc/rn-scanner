@@ -69,8 +69,8 @@ changing it.
 ## Commands
 
 Bun 1.5.0 runs everything it can. Before pushing, run the checks for what you changed; CI runs all of
-them on the PR. Its `js`, `cpp` and `wasm` jobs run `fmt:check` and the rows below, except `native.ts`
-and `specs`:
+them on the PR. Its `js`, `cpp` and `wasm` jobs run `fmt:check` and the rows below, except `native.ts`,
+`profile.ts` and `specs`:
 
 | Command                                    | What it does                                                                                          |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
@@ -86,6 +86,7 @@ and `specs`:
 | `bun run model:fetch <model package>`      | Download the model from the manifest's `url`, check its sha256 (`bun run fetch` in a package does it) |
 | `bun run model:check <model package>`      | Whether a model package is ready for a PR: manifest, sha256, shapes, smoke and empty-scene checks     |
 | `bun tools/benchmark/src/native.ts ...`    | macOS: model files on the native ONNX Runtime, CPU against CoreML (tools/benchmark/README.md)         |
+| `bun tools/benchmark/src/profile.ts ...`   | Android phone over adb: the model's time operator by operator (tools/benchmark/README.md)             |
 | `bun run specs` (in `packages/rn-scanner`) | Regenerate Nitro's code in `nitrogen/generated` after a change to a `*.nitro.ts` spec                 |
 
 ### Example app and devices

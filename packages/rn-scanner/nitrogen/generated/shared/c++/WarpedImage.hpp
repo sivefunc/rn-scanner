@@ -28,9 +28,11 @@
 #error NitroModules cannot be found! Are you sure you installed NitroModules properly?
 #endif
 
-
+// Forward declaration of `WarpTimings` to properly resolve imports.
+namespace margelo::nitro::rnscanner { struct WarpTimings; }
 
 #include <NitroModules/ArrayBuffer.hpp>
+#include "WarpTimings.hpp"
 
 namespace margelo::nitro::rnscanner {
 
@@ -42,10 +44,11 @@ namespace margelo::nitro::rnscanner {
     std::shared_ptr<ArrayBuffer> buffer     SWIFT_PRIVATE;
     double width     SWIFT_PRIVATE;
     double height     SWIFT_PRIVATE;
+    WarpTimings timings     SWIFT_PRIVATE;
 
   public:
     WarpedImage() = default;
-    explicit WarpedImage(std::shared_ptr<ArrayBuffer> buffer, double width, double height): buffer(buffer), width(width), height(height) {}
+    explicit WarpedImage(std::shared_ptr<ArrayBuffer> buffer, double width, double height, WarpTimings timings): buffer(buffer), width(width), height(height), timings(timings) {}
 
   public:
     friend bool operator==(const WarpedImage& lhs, const WarpedImage& rhs) = default;
@@ -63,7 +66,8 @@ namespace margelo::nitro {
       return margelo::nitro::rnscanner::WarpedImage(
         JSIConverter<std::shared_ptr<ArrayBuffer>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "buffer"))),
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "width"))),
-        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "height")))
+        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "height"))),
+        JSIConverter<margelo::nitro::rnscanner::WarpTimings>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "timings")))
       );
     }
     static inline jsi::Value toJSI(jsi::Runtime& runtime, const margelo::nitro::rnscanner::WarpedImage& arg) {
@@ -71,6 +75,7 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "buffer"), JSIConverter<std::shared_ptr<ArrayBuffer>>::toJSI(runtime, arg.buffer));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "width"), JSIConverter<double>::toJSI(runtime, arg.width));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "height"), JSIConverter<double>::toJSI(runtime, arg.height));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "timings"), JSIConverter<margelo::nitro::rnscanner::WarpTimings>::toJSI(runtime, arg.timings));
       return obj;
     }
     static inline bool canConvert(jsi::Runtime& runtime, const jsi::Value& value) {
@@ -84,6 +89,7 @@ namespace margelo::nitro {
       if (!JSIConverter<std::shared_ptr<ArrayBuffer>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "buffer")))) return false;
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "width")))) return false;
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "height")))) return false;
+      if (!JSIConverter<margelo::nitro::rnscanner::WarpTimings>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "timings")))) return false;
       return true;
     }
   };

@@ -125,9 +125,12 @@ warp, enhance. Built three ways: into the RN module (Android CMake, iOS podspec)
 
 - `DocumentDetector` HybridObject: `enqueue(frame, options)`, `setOnResult(cb)`,
   `detectImage(image)`, `release()`. The frame worklet only calls `enqueue`: it copies planes into a
-  preallocated slot (sub-ms; pattern proven in a prototype), returns a boolean, and the caller
+  preallocated slot (1.4 ms on the budget phone; pattern proven in a prototype), returns a boolean, and the caller
   disposes the frame. A non-ART `std::thread` worker runs preprocess → ORT → decode →
   photometrics, and calls the result callback (Nitro async callback to the JS thread).
+- Every step is timed, always: the clock is read a few times per frame, which costs nothing next to
+  the model. Results carry the times (`DetectionTimings`, `WarpTimings`, `CaptureTimings`), with the
+  total, so time that no step explains shows as waiting.
 - All per-frame buffers (plane copies, input tensor, output tensors via ORT IoBinding) are
   allocated once per session and reused.
 - ORT: C++ API, CPU execution provider by default, graph optimization `all`, intra-op threads

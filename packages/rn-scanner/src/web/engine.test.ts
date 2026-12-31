@@ -103,6 +103,9 @@ describe.skipIf(missing.length > 0)('web detector pipeline', async () => {
     expect(r.metrics?.coverage).toBeCloseTo(0.192, 3)
     expect(r.metrics?.maxAngleDevDeg).toBeCloseTo(8.4, 1)
     expect(r.photo.sharpness).toBeGreaterThan(0)
+    const { preprocessMs, inferMs, decodeMs, measureMs, totalMs } = r.timings
+    expect(measureMs).toBeGreaterThan(0)
+    expect(totalMs).toBeGreaterThanOrEqual(preprocessMs + inferMs + decodeMs + measureMs - 0.1)
   })
 
   test('detectImage with a crop maps the corners back to the whole image', async () => {

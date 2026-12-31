@@ -1,0 +1,172 @@
+{
+  "device": {
+    "model": "SM-A075M",
+    "android": "16"
+  },
+  "provider": "docaligner-fastvit-t8",
+  "version": "2.0.0",
+  "runs": 50,
+  "gapMs": 100,
+  "inferMs": {
+    "p50": 82.3,
+    "p95": 83.67
+  },
+  "profiledP50": 88.73,
+  "kernelMs": 86.23,
+  "runMs": 88.81,
+  "byOperator": {
+    "Conv": {
+      "ms": 40.375,
+      "nodes": 58
+    },
+    "FusedConv": {
+      "ms": 23.488,
+      "nodes": 26
+    },
+    "Gelu": {
+      "ms": 13.539,
+      "nodes": 16
+    },
+    "Resize": {
+      "ms": 3.945,
+      "nodes": 10
+    },
+    "Mul": {
+      "ms": 2.166,
+      "nodes": 34
+    },
+    "Add": {
+      "ms": 1.505,
+      "nodes": 19
+    },
+    "Relu": {
+      "ms": 0.662,
+      "nodes": 15
+    },
+    "MaxPool": {
+      "ms": 0.552,
+      "nodes": 6
+    }
+  },
+  "byPart": {
+    "stages_2": {
+      "ms": 17.403,
+      "nodes": 23
+    },
+    "stages_0": {
+      "ms": 16.063,
+      "nodes": 10
+    },
+    "stages_1": {
+      "ms": 12.846,
+      "nodes": 13
+    },
+    "stem": {
+      "ms": 9.437,
+      "nodes": 6
+    },
+    "stages_3": {
+      "ms": 7.94,
+      "nodes": 13
+    },
+    "neck.0": {
+      "ms": 6.883,
+      "nodes": 50
+    },
+    "head": {
+      "ms": 6.783,
+      "nodes": 2
+    },
+    "neck.1": {
+      "ms": 5.11,
+      "nodes": 46
+    },
+    "neck.2": {
+      "ms": 3.766,
+      "nodes": 21
+    }
+  },
+  "slowest": {
+    "/heatmap_reg/heatmap_reg.1/Conv": {
+      "ms": 4.948,
+      "nodes": 1
+    },
+    "/backbone/backbone/stem_0/reparam_conv/Conv": {
+      "ms": 2.864,
+      "nodes": 1
+    },
+    "Gelu": {
+      "ms": 2.806,
+      "nodes": 1
+    },
+    "/backbone/backbone/stages_0/blocks/blocks.0/mlp/conv/conv/Conv": {
+      "ms": 2.152,
+      "nodes": 1
+    },
+    "/backbone/backbone/stages_0/blocks/blocks.1/mlp/conv/conv/Conv": {
+      "ms": 2.144,
+      "nodes": 1
+    },
+    "/backbone/backbone/stages_1/downsample/proj/proj.0/reparam_conv/Conv": {
+      "ms": 2.107,
+      "nodes": 1
+    },
+    "/backbone/backbone/stages_0/blocks/blocks.0/mlp/fc2/Conv": {
+      "ms": 1.968,
+      "nodes": 1
+    },
+    "Gelu_token_3": {
+      "ms": 1.948,
+      "nodes": 1
+    },
+    "Gelu_token_2": {
+      "ms": 1.941,
+      "nodes": 1
+    },
+    "/backbone/backbone/stages_0/blocks/blocks.1/mlp/fc2/Conv": {
+      "ms": 1.941,
+      "nodes": 1
+    },
+    "/heatmap_reg/heatmap_reg.0/Resize": {
+      "ms": 1.835,
+      "nodes": 1
+    },
+    "/backbone/backbone/stages_0/blocks/blocks.1/mlp/fc1/Conv": {
+      "ms": 1.736,
+      "nodes": 1
+    },
+    "/backbone/backbone/stages_0/blocks/blocks.0/mlp/fc1/Conv": {
+      "ms": 1.645,
+      "nodes": 1
+    },
+    "/backbone/backbone/stem_1/reparam_conv/Conv": {
+      "ms": 1.431,
+      "nodes": 1
+    },
+    "/backbone/backbone/stages_1/blocks/blocks.1/mlp/conv/conv/Conv": {
+      "ms": 1.321,
+      "nodes": 1
+    },
+    "/backbone/backbone/stages_1/blocks/blocks.0/mlp/conv/conv/Conv": {
+      "ms": 1.306,
+      "nodes": 1
+    },
+    "/backbone/backbone/stages_1/blocks/blocks.0/mlp/fc2/Conv": {
+      "ms": 1.302,
+      "nodes": 1
+    },
+    "/backbone/backbone/stages_1/blocks/blocks.1/mlp/fc2/Conv": {
+      "ms": 1.277,
+      "nodes": 1
+    },
+    "/neck/block.0/conv_up_3x3s.0/pointwise_conv/Conv": {
+      "ms": 1.252,
+      "nodes": 1
+    },
+    "/neck/block.2/conv_up_3x3s.0/pointwise_conv/Conv": {
+      "ms": 1.245,
+      "nodes": 1
+    }
+  },
+  "date": "2026-12-30"
+}

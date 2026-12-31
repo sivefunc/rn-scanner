@@ -71,16 +71,26 @@ function Scanner({ modelPath }: { modelPath: string }) {
   // When the camera last started: the tab opened, or "Scan again".
   const opened = useRef(performance.now())
 
-  const onPage = useCallback((p: Page) => {
+  // The page shown last. The button during an automatic capture gets that capture's page, after
+  // `onCapture` did: it is not another one.
+  const last = useRef<Page | null>(null)
+
+  const onPage = useCallback((p: Page, trigger: 'auto' | 'button') => {
+    if (p === last.current) return
+    last.current = p
     const now = performance.now()
     const captureMs = started.current === null ? null : now - started.current
     setMs(captureMs)
     // Read by tools/benchmark/src/captures.ts, release builds included (logcat, ReactNativeJS).
-    const line = { waitMs: now - opened.current, captureMs, quadSource: p.quadSource }
-    console.log(`RNSCANNER_CAPTURE ${JSON.stringify(line)}`)
+    const { quadSource, timings } = p
+    const line = { waitMs: now - opened.current, captureMs, trigger, quadSource, timings }
+    // Two decimals: the line stays well under logcat's limit of about 4 KB.
+    const round = (_: string, v: unknown) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v)
+    console.log(`RNSCANNER_CAPTURE ${JSON.stringify(line, round)}`)
     started.current = null
     setPage(p)
   }, [])
+  const onCapture = useCallback((p: Page) => onPage(p, 'auto'), [onPage])
   const onDetection = useCallback((s: ScannerState) => {
     if (s.autoCapture.state === 'capturing' && started.current === null) {
       started.current = performance.now()
@@ -93,7 +103,7 @@ function Scanner({ modelPath }: { modelPath: string }) {
   }, [])
   const captureNow = () => {
     started.current = performance.now()
-    scanner.current?.capture().then(onPage, onError)
+    scanner.current?.capture().then((p) => onPage(p, 'button'), onError)
   }
 
   return (
@@ -107,7 +117,7 @@ function Scanner({ modelPath }: { modelPath: string }) {
         isActive={page === null}
         overlay={OVERLAY}
         onDetection={onDetection}
-        onCapture={onPage}
+        onCapture={onCapture}
         onError={onError}
       />
       {page ? (

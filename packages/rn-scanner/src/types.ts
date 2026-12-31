@@ -135,14 +135,32 @@ export interface Photometrics {
   readonly sharpness: number
 }
 
-/** How long each step of one detection took, in milliseconds (steady clock). */
+/**
+ * How long each step of one detection took, in milliseconds (steady clock). What `totalMs` has over
+ * the sum of the steps is waiting: for the detector's thread, or for another detection.
+ */
 export interface DetectionTimings {
+  /**
+   * When it started, on the clock of `performance.now()`: the camera handed the frame over, or
+   * `detectImage` was called. `performance.now() - (startMs + totalMs)` in the result's listener is
+   * how long the result took to reach JavaScript. 0 for a result that never started.
+   */
+  readonly startMs: number
+  /**
+   * Getting the pixels: a camera frame's planes copied out of the camera's buffers (on the camera's
+   * thread, so the camera waits for it), or a still image's bitmap read into memory.
+   */
+  readonly copyMs: number
   /** Image to model input tensor (`preprocess` of the core). */
   readonly preprocessMs: number
   /** The ONNX Runtime run. */
   readonly inferMs: number
   /** The model's output to corners (`decodeHeatmaps` or `decodeCoords` of the core). */
   readonly decodeMs: number
+  /** Coverage, angles, brightness, glare and sharpness; for a still image also its luma. */
+  readonly measureMs: number
+  /** From `startMs` to the finished result, waits included. */
+  readonly totalMs: number
 }
 
 /** The result of one detection. */
@@ -223,6 +241,16 @@ export interface FrameResult extends DetectionResult {
  */
 export type PageFilter = 'color' | 'gray' | 'bw'
 
+/** How long each step of `warpImage` took, in milliseconds (steady clock). */
+export interface WarpTimings {
+  /** The image's bitmap read into memory. */
+  readonly copyMs: number
+  /** The page cut out and straightened. */
+  readonly warpMs: number
+  /** The `PageFilter`. */
+  readonly filterMs: number
+}
+
 /** A straightened page: 8-bit RGBA pixels, rows of `width * 4` bytes, no padding. */
 export interface WarpedImage {
   /** `width * height * 4` bytes, R, G, B, A in memory order; alpha is 255. */
@@ -231,6 +259,8 @@ export interface WarpedImage {
   readonly width: number
   /** Height in pixels. */
   readonly height: number
+  /** Time spent in each step. */
+  readonly timings: WarpTimings
 }
 
 /**
