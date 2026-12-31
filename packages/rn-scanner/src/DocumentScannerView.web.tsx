@@ -15,11 +15,13 @@ import {
   type ScannerViewBaseProps,
   type ScannerViewProps,
   toError,
+  useRefocus,
   useReplayScanner,
   useScannerCore,
   useViewSize,
 } from './scannerView'
 import { useDocumentDetector } from './useDocumentDetector.web'
+import { focusAgain } from './web/focus.web'
 import { videoSize } from './web/photo.web'
 
 export type { DocumentScannerViewRef } from './scannerView'
@@ -68,7 +70,7 @@ async function applyTorch(track: MediaStreamTrack, on: boolean): Promise<void> {
 
 /**
  * Plays the camera in `video` while `active`, asking for frames of `width` x `height`, and gives the size
- * they have once known. The torch
+ * they have once known. With `refocus` it focuses again as the camera opens. The torch
  * stays as asked for when the camera restarts, as on iOS and Android. Failures (no permission, no
  * camera, an insecure page, no torch, a camera that goes away) go to `onError`.
  */
@@ -76,12 +78,15 @@ function useCameraStream(
   video: HTMLVideoElement | null,
   active: boolean,
   { width, height }: Size,
+  refocus: boolean,
   onError: (error: Error) => void,
 ) {
   const [preview, setPreview] = useState<Size | undefined>(undefined)
   const track = useRef<MediaStreamTrack | null>(null)
   const latestOnError = useRef(onError)
   latestOnError.current = onError
+  const latestRefocus = useRef(refocus)
+  latestRefocus.current = refocus
   // What the app asked for: each start of the camera gives a new track, with its torch off.
   const torch = useRef(false)
   const updateTorch = useCallback((t: MediaStreamTrack) => {
@@ -121,6 +126,10 @@ function useCameraStream(
             if (!stopped) latestOnError.current(new Error('the camera stopped'))
           })
           if (t && torch.current) updateTorch(t)
+          // Now and then Chrome's autofocus settles wrong as the camera opens, and stays there: on a budget
+          // phone after 7 of 13 openings in one stretch, and after none of 39 later. The page may then be
+          // too blurred to be found, and `useRefocus` needs one.
+          if (t && latestRefocus.current) focusAgain(t).catch(() => {})
           video.srcObject = s
           video.play().catch(() => {})
         },
@@ -146,15 +155,23 @@ function useCameraStream(
     [updateTorch],
   )
 
-  return { preview, setTorch }
+  const focus = useCallback(async () => {
+    if (track.current) await focusAgain(track.current)
+  }, [])
+
+  return { preview, setTorch, focus }
 }
 
 function CameraScanner(props: ModelViewProps) {
-  const { isActive = true, onError, style, capture } = props
+  const { isActive = true, onError, style, capture, refocus = true } = props
   const { detector, frameOutput, result, error } = useDocumentDetector(props)
   const [video, setVideo] = useState<HTMLVideoElement | null>(null)
-  const { preview, setTorch } = useCameraStream(video, isActive, videoSize(capture), (e) =>
-    onError?.(e),
+  const { preview, setTorch, focus } = useCameraStream(
+    video,
+    isActive,
+    videoSize(capture),
+    refocus,
+    (e) => onError?.(e),
   )
   const videoRef = useCallback(
     (v: HTMLVideoElement | null) => {
@@ -181,6 +198,9 @@ function CameraScanner(props: ModelViewProps) {
     { detector, result, error, preview, takePage, setTorch },
     size,
   )
+  // The whole picture: a point of the browser's camera also moves its exposure, and white paper would
+  // darken the image.
+  useRefocus(state, refocus, focus)
 
   return (
     <View style={[containerStyle, style]} onLayout={onLayout}>

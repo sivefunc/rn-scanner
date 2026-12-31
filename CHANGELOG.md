@@ -32,6 +32,8 @@ The packages are not published to npm: install them from this repository at a re
   which is there at once, where taking a photo would stop the video (Chrome), and a photo of `photoSize`
   in Safari since 18.4; `'photo'` and `'video'` insist on one. Before, it was a frame of 1280x960
   (README, "The photo on the web").
+- **`refocus` works on the web** (Chrome): the view makes the camera focus again on a page that stays blurred,
+  and whenever the camera opens, which now and then leaves it out of focus.
 - **The web's live search and captures are quicker.** Pixels are read through the GPU, frames are looked at
   with their long side at 1280 pixels, and no frame is searched during a capture.
 - **A capture on the web reads the photo's pixels once,** for finding the page and for straightening it, instead

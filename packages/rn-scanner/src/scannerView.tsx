@@ -21,7 +21,7 @@ import {
 } from 'react-native'
 import { createCaptureRunner } from './captureRunner'
 import type { FallbackModel, WebFiles } from './detectorModel'
-import type { Size } from './logic'
+import { createRefocus, type Size } from './logic'
 import type { ModelManifest } from './manifest'
 import { Overlay, type OverlayStyle } from './Overlay'
 import type { CaptureOptions, CaptureSettings, Page } from './page'
@@ -120,10 +120,11 @@ export interface ScannerViewBaseProps<I> {
    */
   readonly autoCapture?: ScannerOptions['autoCapture']
   /**
-   * iOS and Android, default true: asks the camera to focus on the page when it is held still but
-   * stays blurred for 1.5 s, and again every 4 s until it is sharp. The camera's own autofocus can
-   * settle at a wrong distance and stay there, and a blurred page is never captured by itself.
-   * Ignored on the web, where the browser focuses.
+   * Default true: asks the camera to focus on the page when it is held still but stays blurred for
+   * 1.5 s, and again every 4 s until it is sharp. The camera's own autofocus can settle at a wrong
+   * distance and stay there, and a blurred page is never captured by itself. On the web also whenever
+   * the camera opens, since Chrome's may stay out of focus from the start; Safari and Firefox let no
+   * page focus the camera, and there it does nothing.
    */
   readonly refocus?: boolean
   /** Quality limits for `ready` (see `ScannerOptions.quality`). Default `'balanced'`. */
@@ -299,6 +300,34 @@ export function useScannerCore<I>(
   }, [failing])
 
   return state
+}
+
+/**
+ * Asks the camera to focus on the page when it stays blurred (see `createRefocus`), while `enabled`.
+ *
+ * @param focusAt Makes the camera focus at a point of the view. When it fails, or finds nothing, nothing
+ *                changes: it is asked again.
+ */
+export function useRefocus(
+  { failing, viewQuad }: ScannerState,
+  enabled: boolean,
+  focusAt: (x: number, y: number) => Promise<void>,
+) {
+  const refocus = useMemo(createRefocus, [])
+  const seen = useRef<ScannerState['failing'] | null>(null)
+  const latestFocusAt = useRef(focusAt)
+  latestFocusAt.current = focusAt
+  useEffect(() => {
+    // Every detection of a page brings a new array. After a missed one the scanner repeats the last
+    // state, array included: the page may be gone, so that neither asks nor counts as blurred.
+    if (failing === seen.current) return
+    seen.current = failing
+    if (!refocus.update(failing, performance.now()) || !enabled || !viewQuad) return
+    refocus.asked(performance.now())
+    const x = viewQuad.reduce((sum, p) => sum + p.x, 0) / 4
+    const y = viewQuad.reduce((sum, p) => sum + p.y, 0) / 4
+    latestFocusAt.current(x, y).catch(() => {})
+  }, [refocus, failing, viewQuad, enabled])
 }
 
 /**
