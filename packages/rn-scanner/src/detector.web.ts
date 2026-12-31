@@ -31,6 +31,13 @@ export type WebImage = ImageBitmap | HTMLImageElement
 /** The worker's script as an object URL, made once per page (see scripts/build-worker.ts). */
 let workerUrl: string | null = null
 
+/**
+ * `DetectorOptions.threads` on the web when the app does not set it. One, not two as on iOS and
+ * Android: on a budget phone with two fast cores a photo often took 1.3 s instead of 0.4 s. In such a
+ * run Chrome had one fast core and a slow one, and the thread on the slow one held the other back.
+ */
+export const WEB_DEFAULT_THREADS = 1
+
 const WHOLE: Rect = { x: 0, y: 0, w: 1, h: 1 }
 const NO_FRAME: FrameInfo = { width: 0, height: 0, timestampMs: 0, rotation: 0, mirrored: false }
 
@@ -317,7 +324,8 @@ export function createDocumentDetector(): WebDocumentDetector {
  *
  * @param manifest  The model's manifest; validated again with `parseManifest`.
  * @param modelPath URL of the model file.
- * @param options   `web` (required): the URLs of the WebAssembly files; an optional fallback model.
+ * @param options   `web` (required): the URLs of the WebAssembly files; threads and an optional
+ *                  fallback model (see `DetectorOptions`).
  * @throws ManifestError for an invalid manifest; rejects when a file cannot be loaded.
  */
 export async function loadDetector(
@@ -325,8 +333,9 @@ export async function loadDetector(
   modelPath: string,
   options: DetectorOptions = {},
 ): Promise<WebDocumentDetector> {
-  const model = detectorModel(manifest, options)
-  const fallback = detectorFallback(options.fallback, options)
+  const threads = options.threads ?? WEB_DEFAULT_THREADS
+  const model = detectorModel(manifest, { ...options, threads })
+  const fallback = detectorFallback(options.fallback, { ...options, threads })
   const detector = createDocumentDetector()
   try {
     await detector.configure(model, modelPath, options.web, fallback)

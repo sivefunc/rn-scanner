@@ -65,7 +65,7 @@ export interface ModelDetectorProps {
   readonly fallback?: FallbackModel
   /** iOS only, default false: runs the model with CoreML (see `DetectorOptions.coreML`). */
   readonly coreML?: boolean
-  /** Threads the model runs on, default 2 (see `DetectorOptions.threads`: the web needs two headers). */
+  /** Threads the model runs on: default 2, on the web 1 (see `DetectorOptions.threads`). */
   readonly threads?: number
 }
 

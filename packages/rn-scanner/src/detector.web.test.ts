@@ -2,6 +2,7 @@
 // The web detector's main-thread side against a fake worker: configure's ordering and what a
 // failed configure keeps, as native's HybridDocumentDetector (see its header).
 import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test'
+import { parseManifest } from './manifest'
 import type { DetectorModel } from './types'
 import type { WorkerRequest } from './web/protocol'
 
@@ -141,4 +142,25 @@ test('an image that cannot be read keeps when it started; one never tried has no
   expect(error).toBe('broken image')
   expect(timings.startMs).toBeGreaterThanOrEqual(asked)
   expect(timings.startMs + timings.totalMs).toBeLessThanOrEqual(performance.now())
+})
+
+test('the web runs the models on one thread unless the app asks for more', async () => {
+  const { loadDetector } = await import('./detector.web')
+  const file = new URL('../../models/docaligner-fastvit-t8/manifest.json', import.meta.url)
+  const manifest = parseManifest(await Bun.file(file).json())
+  const threadsSent = async (options: { threads?: number }) => {
+    const fallback = { manifest, modelPath: 'b.onnx' }
+    const loading = loadDetector(manifest, 'a.onnx', {
+      ...options,
+      web: FILES,
+      fallback,
+    })
+    const request = worker().sent[0]
+    if (request?.type !== 'configure') throw new Error('no configure was sent')
+    worker().reply(request.id, { coreVersion: '1', backend: 'wasm' })
+    await loading
+    return [request.model.threads, request.fallback?.model.threads]
+  }
+  expect(await threadsSent({})).toEqual([1, 1])
+  expect(await threadsSent({ threads: 2 })).toEqual([2, 2])
 })

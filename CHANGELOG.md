@@ -12,9 +12,9 @@ The packages are not published to npm: install them from this repository at a re
 
 ### Added
 
-- **Threads on the web.** On a cross-origin isolated page (two response headers, README, "Threads on
-  the web") the model's WebAssembly runs on `threads` threads, two by default as on iOS and Android;
-  on other pages it runs on one, as before. `DocumentScannerView` has the `threads` prop.
+- **Threads on the web, opt-in.** With `threads: 2` or more, on a cross-origin isolated page (two
+  response headers, README, "Threads on the web"), the model's WebAssembly runs on that many threads.
+  The default on the web is one, as before. `DocumentScannerView` has the `threads` prop.
 - **Timings of every step.** `DetectionTimings` also has the copy of the frame (`copyMs`), the quality
   measurements (`measureMs`), the total with its waits (`totalMs`) and the start on the clock of
   `performance.now()` (`startMs`). A captured `Page` says how long each step of the capture took
