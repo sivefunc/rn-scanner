@@ -370,9 +370,7 @@ The API is the one of iOS and Android, with these differences:
 - ONNX Runtime Web uses WebGPU when the browser has it, else WebAssembly, on one thread by default
   (below). Its binary is 29.5 MB, downloaded on first use. Serve it with the MIME type
   `application/wasm` and without `Cache-Control: no-store`: Chrome then also keeps the compiled code,
-  and the next visit starts sooner. On a budget Android phone, with the file already cached in both
-  cases, loading the detector took 1.4 and 1.6 s instead of 3.4 and 3.6 s on WebAssembly, and 2.2 s
-  instead of 4.0 s on WebGPU.
+  and the next visit loads the detector in about half the time ([measured on a budget phone](https://github.com/sivefunc/rn-scanner/pull/45)).
 - `useDocumentDetector` returns `frameOutput` as a ref for a `<video>` that plays a camera stream;
   `DocumentScannerView` opens the camera itself (`getUserMedia`). The camera needs HTTPS or
   localhost.
@@ -383,24 +381,22 @@ The API is the one of iOS and Android, with these differences:
 
 A capture takes a photo of `photoSize`, as on iOS and Android, with the browser's `takePhoto()`: Chrome
 and Samsung Internet on Android, and Safari since 18.4. Chrome on Android stops the video while it
-takes one. On a budget Android phone (SM-A075M) the photo is 1920x2560 and takes about 1.1 s, with the
-video stopped as long; the whole capture takes 2.1 to 3.7 s, against 0.95 s in the app.
+takes one: about a second on a budget phone, where a whole capture takes two to four times as long as in
+the app ([measurements](https://github.com/sivefunc/rn-scanner/pull/46)).
 
 Otherwise the photo is the frame the video showed at the capture: in a browser without `takePhoto()`
 (Firefox, older Safari), for which `DocumentScannerView` asks the camera for 1920x1440 instead of
-1280x960, and when the camera gives no photo in 10 seconds or one no larger than the frame (the console
-says so). With your own `<video>`, `capturePage` does the same with the frames you asked for.
-
-What the size is worth: 80 photos of printed A4 pages (SmartDoc 2015, challenge 2) read by Tesseract with
-at most 1 % of the letters wrong were 11 at 960x1280, 29 at 1440x1920 and 31 at 1944x2592.
+1280x960; when `photoSize` is no larger than the frame; and when the camera gives no photo in 10 seconds
+or one no larger than the frame (the console says so). With your own `<video>`, `capturePage` does the
+same with the frames you asked for.
 
 ### Threads on the web
 
 On iOS and Android the model runs on two threads; in the browser, on one, unless the app sets
 `threads`. More threads change nothing where the browser has WebGPU, which goes first. Without it,
-measure on the phones you care about: on a Mac two threads took half the time of one, but on a budget
-Android phone (SM-A075M, two fast cores and six slow ones) a photo took either half the time or three
-times as long. In a slow run Chrome was using one fast core and a slow one, and waited for the slow.
+measure on the phones you care about: on a budget phone with two fast cores and six slow ones a photo took
+either half the time or three times as long, when Chrome put one of the two threads on a slow core
+([measurements](https://github.com/sivefunc/rn-scanner/pull/44)).
 
 The browser allows it only on a cross-origin isolated page, one whose server sends these two headers
 with the HTML:
