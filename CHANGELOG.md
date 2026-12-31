@@ -28,6 +28,9 @@ The packages are not published to npm: install them from this repository at a re
 
 ### Changed
 
+- **The web takes a photo.** Where the browser can (Chrome on Android, Safari since 18.4), a capture is a
+  photo of `photoSize`, as on iOS and Android, instead of the video frame on show. Elsewhere
+  `DocumentScannerView` asks the camera for a larger video, 1920x1440 (README, "The photo on the web").
 - **The web detector starts sooner from the second visit on.** ONNX Runtime's WebAssembly is compiled
   from its URL, so Chrome keeps the compiled code (README, "Web"). A later `configure` of the same
   detector does not download or compile it again.

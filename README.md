@@ -179,7 +179,7 @@ A capture takes a photo, finds the page on it again, straightens it and saves bo
   and with no live quad takes the whole photo as the page. `Page.quadSource` says which one gave
   the corners.
 - `'whole-photo'` searches only the whole photo; `'off'` skips the search and uses the live quad.
-- On the web the photo is the camera frame on show, so `photoSize` is ignored.
+- On the web `photoSize` is used where the browser takes photos ([The photo on the web](#the-photo-on-the-web)).
 
 ### A fallback model (optional)
 
@@ -393,7 +393,21 @@ The API is the one of iOS and Android, with these differences:
   `DocumentScannerView` opens the camera itself (`getUserMedia`). The camera needs HTTPS or
   localhost.
 - `detectImage` and replay sources take an `ImageBitmap` or an `<img>`. Captured pages are JPEG
-  object URLs (`blob:`); the photo is the camera frame on show, so `photoSize` is ignored.
+  object URLs (`blob:`).
+
+### The photo on the web
+
+A capture takes a photo of `photoSize`, as on iOS and Android, with the browser's `takePhoto()`: Chrome
+and Samsung Internet on Android, and Safari since 18.4. Chrome on Android stops the video while it
+takes one.
+
+Otherwise the photo is the frame the video showed at the capture: in a browser without `takePhoto()`
+(Firefox, older Safari), for which `DocumentScannerView` asks the camera for 1920x1440 instead of
+1280x960, and when the camera gives no photo in 10 seconds or one no larger than the frame (the console
+says so). With your own `<video>`, `capturePage` does the same with the frames you asked for.
+
+What the size is worth: 80 photos of printed A4 pages (SmartDoc 2015, challenge 2) read by Tesseract with
+at most 1 % of the letters wrong were 11 at 960x1280, 29 at 1440x1920 and 31 at 1944x2592.
 
 ### Threads on the web
 

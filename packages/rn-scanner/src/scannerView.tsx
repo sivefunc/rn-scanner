@@ -255,6 +255,7 @@ export function useScannerCore<I>(
         return takePage({
           redetect: captureSettings?.redetect,
           margin: captureSettings?.margin,
+          photoSize: captureSettings?.photoSize,
           filter,
           detectorId,
           ...(fallbackDetectorId ? { fallbackDetectorId } : {}),
