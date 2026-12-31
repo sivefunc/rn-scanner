@@ -1,5 +1,5 @@
 // The sharpest recent view of the page. How sharp a page can look depends on what is on it: of 350 varied
-// pages in focus, 90 % measured between 450 and 6,600. So a fixed limit misses most blur, and a page is
+// photos of pages, 90 % measured between 450 and 6,600. So a fixed limit misses most blur, and a page is
 // also compared with itself. MakeACopy shows its user the same comparison (`FocusQualityMeter.java`,
 // halving in 10 s); refusing a capture for it is this library's own rule.
 
