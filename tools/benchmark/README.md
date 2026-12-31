@@ -53,10 +53,11 @@ set. Its results order the models in [docs/PROVIDERS.md](../../docs/PROVIDERS.md
   their id were looked at one by one, two that showed a document were left out, and 100 were kept.
 - **Why 350** real photos: with 10, two models 7 points apart come out in the right order about half of
   the time; with 350, almost always, and a score's margin is about 5 points.
-- **`pictures.csv`** has each picture's name, the bytes of its archive it is in, and its sha256, so only
-  those bytes are downloaded and a source that changes fails instead of giving another score. No
-  picture and no annotation is in this repository: some photos show other people's papers. Licenses
-  and links are in `src/sources.ts` and in the providers page.
+- **`pictures.csv`** has each picture's name, the bytes of its archive it is in, and its sha256 (for
+  SmartDoc also that of its corners and text), so only those bytes are downloaded and a source that
+  changes fails instead of giving another score. No picture and no annotation is in this repository:
+  some photos show other people's papers. Licenses and links are in `src/sources.ts` and in the
+  providers page.
   Papers to cite: RWMD-Extended (doi:10.21227/zfff-af08), MIDV-2020 (arXiv:2107.00396), SmartDoc 2015
   (below; challenge 2, doi:10.5281/zenodo.2572929), Open Images (arXiv:1811.00982).
 - **Downloads** go to `tools/benchmark/pictures/` (git-ignored) and stay there; `$RNSCANNER_BENCH_DIR`

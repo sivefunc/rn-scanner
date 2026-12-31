@@ -95,15 +95,21 @@ function fail(message: string): never {
   process.exit(2)
 }
 
-// Options of the other mode are refused: ignored, they would start a run nobody asked for.
-const others = args.dataset
-  ? { fetch: args.fetch, full: args.full, set: args.set.length > 0, jobs: args.jobs }
-  : { smartdoc: args.smartdoc, every: args.every, out: args.out }
-const misplaced = Object.entries(others).find(([, value]) => value)
-if (misplaced) fail(`--${misplaced[0]} does not go ${args.dataset ? 'with' : 'without'} --dataset`)
+// Options of the other mode are refused: ignored, they would start a run nobody asked for. An empty
+// value counts as given: it is what an unset shell variable leaves.
+const one = args.dataset !== undefined
+const others = one
+  ? (['fetch', 'full', 'set', 'jobs'] as const)
+  : (['smartdoc', 'every', 'out'] as const)
+const misplaced = others.find((name) => {
+  const value = args[name]
+  return Array.isArray(value) ? value.length > 0 : value !== undefined && value !== false
+})
+if (misplaced) fail(`--${misplaced} does not go ${one ? 'with' : 'without'} --dataset`)
+if (args.provider.includes('') || args.set.includes('')) fail('--provider and --set need a value')
 if (args.fetch && args.provider.length > 0) fail('--fetch downloads the pictures of every model')
 
-if (!args.dataset) {
+if (!one) {
   const jobs = args.jobs === undefined ? undefined : Number(args.jobs)
   if (jobs !== undefined && !(Number.isInteger(jobs) && jobs > 0)) fail('--jobs must be positive')
   try {
@@ -122,8 +128,9 @@ if (!args.dataset) {
     fail(e instanceof Error ? e.message : String(e))
   }
 }
-const [provider, second] = args.provider
-if (!provider || second || !args.out) fail('--dataset needs one --provider and --out')
+const [provider] = args.provider
+if (!provider || args.provider.length > 1 || !args.out)
+  fail('--dataset needs one --provider and --out')
 const every = Number(args.every ?? 1)
 if (!Number.isInteger(every) || every < 1) fail('--every must be a positive integer')
 

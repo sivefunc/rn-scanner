@@ -72,6 +72,11 @@ export interface Entry {
   readonly length: number
   /** Of the picture's file, unpacked; empty for a SmartDoc row outside the standard run. */
   readonly sha256: string
+  /**
+   * Of the corners and text kept with a SmartDoc picture; empty for a row outside the standard run and
+   * for the other sets, whose annotation files are in `ANNOTATIONS`.
+   */
+  readonly rowSha256: string
 }
 
 /** What is known about a picture. */
@@ -82,13 +87,20 @@ export interface Truth {
   readonly text: string | null
 }
 
-/** Parses `pictures.csv` (header `source,standard,name,offset,length,sha256`). */
+/** SmartDoc: pictures and annotations come as rows of a mirror, not as files of an archive. */
+const isRow = (source: string | undefined) =>
+  source === 'smartdoc15-ch1' || source === 'smartdoc15-ch2'
+const SHA256 = /^[0-9a-f]{64}$/
+const HEADER = 'source,standard,name,offset,length,sha256,rowSha256'
+
+/** Parses `pictures.csv` (its first line is `HEADER`). */
 export function parseEntries(csv: string): Entry[] {
   const [head, ...lines] = csv.trim().split('\n')
-  if (head !== 'source,standard,name,offset,length,sha256') throw new Error('pictures.csv: header')
+  if (head !== HEADER) throw new Error('pictures.csv: header')
   return lines.map((line, i) => {
-    const [source, standard, name, offset, length, sha256] = line.split(',')
-    if (!source || !(source in SOURCES) || !name || !/^[0-9a-f]{64}$/.test(sha256 ?? '')) {
+    const [source, standard, name, offset, length, sha256, rowSha256] = line.split(',')
+    const hashes = [sha256, ...(isRow(source) ? [rowSha256] : [])]
+    if (!source || !(source in SOURCES) || !name || !hashes.every((h) => SHA256.test(h ?? ''))) {
       throw new Error(`pictures.csv, line ${i + 2}: ${line}`)
     }
     return {
@@ -98,13 +110,14 @@ export function parseEntries(csv: string): Entry[] {
       offset: Number(offset),
       length: Number(length),
       sha256: sha256 as string,
+      rowSha256: rowSha256 ?? '',
     }
   })
 }
 
 /**
  * The pictures of the photo sets: those of `pictures.csv` and, with `full`, every row of SmartDoc.
- * Those rows are not in the file (33,159 lines more), so their pictures come without a checksum.
+ * Those rows are not in the file (33,159 lines more), so they come without checksums.
  */
 export function loadEntries(full: boolean): Entry[] {
   const listed = parseEntries(readFileSync(new URL('../pictures.csv', import.meta.url), 'utf8'))
@@ -113,7 +126,15 @@ export function loadEntries(full: boolean): Entry[] {
   const rest = (['smartdoc15-ch1', 'smartdoc15-ch2'] as const).flatMap((source) =>
     Array.from({ length: SOURCES[source].rows }, (_, row) => String(row))
       .filter((name) => !names.has(`${source}/${name}`))
-      .map((name) => ({ source, standard: false, name, offset: 0, length: 0, sha256: '' })),
+      .map((name) => ({
+        source,
+        standard: false,
+        name,
+        offset: 0,
+        length: 0,
+        sha256: '',
+        rowSha256: '',
+      })),
   )
   return [...listed, ...rest]
 }
@@ -268,15 +289,16 @@ const rowFile = (cache: string, e: Entry) => join(cache, e.source, 'rows', `${e.
 async function fetchPicture(cache: string, e: Entry): Promise<void> {
   const path = pictureFile(cache, e)
   const { url } = SOURCES[e.source]
-  const isRow = e.source === 'smartdoc15-ch1' || e.source === 'smartdoc15-ch2'
   let bytes: Uint8Array
-  if (isRow) {
+  if (isRow(e.source)) {
     // A row of the mirror's test part: the picture's address (signed, valid for a while) and the rest.
     const api = `https://datasets-server.huggingface.co/rows?dataset=${encodeURIComponent(url)}&config=default&split=test&offset=${e.name}&length=1`
     const { rows } = JSON.parse(new TextDecoder().decode(await download(api)))
     const { image, corners, text } = rows[0].row
     bytes = await download(image.src)
-    keep(rowFile(cache, e), JSON.stringify({ corners, text }))
+    const row = new TextEncoder().encode(JSON.stringify({ corners, text }))
+    check(`${e.source}/${e.name}: corners and text`, row, e.rowSha256)
+    keep(rowFile(cache, e), row)
   } else if (e.source === 'open-images') bytes = await download(url + e.name)
   else {
     bytes = await download(url, e.offset, e.length)
@@ -301,11 +323,11 @@ export async function fetchPictures(entries: readonly Entry[], cache: string): P
       check(`${source}/${name}`, bytes, hash)
       keep(path, bytes)
     }
-    const rows = source === 'smartdoc15-ch1' || source === 'smartdoc15-ch2'
+    const rows = isRow(source)
     const left = entries.filter(
       (e) =>
         e.source === source &&
-        !(have(pictureFile(cache, e), e.sha256) && (!rows || existsSync(rowFile(cache, e)))),
+        !(have(pictureFile(cache, e), e.sha256) && (!rows || have(rowFile(cache, e), e.rowSha256))),
     )
     if (left.length > 0)
       console.log(`${SOURCES[source].title}: ${left.length} pictures to download`)
