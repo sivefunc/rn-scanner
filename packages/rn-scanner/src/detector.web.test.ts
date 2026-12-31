@@ -41,9 +41,19 @@ class FakeWorker {
   }
 }
 
-const saved = { Worker: globalThis.Worker, location: globalThis.location }
+const saved = {
+  Worker: globalThis.Worker,
+  location: globalThis.location,
+  createImageBitmap: globalThis.createImageBitmap,
+}
 beforeAll(() => {
-  Object.assign(globalThis, { Worker: FakeWorker, location: { href: 'https://example.test/' } })
+  Object.assign(globalThis, {
+    Worker: FakeWorker,
+    location: { href: 'https://example.test/' },
+    createImageBitmap: async () => {
+      throw new Error('broken image')
+    },
+  })
 })
 afterAll(() => {
   Object.assign(globalThis, saved)
@@ -117,4 +127,18 @@ test('a frame the worker cannot be given does not count as in flight', async () 
   worker().refuses = false
   expect(d.busy).toBe(false)
   expect(d.enqueue(frame())).toBe(true)
+})
+
+test('an image that cannot be read keeps when it started; one never tried has no start', async () => {
+  const d = await detector()
+  const before = await d.detectImage(frame())
+  expect(before.timings.startMs).toBe(0)
+  const first = d.configure(MODEL, 'a.onnx', FILES)
+  worker().reply(worker().configureIds()[0] ?? 0, { coreVersion: '1', backend: 'wasm' })
+  await first
+  const asked = performance.now()
+  const { error, timings } = await d.detectImage(frame())
+  expect(error).toBe('broken image')
+  expect(timings.startMs).toBeGreaterThanOrEqual(asked)
+  expect(timings.startMs + timings.totalMs).toBeLessThanOrEqual(performance.now())
 })

@@ -143,18 +143,24 @@ export class WebDocumentDetector {
    *              metrics are measured against the whole image.
    */
   async detectImage(image: WebImage, crop?: Rect): Promise<FrameResult> {
+    // `configured` too: a worker that never loaded a model has no engine.
+    const worker = this.worker
+    if (!worker || !this.configured) {
+      return failure(NOT_LOADED, NO_FRAME)
+    }
+    const startMs = performance.now()
+    /** The error result of a detection that ended here, not in the worker. */
+    const failed = (error: string) => {
+      const result = failure(error, NO_FRAME)
+      const totalMs = performance.now() - startMs
+      return { ...result, timings: { ...result.timings, startMs, totalMs } }
+    }
     try {
-      // `configured` too: a worker that never loaded a model has no engine.
-      const worker = this.worker
-      if (!worker || !this.configured) {
-        return failure(NOT_LOADED, NO_FRAME)
-      }
-      const startMs = performance.now()
       const bitmap = await toBitmap(image)
       // Released (or replaced) while the image was read: a request now would start a new worker.
       if (this.worker !== worker) {
         bitmap.close()
-        return failure(RELEASED, NO_FRAME)
+        return failed(RELEASED)
       }
       const startedAt = performance.timeOrigin + startMs
       const result = (await this.request(
@@ -163,7 +169,7 @@ export class WebDocumentDetector {
       )) as FrameResult
       return withStart(result, startMs)
     } catch (e) {
-      return failure(e instanceof Error ? e.message : String(e), NO_FRAME)
+      return failed(e instanceof Error ? e.message : String(e))
     }
   }
 
