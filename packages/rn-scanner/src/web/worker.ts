@@ -87,6 +87,16 @@ async function fetchBytes(url: string, signal: AbortSignal): Promise<ArrayBuffer
   return response.arrayBuffer()
 }
 
+/**
+ * Threads for ONNX Runtime's WebAssembly: the `wanted` ones where the browser allows them, else one.
+ * They share memory, which needs a cross-origin isolated page (two response headers, see the README),
+ * and this worker has to start them: Safari isolates pages since 15.2 but lets a worker start others
+ * only since 16.4 (MDN).
+ */
+function wasmThreads(wanted: number): number {
+  return self.crossOriginIsolated && typeof Worker !== 'undefined' ? wanted : 1
+}
+
 /** A loaded model and the execution provider it runs on. */
 type Session = Awaited<ReturnType<typeof createSession>>
 
@@ -150,9 +160,8 @@ async function load(
   [ortWasm, coreWasm, modelBytes, fallbackBytes]: Downloads,
 ): Promise<Configured> {
   if (id !== newestConfigure) throw new Error(SUPERSEDED)
-  // One thread: more need SharedArrayBuffer (a cross-origin isolated page) and start workers
-  // from ONNX Runtime's own script URL, which this worker (a `blob:` URL) does not have.
-  ort.env.wasm.numThreads = 1
+  // Read once, when the first model starts ONNX Runtime: a later model in this worker keeps it.
+  ort.env.wasm.numThreads = wasmThreads(model.threads)
   ort.env.wasm.wasmBinary = ortWasm
   // Unused while `wasmBinary` is set; explicit so a path is never derived from this worker's own
   // `blob:` location.
@@ -296,8 +305,13 @@ function info(pixels: Pixels | null, timestampMs: number) {
   }
 }
 
-self.onmessage = (event: MessageEvent<WorkerRequest>) => {
-  const request = event.data
-  if (request.type === 'configure') void configure(request)
-  else void inTurn(() => handle(request))
+// ONNX Runtime starts each extra thread as a worker named `em-pthread` from its own script's URL.
+// Bundled here, that is this whole script: in a thread, `onmessage` is ONNX Runtime's, set by the
+// import above, and replacing it would leave the first model waiting for the thread forever.
+if (!self.name?.startsWith('em-pthread')) {
+  self.onmessage = (event: MessageEvent<WorkerRequest>) => {
+    const request = event.data
+    if (request.type === 'configure') void configure(request)
+    else void inTurn(() => handle(request))
+  }
 }
