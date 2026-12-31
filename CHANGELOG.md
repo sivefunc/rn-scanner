@@ -28,10 +28,12 @@ The packages are not published to npm: install them from this repository at a re
 
 ### Changed
 
-- **The web takes a photo.** Where the browser can (Chrome on Android, Safari since 18.4), a capture asks
-  the camera for a photo of `photoSize`, as on iOS and Android; the 1280x960 video frame on show, as
-  before, is used only when the photo fails or is no larger. In a browser that takes no photos
-  `DocumentScannerView` asks for a larger video, 1920x1440 (README, "The photo on the web").
+- **What a capture keeps on the web is a choice, `capture.webSource`.** By default a video frame of 1440x1920,
+  which is there at once, where taking a photo would stop the video (Chrome), and a photo of `photoSize`
+  in Safari since 18.4; `'photo'` and `'video'` insist on one. Before, it was a frame of 1280x960
+  (README, "The photo on the web").
+- **The web's live search and captures are quicker.** Pixels are read through the GPU, frames are looked at
+  with their long side at 1280 pixels, and no frame is searched during a capture.
 - **A capture on the web reads the photo's pixels once,** for finding the page and for straightening it, instead
   of once for each (`WebDocumentDetector.hold`).
 - **The web detector starts sooner from the second visit on.** ONNX Runtime's WebAssembly is compiled

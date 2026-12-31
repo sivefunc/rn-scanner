@@ -205,8 +205,12 @@ test('a held image is sent once, and again only when the call that carried it fa
     expect(await sent('broken')).toEqual([true, held.keep])
     expect(await sent(undefined)).toEqual([true, held.keep])
     expect(await sent(undefined)).toEqual([false, held.keep])
+    // Camera frames wait until it is dropped.
+    expect(d.busy).toBe(true)
+    expect(d.enqueue(frame())).toBe(false)
     d.drop(held)
     expect(worker().sent.at(-1)).toEqual({ type: 'forget', keep: held.keep })
+    expect(d.enqueue(frame())).toBe(true)
   } finally {
     Object.assign(globalThis, { createImageBitmap: saved })
   }

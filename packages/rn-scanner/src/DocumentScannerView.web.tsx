@@ -20,7 +20,7 @@ import {
   useViewSize,
 } from './scannerView'
 import { useDocumentDetector } from './useDocumentDetector.web'
-import { takesPhotos } from './web/photo.web'
+import { videoSize } from './web/photo.web'
 
 export type { DocumentScannerViewRef } from './scannerView'
 
@@ -35,15 +35,12 @@ type ModelViewProps = ScannerViewBaseProps<WebImage> & ModelDetectorProps
  * only one (laptops); 4:3 like the native frames. The browser picks the nearest
  * size the camera has; the frames it delivers are both the preview and what the detector sees.
  */
-const camera = (): MediaStreamConstraints => ({
+const camera = (width: number, height: number): MediaStreamConstraints => ({
   audio: false,
   video: {
     facingMode: { ideal: 'environment' },
-    // Where the browser takes no photo the frame is the photo, so it is asked larger: printed pages
-    // then read almost as well as from the photo, and each detection has more pixels to copy.
-    ...(takesPhotos()
-      ? { width: { ideal: 1280 }, height: { ideal: 960 } }
-      : { width: { ideal: 1920 }, height: { ideal: 1440 } }),
+    width: { ideal: width },
+    height: { ideal: height },
   },
 })
 
@@ -70,13 +67,15 @@ async function applyTorch(track: MediaStreamTrack, on: boolean): Promise<void> {
 }
 
 /**
- * Plays the camera in `video` while `active`, and gives the frame size once known. The torch
+ * Plays the camera in `video` while `active`, asking for frames of `width` x `height`, and gives the size
+ * they have once known. The torch
  * stays as asked for when the camera restarts, as on iOS and Android. Failures (no permission, no
  * camera, an insecure page, no torch, a camera that goes away) go to `onError`.
  */
 function useCameraStream(
   video: HTMLVideoElement | null,
   active: boolean,
+  { width, height }: Size,
   onError: (error: Error) => void,
 ) {
   const [preview, setPreview] = useState<Size | undefined>(undefined)
@@ -110,7 +109,7 @@ function useCameraStream(
     if (!navigator.mediaDevices) {
       latestOnError.current(new Error('the camera needs a secure page (HTTPS or localhost)'))
     } else {
-      navigator.mediaDevices.getUserMedia(camera()).then(
+      navigator.mediaDevices.getUserMedia(camera(width, height)).then(
         (s) => {
           if (stopped) return stop(s)
           stream = s
@@ -137,7 +136,7 @@ function useCameraStream(
       track.current = null
       video.srcObject = null
     }
-  }, [video, active, updateTorch])
+  }, [video, active, width, height, updateTorch])
 
   const setTorch = useCallback(
     (on: boolean) => {
@@ -151,10 +150,12 @@ function useCameraStream(
 }
 
 function CameraScanner(props: ModelViewProps) {
-  const { isActive = true, onError, style } = props
+  const { isActive = true, onError, style, capture } = props
   const { detector, frameOutput, result, error } = useDocumentDetector(props)
   const [video, setVideo] = useState<HTMLVideoElement | null>(null)
-  const { preview, setTorch } = useCameraStream(video, isActive, (e) => onError?.(e))
+  const { preview, setTorch } = useCameraStream(video, isActive, videoSize(capture), (e) =>
+    onError?.(e),
+  )
   const videoRef = useCallback(
     (v: HTMLVideoElement | null) => {
       setVideo(v)

@@ -4,7 +4,7 @@
 import type { WebDocumentDetector, WebImage } from './detector.web'
 import type { Size } from './logic'
 import { type CaptureOptions, type CaptureSettings, findPage, type Page } from './page'
-import { photoBeyond } from './web/photo.web'
+import { keepsFrame, photoBeyond } from './web/photo.web'
 
 export type { CaptureOptions, CaptureSettings, CaptureTimings, Page } from './page'
 
@@ -117,7 +117,8 @@ export async function capturePage(
     const stream = video.srcObject
     const track = stream instanceof MediaStream ? stream.getVideoTracks()[0] : undefined
     const size = photoResolution(options.photoSize)
-    const photo = track ? await photoBeyond(frame, track, size) : null
+    const photo =
+      track && !keepsFrame(frame, size, options) ? await photoBeyond(frame, track, size) : null
     // Without one, whatever it took to find out counts as the photo's time.
     const { photoMs, decodeMs } = photo ?? { photoMs: performance.now() - started, decodeMs: 0 }
     if (photo) image = photo.image

@@ -124,22 +124,22 @@ itself that long after each capture. An automatic capture that fails is reported
 and re-arms by itself. `capture()` works while paused. Without the view, `useDocumentScanner`
 returns `pause()` for a page the app takes itself, and `reset()` to re-arm.
 
-| Prop                                  | Default                                                           | What it does                                                                                                                   |
-| ------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `manifest`, `modelPath`               | required for the model                                            | The model's `manifest.json` and the path of its `.onnx` file (on the web, its URL)                                             |
-| `provider`                            | `'model'`                                                         | `'apple-vision'`: Apple Vision instead of the model, iOS only; see [Apple Vision](#apple-vision-ios-opt-in)                    |
-| `coreML`                              | `false`                                                           | iOS only: runs the model with CoreML instead of on the CPU; see [CoreML](#coreml-ios-opt-in)                                   |
-| `threads`                             | `2`, on the web `1`                                               | Threads the model runs on; for more than one on the web see [below](#threads-on-the-web)                                       |
-| `source`                              | `'camera'`                                                        | `{ replay: images }`: still images instead of the camera, no permission (simulator, tests, demos); headless: `useReplaySource` |
-| `autoCapture`                         | `{ enabled: true, sensitivity: 0.7 }`                             | Sensitivity 0..1: the page must be held 2000 ms at 0, 600 ms at 1; `rearmAfterMs`: see above                                   |
-| `quality`                             | `'balanced'`                                                      | `'strict'`, `'permissive'`, or your own limits (`QualityThresholds`)                                                           |
-| `refocus`                             | `true`                                                            | iOS and Android: asks the camera to focus on a page that is held still but stays blurred                                       |
-| `filter`                              | `'color'`                                                         | The look of the page: `'color'`, `'gray'`, `'bw'`                                                                              |
-| `capture`                             | `{ redetect: 'around-live', margin: 0.2, photoSize: 'document' }` | How a capture finds the page on the photo; see below                                                                           |
-| `overlay`, `renderOverlay`            | the built-in overlay                                              | Colors and guidance texts of the built-in overlay, or a function that draws your own                                           |
-| `onDetection`, `onCapture`, `onError` |                                                                   | Every scanner state; every auto-captured page; model, camera, torch and capture errors                                         |
-| `isActive`                            | `true`                                                            | `false` stops the camera, for example while the app shows a page                                                               |
-| `web`                                 |                                                                   | Web only, required there: the WebAssembly files' URLs                                                                          |
+| Prop                                  | Default                                                                              | What it does                                                                                                                   |
+| ------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `manifest`, `modelPath`               | required for the model                                                               | The model's `manifest.json` and the path of its `.onnx` file (on the web, its URL)                                             |
+| `provider`                            | `'model'`                                                                            | `'apple-vision'`: Apple Vision instead of the model, iOS only; see [Apple Vision](#apple-vision-ios-opt-in)                    |
+| `coreML`                              | `false`                                                                              | iOS only: runs the model with CoreML instead of on the CPU; see [CoreML](#coreml-ios-opt-in)                                   |
+| `threads`                             | `2`, on the web `1`                                                                  | Threads the model runs on; for more than one on the web see [below](#threads-on-the-web)                                       |
+| `source`                              | `'camera'`                                                                           | `{ replay: images }`: still images instead of the camera, no permission (simulator, tests, demos); headless: `useReplaySource` |
+| `autoCapture`                         | `{ enabled: true, sensitivity: 0.7 }`                                                | Sensitivity 0..1: the page must be held 2000 ms at 0, 600 ms at 1; `rearmAfterMs`: see above                                   |
+| `quality`                             | `'balanced'`                                                                         | `'strict'`, `'permissive'`, or your own limits (`QualityThresholds`)                                                           |
+| `refocus`                             | `true`                                                                               | iOS and Android: asks the camera to focus on a page that is held still but stays blurred                                       |
+| `filter`                              | `'color'`                                                                            | The look of the page: `'color'`, `'gray'`, `'bw'`                                                                              |
+| `capture`                             | `{ redetect: 'around-live', margin: 0.2, photoSize: 'document', webSource: 'auto' }` | How a capture finds the page on the photo; see below                                                                           |
+| `overlay`, `renderOverlay`            | the built-in overlay                                                                 | Colors and guidance texts of the built-in overlay, or a function that draws your own                                           |
+| `onDetection`, `onCapture`, `onError` |                                                                                      | Every scanner state; every auto-captured page; model, camera, torch and capture errors                                         |
+| `isActive`                            | `true`                                                                               | `false` stops the camera, for example while the app shows a page                                                               |
+| `web`                                 |                                                                                      | Web only, required there: the WebAssembly files' URLs                                                                          |
 
 The library has no texts of its own: `overlay.guidance` maps each guidance (`'partial'`,
 `'too-dark'`, `'hold-still'`, ...) to the app's words, as `apps/example/src/ScannerScreen.tsx`
@@ -155,6 +155,7 @@ A capture takes a photo, finds the page on it again, straightens it and saves bo
 | `redetect`  | `'around-live'`, `'whole-photo'`, `'off'`                  | `'around-live'` |
 | `margin`    | fraction of the live quad's box added on each side         | 0.2             |
 | `photoSize` | `'document'` (about 5 MP), `'max'`, or `{ width, height }` | `'document'`    |
+| `webSource` | on the web, `'auto'`, `'photo'` or `'video'`; see below    | `'auto'`        |
 
 - `'around-live'` runs the model on the live quad's bounding box plus the margin, cut from the
   photo. The model's input is 256x256: on a 12.5 MP photo from a budget phone the whole photo,
@@ -164,7 +165,8 @@ A capture takes a photo, finds the page on it again, straightens it and saves bo
   and with no live quad takes the whole photo as the page. `Page.quadSource` says which one gave
   the corners.
 - `'whole-photo'` searches only the whole photo; `'off'` skips the search and uses the live quad.
-- On the web `photoSize` is used where the browser takes photos ([The photo on the web](#the-photo-on-the-web)).
+- On the web a capture keeps a video frame or a photo, as `webSource` says ([The photo on the
+  web](#the-photo-on-the-web)).
 
 ### A fallback model (optional)
 
@@ -379,16 +381,28 @@ The API is the one of iOS and Android, with these differences:
 
 ### The photo on the web
 
-A capture takes a photo of `photoSize`, as on iOS and Android, with the browser's `takePhoto()`: Chrome
-and Samsung Internet on Android, and Safari since 18.4. Chrome on Android stops the video while it
-takes one: about a second on a budget phone, where a whole capture takes two to four times as long as in
-the app ([measurements](https://github.com/sivefunc/rn-scanner/pull/46)).
+On iOS and Android a capture takes a photo. In the browser that is not always best: Chrome on Android
+closes the video to take one, for about a second on a budget phone, while a frame of the video is there at
+once. `capture.webSource` says which one a capture keeps:
 
-Otherwise the photo is the frame the video showed at the capture: in a browser without `takePhoto()`
-(Firefox, older Safari), for which `DocumentScannerView` asks the camera for 1920x1440 instead of
-1280x960; when `photoSize` is no larger than the frame; and when the camera gives no photo in 10 seconds
-or one no larger than the frame (the console says so). With your own `<video>`, `capturePage` does the
-same with the frames you asked for.
+| `webSource`        | What is kept                                                                                               |
+| ------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `'auto'` (default) | The video frame on show when it is large enough, else a photo                                              |
+| `'photo'`          | A photo (`takePhoto()`: Chrome, Samsung Internet, Safari since 18.4), unless the frame is as large already |
+| `'video'`          | Always the video frame                                                                                     |
+
+- Large enough is 1440x1920 for the default `photoSize`, and `photoSize` itself for another one: with
+  `photoSize: 'max'` a capture is a photo. From 1440x1920 printed pages read nearly as well as from the
+  photo, and a capture took a budget phone less than half the time
+  ([measurements](https://github.com/sivefunc/rn-scanner/pull/52)).
+- `DocumentScannerView` asks the camera for the video that goes with the choice: 1920x1440 when a frame
+  will be kept, 1280x960 when a photo will. With `'video'` and a `photoSize` in pixels, that size. In a
+  test that kept frames of 2560x1920 one after another, the browser of a budget phone closed the page.
+- In Safari `'auto'` takes a photo: it adds the photo to the camera that is running. Not tried on an iPhone.
+- The live search looks at frames shrunk to 1280 pixels, so a larger video does not slow it down.
+- Without a photo (a browser that takes none, such as Firefox; a camera that gives none in 10 seconds, or one
+  no larger than the frame; the console says so) the frame is kept.
+- With your own `<video>`, `capturePage` follows the same rules with the frames you asked for.
 
 ### Threads on the web
 

@@ -110,9 +110,24 @@ export interface CaptureSettings {
    * `photoResolution(photoSize)` to VisionCamera's `usePhotoOutput`). `'document'` (default):
    * about 5 MP, plenty for a page and quicker to process; `'max'`: the largest 4:3 the camera
    * offers; or a size in pixels (portrait). The camera picks the nearest it supports. On the
-   * web `capturePage` uses it, where the browser takes photos (README, "Web").
+   * web see `webSource`.
    */
   readonly photoSize?: 'document' | 'max' | Size
+  /**
+   * Web only: what a capture keeps. Taking a photo stops the video of Chrome on Android for about a
+   * second; a frame of the video is there at once.
+   *
+   * - `'auto'` (default): the video frame on show when it is large enough, else a photo. For
+   *   `photoSize: 'document'` 1440x1920 is enough: a page reads nearly as well from it (README, "The
+   *   photo on the web"). For another `photoSize`, that size.
+   * - `'photo'`: a photo, unless the frame is already as large as `photoSize`.
+   * - `'video'`: always the frame.
+   *
+   * Without a photo from the browser or the camera, the frame is kept in any case.
+   * `DocumentScannerView` asks the camera for the video each choice needs; a `photoSize` in pixels with
+   * `'video'` is the size of that video.
+   */
+  readonly webSource?: 'auto' | 'photo' | 'video'
 }
 
 /** What `capturePage` needs besides the camera output and the detector. */

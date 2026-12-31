@@ -30,6 +30,12 @@ mock.module('./engine', () => ({
   failure: (error: string) => ({ found: false, error }),
   createEngine: (_core: unknown, model: DetectorModel) => ({
     detectImage: async () => ({ found: true, detectedBy: model.outputName }),
+    // The size it was given, to compare with the one the result tells.
+    detectFrame: async ({ width, height }: { width: number; height: number }) => ({
+      found: true,
+      lookedAt: [width, height],
+      frame: { width, height, rotation: 0 },
+    }),
   }),
 }))
 
@@ -163,6 +169,27 @@ test('an image sent with a number is read once, until it is forgotten', async ()
   send({ type: 'forget', keep: 1 })
   send({ ...request, id: 24, image: null })
   expect(await answer(24)).toMatchObject({ value: { found: false, error: expect.any(String) } })
+})
+
+test('a camera frame is looked at with its long side at 1280, and tells its own size', async () => {
+  configure(30, 'g')
+  await answer(30)
+  /** The result of a camera frame of this size. */
+  const look = async (displayWidth: number, displayHeight: number) => {
+    posted.length = 0
+    const frame = { displayWidth, displayHeight, close() {} } as unknown as VideoFrame
+    const visible = { x: 0, y: 0, w: 1, h: 1 }
+    send({ type: 'frame', frame, timestampMs: 0, startedAt: 0, visible })
+    await Bun.sleep(5)
+    return posted.find((m) => m.type === 'frame')?.result
+  }
+  expect(await look(1440, 1920)).toMatchObject({
+    lookedAt: [960, 1280],
+    frame: { width: 1440, height: 1920, rotation: 0 },
+  })
+  expect(await look(1920, 1080)).toMatchObject({ lookedAt: [1280, 720] })
+  // Never enlarged.
+  expect(await look(640, 480)).toMatchObject({ lookedAt: [640, 480] })
 })
 
 test('the model runs on the threads asked for only on a cross-origin isolated page', async () => {
