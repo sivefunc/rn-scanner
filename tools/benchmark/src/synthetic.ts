@@ -1,7 +1,8 @@
 // The benchmark's synthetic set: procedural scenes nobody trained on. Seeds 0..999 show one page
-// (A4, Letter, receipt or ID-1 card proportions, the `ink` layout) at a random size, turn and tilt
-// over a procedural background; seeds 1000..1199 show the background alone, for false positives.
-// 1080x1440, the 3:4 portrait camera frame. Deterministic: a seed always gives the same pixels.
+// (A4, Letter, receipt or ID-1 card proportions, with the document, receipt or card layout of
+// paper.ts) at a random size, turn and tilt over a procedural background; seeds 1000..1199 show the
+// background alone, for false positives. 1080x1440, the 3:4 portrait camera frame. Deterministic: a
+// seed always gives the same pixels.
 //
 // The look of a phone photo of paper: printed-like paper (paper.ts), a soft drop shadow around the
 // page, a light gradient and a vignette, sometimes a cast shadow (a phone or a hand), then the
@@ -29,16 +30,19 @@ export const PAGE_SEEDS = { first: 0, count: 1000 } as const
 /** Seeds of the scenes with no document. */
 export const EMPTY_SEEDS = { first: 1000, count: 200 } as const
 
-/** Page proportions, height over width: A4, US Letter, a till receipt, an ID-1 card. */
-export const ASPECTS = [PAGE_RATIO, 1.294, 3.0, 1.586] as const
-
-/** What each aspect prints. */
-const KIND_OF_ASPECT: ReadonlyMap<number, PageKind> = new Map([
+/**
+ * The page proportions, height over width (A4, US Letter, a till receipt, an ID-1 card), and what
+ * each prints.
+ */
+const PAGES: ReadonlyMap<number, PageKind> = new Map([
   [PAGE_RATIO, 'document'],
   [1.294, 'document'],
   [3.0, 'receipt'],
   [1.586, 'card'],
 ])
+
+/** Page proportions, height over width; a seed draws one by its index, so their order is fixed. */
+export const ASPECTS: readonly number[] = [...PAGES.keys()]
 
 const BACKGROUNDS: readonly BackgroundKind[] = ['noise', 'wood', 'checker', 'gradient']
 
@@ -78,7 +82,8 @@ export interface SceneParams {
 /**
  * A page's geometry chosen by the caller instead of drawn from the seed, for the `sizes` and `cut`
  * datasets (`sweeps.ts`). The rest of the scene (aspect, background, paper, light, camera) still
- * comes from the seed, so one seed at several placements is the same scene with the page moved.
+ * comes from the seed (its first draw, see `drawScene`), so one seed at several placements is the
+ * same scene with the page moved.
  */
 export interface Placement {
   /** Area of the page's quad over the frame's area, 0..1. */
@@ -105,7 +110,7 @@ export interface Scene {
 }
 
 /** mulberry32 (Tommy Ettinger, public domain): a 32-bit seeded generator, values 0..1. */
-export function mulberry32(seed: number): () => number {
+function mulberry32(seed: number): () => number {
   let a = seed >>> 0
   return () => {
     a = (a + 0x6d2b79f5) >>> 0
@@ -170,10 +175,11 @@ function projectPage(params: SceneParams, axisDeg: number): P2[] {
  * The light, the shadows and the camera come from a second generator of the seed (`look`), so the
  * page's geometry, the background and the exposure of a seed do not depend on them.
  *
- * With a `placement`, the page's coverage, turn, tilt and position are the placement's. The seed's
- * generators are drawn from exactly as without one, so the background, the paper and the camera
- * stay those of the seed; a page whose bounding box is wider or taller than the frame gives a null
- * quad instead of being drawn again.
+ * With a `placement`, the page's coverage, turn, tilt and position are the placement's, and the
+ * scene is the seed's first draw (sub-seed 0): the same at every placement, but not the background,
+ * aspect or exposure of the seed without one when that page had to be drawn again. The second
+ * generator's values (light, shadows, camera) are those of the seed either way. A page whose
+ * bounding box is wider or taller than the frame gives a null quad instead of being drawn again.
  *
  * @returns `rng` is the generator left where the drawing continues (the background's colors);
  *   `look` the second one, left where the paper, the layout and the shadows' shapes continue.
@@ -209,8 +215,8 @@ export function drawScene(
       }
       return { quad: null, params, rng, look }
     }
-    // Every value is drawn even when a placement replaces it, so the generator continues from the
-    // same state (the background's colors) with or without one.
+    // Every value is drawn even when a placement replaces it: skipping one would shift all that the
+    // generator gives afterwards, and so change the pixels of the `sizes` and `cut` scenes.
     const params: SceneParams = {
       aspect: pick(rng, ASPECTS),
       coverage: 0.08 + 0.84 * rng(),
@@ -235,18 +241,13 @@ export function drawScene(
     const roomX = WIDTH - (x1 - x0)
     const roomY = HEIGHT - (y1 - y0)
     const [rx, ry] = [rng(), rng()]
-    if (placement) {
-      if (roomX < 0 || roomY < 0) return { quad: null, params, rng, look }
-      const [tx, ty] = placedOffset(placement, x0, x1, y0, y1, roomX, roomY)
-      const quad = page.map((p) => ({
-        x: p.x * scale + tx,
-        y: p.y * scale + ty,
-      })) as unknown as Quad4
-      return { quad, params, rng, look }
+    if (roomX < 0 || roomY < 0) {
+      if (placement) return { quad: null, params, rng, look }
+      continue
     }
-    if (roomX < 0 || roomY < 0) continue
-    const tx = roomX * rx - x0
-    const ty = roomY * ry - y0
+    const [tx, ty] = placement
+      ? placedOffset(placement, x0, x1, y0, y1, roomX, roomY)
+      : [roomX * rx - x0, roomY * ry - y0]
     const quad = page.map((p) => ({ x: p.x * scale + tx, y: p.y * scale + ty })) as unknown as Quad4
     return { quad, params, rng, look }
   }
@@ -340,19 +341,9 @@ function boxBlur(img: Float32Array, w: number, h: number, r: number): void {
   pass(h, w, (x, y) => y * w + x)
 }
 
-/** Inverse homography of `quad` (pixels to the unit square), as its nine entries. */
+/** Inverse homography of `quad` (pixels to the unit square). */
 const toUnitSquare = (quad: readonly P2[]) =>
-  inverse(squareToQuad(quad.map((p) => [p.x, p.y]) as unknown as PxQuad)) as [
-    number,
-    number,
-    number,
-    number,
-    number,
-    number,
-    number,
-    number,
-    number,
-  ]
+  inverse(squareToQuad(quad.map((p) => [p.x, p.y]) as unknown as PxQuad))
 
 /** Width of the page's texture in texels: about one texel per pixel where the page is nearest. */
 function textureWidth(quad: Quad4, aspect: number): number {
@@ -492,7 +483,7 @@ export function renderScene(seed: number, kind: 'page' | 'empty', placement?: Pl
     const offset = (0.002 + 0.006 * look()) * diag
     const blur = 2 + (0.004 + 0.008 * look()) * diag
     dropShadow(img, quad, lx * offset, ly * offset, 0.3 * blur, blur, params.pageShadow)
-    const pageKind = KIND_OF_ASPECT.get(params.aspect) ?? 'document'
+    const pageKind = PAGES.get(params.aspect) as PageKind
     const tex = pageTexture(pageKind, params.aspect, textureWidth(quad, params.aspect), look)
     const [a, b, c, d, e, f, g, h, i] = toUnitSquare(quad)
     const xs = quad.map((p) => p.x)

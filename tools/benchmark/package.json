@@ -2,12 +2,9 @@
   "name": "rn-scanner-benchmark",
   "version": "0.0.0",
   "private": true,
-  "description": "Accuracy benchmark of rn-scanner's detector providers on SmartDoc 2015 and synthetic scenes.",
+  "description": "Accuracy benchmark of rn-scanner's detector providers on five public photo sets and a synthetic set.",
   "license": "MIT",
   "type": "module",
-  "scripts": {
-    "bench": "bun src/run.ts"
-  },
   "devDependencies": {
     "jpeg-js": "0.4.4",
     "onnxruntime-web": "1.31.1",

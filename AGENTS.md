@@ -70,7 +70,7 @@ changing it.
 
 Bun 1.5.0 runs everything it can. Before pushing, run the checks for what you changed; CI runs all of
 them on the PR. Its `js`, `cpp` and `wasm` jobs run `fmt:check` and the rows below, except `bench`, `native.ts`,
-`profile.ts` and `specs`:
+`profile.ts`, `specs` and `providers:report`, whose check is one of the tests:
 
 | Command                                    | What it does                                                                                          |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
@@ -125,13 +125,14 @@ Gotchas:
   dependency run `bunx expo prebuild --clean`, which deletes and regenerates both folders.
 - The web worker runs from a `blob:` URL, which is no base for relative URLs: the main thread
   resolves every URL the worker fetches (model, WebAssembly) against the page
-  (`src/web/urls.ts`), and the worker sets ONNX Runtime's `env.wasm.wasmPaths` itself. A new file
-  the worker fetches goes the same way. ONNX Runtime starts its threads from that same `blob:` URL, so
-  the whole script also runs in every thread (a worker named `em-pthread`): nothing at the top level
-  of `worker.ts` may touch `self.onmessage` there. ONNX Runtime has no way to take a compiled module, so
-  `src/web/ortWasm.ts` answers its `WebAssembly.instantiate` with one; check it on a version bump
-  (`e2e.test.ts` starts ONNX Runtime that way, with the build Bun loads, not the browser's). The worker is prebuilt with Bun because Metro rejects ONNX
-  Runtime Web's dynamic `import()`.
+  (`src/web/urls.ts`), and the worker fetches ONNX Runtime's `.wasm` itself, so ONNX Runtime never
+  resolves a path of its own. A new file the worker fetches goes the same way. ONNX Runtime starts
+  its threads from that same `blob:` URL, so the whole script also runs in every thread (a worker
+  named `em-pthread`): nothing at the top level of `worker.ts` may touch `self.onmessage` there.
+  ONNX Runtime has no way to take a compiled module, so `src/web/ortWasm.ts` answers its
+  `WebAssembly.instantiate` with one; check it on a version bump (`e2e.test.ts` starts ONNX Runtime
+  that way, with the build Bun loads, not the browser's). The worker is prebuilt with Bun because
+  Metro rejects ONNX Runtime Web's dynamic `import()`.
 - `./gradlew :app:assembleRelease` does not bundle the JavaScript again when only
   `packages/rn-scanner/src` changed (the task says UP-TO-DATE), and the APK keeps the old code:
   force it with `./gradlew :app:createBundleReleaseJsAndAssets --rerun :app:assembleRelease`.
@@ -179,23 +180,13 @@ Gotchas:
   release archive. The apps use Microsoft's builds as published (maintainer decision, 2026-12-14): a
   CPU-only build of our own from that source is less than half the size on Android, but would have to
   be hosted, trusted by the library's users and rebuilt for every version.
-  Both native builds contain Microsoft's 1DS telemetry client (endpoint
-  `mobile.events.data.microsoft.com`). By default `OrtSession` sets `ORT_DISABLE_TELEMETRY=1` before
-  the first `Ort::Env` (creating it already uploads a `ProcessInfo` event, seen on the iOS
-  simulator; `DisableTelemetryEvents` alone comes too late) and also calls `DisableTelemetryEvents`.
-  The Android AAR also declares a telemetry provider; the library's
-  `android/src/main/AndroidManifest.xml` removes it. An app can turn ONNX Runtime's telemetry back
-  on only at build time: `RnScanner_enableOrtTelemetry=true` in its `gradle.properties` (Android) or
-  `$RnScannerEnableOrtTelemetry = true` in its Podfile (iOS). Then the C++ is compiled with
-  `RNSCANNER_ORT_TELEMETRY` (CMake option on Android, `GCC_PREPROCESSOR_DEFINITIONS` from the
-  podspec on iOS), which drops both calls, and Gradle uses
-  `android/src/ortTelemetry/AndroidManifest.xml`, which keeps the provider. Keep the two platforms'
-  switches with the same meaning and the README's table in sync. On the Android emulator
-  (2026-11-30) nothing reached Microsoft in either setting: with the switch on, the 1.31.1 provider
-  fails to start (`UnsatisfiedLinkError`: the native `HttpClient.isDeviceIdCollectionEnabled` is
-  missing from `libonnxruntime.so`). The AAR's INTERNET and ACCESS_NETWORK_STATE stay (React Native
-  apps have them by default). The iOS static library needs CoreML, sqlite3 and zlib from the system
-  (podspec). Recheck all of this on a version bump.
+  Both native builds contain Microsoft's 1DS telemetry client, which the library turns off by default
+  (README, "ONNX Runtime telemetry"): `OrtSession` sets `ORT_DISABLE_TELEMETRY=1` before the first
+  `Ort::Env` (`DisableTelemetryEvents` alone comes too late), and the library's Android manifest
+  removes the AAR's telemetry provider. Keep the two build switches that turn it on
+  (`RnScanner_enableOrtTelemetry`, `$RnScannerEnableOrtTelemetry`) with the same meaning and in step
+  with the README's table. Recheck all of this on a version bump, and the system libraries the iOS
+  static library needs (podspec).
 - **Expo decides the native versions.** React Native, React, `react-native-worklets`,
   `react-native-svg`, `react-native-web` and TypeScript stay at what the installed Expo SDK expects,
   even when npm has newer ones: `bunx expo install --check` in `apps/example` says which.

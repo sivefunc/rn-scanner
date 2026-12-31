@@ -14,7 +14,6 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { gzipSync } from 'node:zlib'
-import jpeg from 'jpeg-js'
 import {
   aggregate,
   aggregateGroups,
@@ -24,7 +23,7 @@ import {
   jaccardSmartDoc,
   type Quad4,
 } from './metrics'
-import { createBenchPipeline, type Pixels, RUNTIME } from './pipeline'
+import { createBenchPipeline, modelFiles, type Pixels, readJpeg, RUNTIME } from './pipeline'
 import { loadSmartDoc } from './smartdoc'
 import { fetchStandard, runStandard } from './standard'
 import { cutFrames, renderSweepFrame, sizesFrames, visibleShare } from './sweeps'
@@ -134,23 +133,8 @@ if (!provider || args.provider.length > 1 || !args.out)
 const every = Number(args.every ?? 1)
 if (!Number.isInteger(every) || every < 1) fail('--every must be a positive integer')
 
-const providerDir = resolve(provider)
-const manifestPath = join(providerDir, 'manifest.json')
-const { file } = (await Bun.file(manifestPath).json()) as { file: string }
-const pipeline = await createBenchPipeline(manifestPath, join(providerDir, file))
+const pipeline = await createBenchPipeline(...modelFiles(resolve(provider)))
 const { manifest } = pipeline
-
-async function readJpeg(path: string): Promise<Pixels> {
-  const img = jpeg.decode(await Bun.file(path).bytes(), {
-    useTArray: true,
-    formatAsRGBA: true,
-  })
-  return {
-    data: new Uint8ClampedArray(img.data.buffer, img.data.byteOffset, img.data.length),
-    width: img.width,
-    height: img.height,
-  }
-}
 
 let dataset: BenchSummary['dataset']
 const frames: BenchFrame[] = []
@@ -158,7 +142,7 @@ switch (args.dataset) {
   case 'smartdoc': {
     if (!args.smartdoc) fail('--dataset smartdoc needs --smartdoc <dir>')
     dataset = 'smartdoc15-ch1'
-    for await (const f of loadSmartDoc(resolve(args.smartdoc), every)) {
+    for (const f of loadSmartDoc(resolve(args.smartdoc), every)) {
       frames.push({ ...f, group: '', visible: null, pixels: () => readJpeg(f.path) })
     }
     break
@@ -318,9 +302,7 @@ const summary: BenchSummary = {
 // A run with failed frames counts them as misses: its summary is printed, but the committed one
 // is left as it was. The per-frame CSV above is kept for the diagnosis.
 if (errors === 0) {
-  const resultsDir = new URL('../results/', import.meta.url)
-  mkdirSync(resultsDir, { recursive: true })
-  const summaryPath = new URL(`${manifest.id}-${dataset}.json`, resultsDir)
+  const summaryPath = new URL(`../results/${manifest.id}-${dataset}.json`, import.meta.url)
   writeFileSync(summaryPath, `${JSON.stringify(summary, null, 2)}\n`)
 }
 

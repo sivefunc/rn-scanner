@@ -90,7 +90,7 @@ export function parseMetadata(csv: string, dir: string, every: number): SmartDoc
  * The frames of the SmartDoc copy in `dir`, in the order of its metadata (background, document,
  * frame index), subsampled with `every` as in `parseMetadata`.
  */
-export async function* loadSmartDoc(dir: string, every: number): AsyncIterable<SmartDocFrame> {
+export function loadSmartDoc(dir: string, every: number): SmartDocFrame[] {
   const csv = gunzipSync(readFileSync(join(dir, 'metadata.csv.gz'))).toString('utf8')
-  yield* parseMetadata(csv, dir, every)
+  return parseMetadata(csv, dir, every)
 }

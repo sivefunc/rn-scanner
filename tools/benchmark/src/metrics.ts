@@ -61,7 +61,7 @@ export function homography(from: Quad4, to: Quad4): Mat3 {
 const divisor = (h: Mat3, p: Pt) => h[6] * p.x + h[7] * p.y + h[8]
 
 /** `p` mapped by `h`. */
-export function applyH(h: Mat3, p: Pt): Pt {
+function applyH(h: Mat3, p: Pt): Pt {
   const w = divisor(h, p)
   return { x: (h[0] * p.x + h[1] * p.y + h[2]) / w, y: (h[3] * p.x + h[4] * p.y + h[5]) / w }
 }
@@ -137,8 +137,8 @@ export function jaccardSmartDoc(pred: Quad4 | null, gt: Quad4, docW: number, doc
   const origin = gt[0]
   const shift = (p: Pt): Pt => ({ x: p.x - origin.x, y: p.y - origin.y })
   const h = homography(gt.map(shift) as unknown as Quad4, target)
-  const sign = Math.sign(divisor(h, shift(gt[0])))
-  if (pred.some((p) => !(Math.sign(divisor(h, shift(p))) === sign))) return 0
+  // The annotated TL is the origin, where the divisor is h22 = 1: the near side is the positive one.
+  if (pred.some((p) => !(divisor(h, shift(p)) > 0))) return 0
   const mapped = pred.map((p) => applyH(h, shift(p)))
   const inter = polygonArea(clipConvex(mapped, target))
   const union = polygonArea(mapped) + docW * docH - inter
@@ -234,14 +234,18 @@ export interface Aggregate {
   falsePositiveRate: number | null
 }
 
-/** Percentile `p` (0..100) of `values`, linear between the closest ranks; NaN when empty. */
+/**
+ * Percentile `p` (0..100) of `values`, linear between the closest ranks; NaN when empty.
+ * `Infinity` is a value like any other (`model:check` counts a missed page as it).
+ */
 export function percentile(values: readonly number[], p: number): number {
   if (values.length === 0) return Number.NaN
   const sorted = [...values].sort((a, b) => a - b)
   const rank = (p / 100) * (sorted.length - 1)
   const lo = sorted[Math.floor(rank)] ?? Number.NaN
   const hi = sorted[Math.ceil(rank)] ?? Number.NaN
-  return lo + (hi - lo) * (rank - Math.floor(rank))
+  // Equal ranks as they are: between two infinities the difference would be NaN.
+  return lo === hi ? lo : lo + (hi - lo) * (rank - Math.floor(rank))
 }
 
 /** Aggregates the per-frame scores of a run. */

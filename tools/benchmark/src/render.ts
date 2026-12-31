@@ -4,6 +4,8 @@
 // Deterministic, no dependency. Used by the example's replay frames
 // (apps/example/scripts/render-replay-frames.ts) and the benchmark's synthetic set (synthetic.ts).
 
+import type { Mat3 } from './metrics'
+
 /** A point in pixels, `[x, y]`: x right, y down. */
 export type P = readonly [number, number]
 
@@ -17,7 +19,7 @@ export type RGB = readonly [number, number, number]
  * Homography from the unit square (u right, v down) to `q`, as a row-major 3x3 matrix (Heckbert,
  * "Fundamentals of Texture Mapping", 1989).
  */
-export function squareToQuad(q: PxQuad): number[] {
+export function squareToQuad(q: PxQuad): Mat3 {
   const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q
   const dx1 = x1 - x2
   const dx2 = x3 - x2
@@ -32,18 +34,8 @@ export function squareToQuad(q: PxQuad): number[] {
 }
 
 /** Inverse of a row-major 3x3 matrix (adjugate over determinant). */
-export function inverse(m: number[]): number[] {
-  const [a, b, c, d, e, f, g, h, i] = m as [
-    number,
-    number,
-    number,
-    number,
-    number,
-    number,
-    number,
-    number,
-    number,
-  ]
+export function inverse(m: Mat3): Mat3 {
+  const [a, b, c, d, e, f, g, h, i] = m
   const det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g)
   return [
     (e * i - f * h) / det,
@@ -65,7 +57,7 @@ export const PAGE_RATIO = 1.414
  * Page layout in page units (u in 0..1 across, v in 0..`PAGE_RATIO` down): true where there is
  * ink (a block or a line), false on bare paper.
  */
-export function ink(u: number, v: number): boolean {
+function ink(u: number, v: number): boolean {
   // A title bar, a block like a picture, text lines in two paragraphs and a small table.
   if (u > 0.1 && u < 0.62 && v > 0.1 && v < 0.15) return true
   if (u > 0.1 && u < 0.9 && v > 0.22 && v < 0.5) return true
@@ -84,7 +76,7 @@ export function ink(u: number, v: number): boolean {
  * A dark surface of a `width` x `height` frame: soft diagonal bands, brighter toward the top left,
  * no noise (PNG-friendly). The replay frames' background.
  */
-export function darkSurface(x: number, y: number, width: number, height: number): RGB {
+function darkSurface(x: number, y: number, width: number, height: number): RGB {
   const band = 0.5 + 0.5 * Math.sin((x * 0.9 + y * 0.35) * 0.05) * Math.sin(y * 0.012)
   const light = 1 - (0.35 * (x + y)) / (width + height)
   const v = (34 + 22 * band) * light
@@ -115,9 +107,9 @@ export function renderPageOnSurface(
         for (let sx = 0; sx < ss; sx++) {
           const x = px + (sx + 0.5) / ss
           const y = py + (sy + 0.5) / ss
-          const w = toPage[6]! * x + toPage[7]! * y + toPage[8]!
-          const u = (toPage[0]! * x + toPage[1]! * y + toPage[2]!) / w
-          const v = (toPage[3]! * x + toPage[4]! * y + toPage[5]!) / w
+          const w = toPage[6] * x + toPage[7] * y + toPage[8]
+          const u = (toPage[0] * x + toPage[1] * y + toPage[2]) / w
+          const v = (toPage[3] * x + toPage[4] * y + toPage[5]) / w
           let c: RGB
           if (u >= 0 && u <= 1 && v >= 0 && v <= 1) {
             // v is 0..1 over the page's height; the layout uses page units (width 1).
@@ -127,9 +119,9 @@ export function renderPageOnSurface(
           } else {
             c = darkSurface(x, y, width, height)
             // A soft shadow below and to the right of the page.
-            const sw = toPage[6]! * (x - 10) + toPage[7]! * (y - 12) + toPage[8]!
-            const su = (toPage[0]! * (x - 10) + toPage[1]! * (y - 12) + toPage[2]!) / sw
-            const sv = (toPage[3]! * (x - 10) + toPage[4]! * (y - 12) + toPage[5]!) / sw
+            const sw = toPage[6] * (x - 10) + toPage[7] * (y - 12) + toPage[8]
+            const su = (toPage[0] * (x - 10) + toPage[1] * (y - 12) + toPage[2]) / sw
+            const sv = (toPage[3] * (x - 10) + toPage[4] * (y - 12) + toPage[5]) / sw
             if (su >= 0 && su <= 1 && sv >= 0 && sv <= 1)
               c = [c[0] * 0.55, c[1] * 0.55, c[2] * 0.55]
           }

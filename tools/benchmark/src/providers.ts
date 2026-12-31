@@ -51,26 +51,21 @@ interface ThirdParty {
 /** A device run of tools/benchmark/src/device.ts (the fields the page reads). */
 interface DeviceRun {
   device: { model: string; android: string }
-  provider: string
   detectionsPerS: number
   inferMs: { p50: number; p95: number }
   totalMs: { p50: number; p95: number }
   memory: { pssKb: { p50: number } }
-  /** Added by hand when the run no longer describes the package as it is; a new run drops it. */
-  note?: string
 }
 
 /** Everything the page is made from. */
 export interface Inputs {
-  checked: string
   defaultId: string
   docalignerSource: string
   docalignerTrainingSource: string
   models: {
     facts: ModelFacts
     manifest: {
-      id: string
-      file: string
+      sha256: string
       license: { code: string; weights: string }
       trainingData: string
       input: { width: number; height: number; resize: string }
@@ -87,27 +82,29 @@ export interface Inputs {
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8')) as T
 
-/** Reads every input from the repository at `root`. */
-export function loadInputs(root = ROOT): Inputs {
-  const bench = join(root, 'tools/benchmark')
+/**
+ * Reads every input from the repository.
+ *
+ * @throws when a model package has no entry in models.json, or a model has device runs of more than
+ *   one phone.
+ */
+export function loadInputs(): Inputs {
+  const bench = join(ROOT, 'tools/benchmark')
   const results = join(bench, 'results')
   const list = readJson<{
-    checked: string
     default: string
     models: ModelFacts[]
     docalignerSource: string
     docalignerTrainingSource: string
   }>(join(bench, 'models.json'))
-  const packages = readdirSync(join(root, 'packages/models')).sort()
+  const packages = readdirSync(join(ROOT, 'packages/models')).sort()
   const listed = new Set(list.models.map((m) => m.id))
   const missing = packages.filter((p) => !listed.has(p))
   if (missing.length > 0) throw new Error(`models.json has no entry for ${missing.join(', ')}`)
   const deviceDir = join(results, 'device')
-  const deviceFiles = readdirSync(deviceDir).filter(
-    (f) => f.endsWith('.json') && !/-soak\d+\.json$/.test(f),
-  )
+  const deviceFiles = readdirSync(deviceDir)
   const models = list.models.map((facts) => {
-    const dir = join(root, 'packages/models', facts.id)
+    const dir = join(ROOT, 'packages/models', facts.id)
     const manifest = readJson<Inputs['models'][number]['manifest']>(join(dir, 'manifest.json'))
     const npm = readJson<{ name: string }>(join(dir, 'package.json')).name
     const runs: Inputs['models'][number]['results'] = {}
@@ -117,13 +114,14 @@ export function loadInputs(root = ROOT): Inputs {
     }
     const standardPath = join(results, `${facts.id}-standard.json`)
     const standard = existsSync(standardPath) ? readJson<StandardSummary>(standardPath) : null
-    const deviceFile = deviceFiles.find((f) => f.endsWith(`-${facts.id}.json`))
+    // `<phone>-<model id>.json`; soak and labeled runs end otherwise. Two of them are two phones'.
+    const [deviceFile, second] = deviceFiles.filter((f) => f.endsWith(`-${facts.id}.json`))
+    if (second) throw new Error(`device runs of two phones: ${deviceFile} and ${second}`)
     const device = deviceFile ? readJson<DeviceRun>(join(deviceDir, deviceFile)) : null
     return { facts, manifest, npm, results: runs, standard, device }
   })
   const speedPath = join(results, 'speed-mac.json')
   return {
-    checked: list.checked,
     defaultId: list.default,
     docalignerSource: list.docalignerSource,
     docalignerTrainingSource: list.docalignerTrainingSource,
@@ -146,13 +144,26 @@ const table = (head: string[], rows: string[][]) =>
     ...rows.map((r) => `| ${r.join(' | ')} |`),
   ].join('\n')
 
+/** The groups of a `cut` summary (keys `<share> <size>`) with `share` beyond the frame. */
+function cutGroups(cut: BenchSummary | undefined, share: number) {
+  const groups = Object.entries(cut?.groups ?? {}).flatMap(([k, g]) =>
+    k.startsWith(`${share} `) ? [g] : [],
+  )
+  return { groups, frames: groups.reduce((a, g) => a + g.frames, 0) }
+}
+
 /** The standard run: the models in the order of the real photos, with the ranks they may have. */
 function standardSection(inp: Inputs, label: (m: Inputs['models'][number]) => string): string[] {
   const runs = inp.models.flatMap((m) => (m.standard ? [{ m, run: m.standard }] : []))
   if (runs.length === 0) return ['## Standard benchmark', '', 'No results.', '']
-  const right = ({ run }: (typeof runs)[number], part: Part) => {
+  const scored = ({ run }: (typeof runs)[number], part: Part) => {
     const p = run.parts[part]
-    if (p?.right === undefined) throw new Error(`${run.provider}-standard.json: no ${part}`)
+    if (!p) throw new Error(`${run.provider}-standard.json: no ${part}`)
+    return p
+  }
+  const right = (r: (typeof runs)[number], part: Part) => {
+    const p = scored(r, part)
+    if (p.right === undefined) throw new Error(`${r.run.provider}-standard.json: no ${part}`)
     return { k: p.right, n: p.pictures, interval: wilson(p.right, p.pictures) }
   }
   runs.sort((a, b) => right(b, 'rwmd').k - right(a, 'rwmd').k)
@@ -203,7 +214,7 @@ function standardSection(inp: Inputs, label: (m: Inputs['models'][number]) => st
           share(r, 'smartdoc15-ch1'),
           share(r, 'synthetic'),
           `${p['smartdoc15-ch2']?.readable ?? NA}`,
-          `${(p['open-images']?.found ?? 0) + (p['synthetic-empty']?.found ?? 0)}`,
+          `${scored(r, 'open-images').found + scored(r, 'synthetic-empty').found}`,
         ]
       }),
     ),
@@ -229,8 +240,41 @@ function standardSection(inp: Inputs, label: (m: Inputs['models'][number]) => st
   ]
 }
 
-/** The page's Markdown, before formatting. */
+/**
+ * Refuses inputs that would put something wrong on the page without a sign of it.
+ *
+ * @throws when a result was measured on another model file than the manifest pins, the device runs
+ *   come from more than one phone, or there are more models than the charts have colors.
+ */
+function checkInputs(inp: Inputs): void {
+  for (const m of inp.models) {
+    for (const r of [...Object.values(m.results), m.standard]) {
+      if (r && r.modelSha256 !== m.manifest.sha256) {
+        throw new Error(
+          `${m.facts.id}: a result was measured on the model file ${r.modelSha256}, the manifest gives ${m.manifest.sha256}: run it again`,
+        )
+      }
+    }
+  }
+  const phones = new Set(inp.models.flatMap((m) => (m.device ? [m.device.device.model] : [])))
+  if (phones.size > 1) {
+    throw new Error(`the page names one phone, the device runs are of ${[...phones].join(' and ')}`)
+  }
+  // A further series would have no color and no marker: an invisible line.
+  if (inp.models.length > COLORS.length) {
+    throw new Error(
+      `${inp.models.length} models, ${COLORS.length} chart colors: add one to COLORS and MARKERS`,
+    )
+  }
+}
+
+/**
+ * The page's Markdown, before formatting.
+ *
+ * @throws when the inputs would put something wrong on the page (`checkInputs`), or lack a part.
+ */
 export function renderPage(inp: Inputs): string {
+  checkInputs(inp)
   const def = inp.models.find((m) => m.facts.id === inp.defaultId)
   if (!def) throw new Error(`default model ${inp.defaultId} is not in models.json`)
   const label = (m: Inputs['models'][number]) =>
@@ -267,7 +311,6 @@ export function renderPage(inp: Inputs): string {
 
   out.push(...standardSection(inp, label))
 
-  // Accuracy.
   out.push('## Accuracy', '')
   out.push(
     "Measured with the library's pipeline (WebAssembly core, `onnxruntime-web`); the native platforms run the same core and model. SmartDoc 2015 Challenge 1 is real video of printed pages, but it is not new to any model here: DocAligner used it for its own testing and lists it with its training data, and DocQuadNet trained on part of it. The synthetic set (1000 pages, 200 scenes with no page) is procedural and nobody trained on it. Mean JI is the Jaccard index of SmartDoc's protocol, a missed page counting 0; corner error is in % of the image diagonal.",
@@ -310,7 +353,6 @@ export function renderPage(inp: Inputs): string {
     '',
   )
 
-  // Large pages.
   out.push('## Large pages', '')
   out.push(
     "The `sizes` dataset: the same synthetic scenes with the page centered at six sizes (its area over the frame's), upright (seeds 0 to 59, turned 3 or 183 degrees, tilted 5 degrees) or tilted 20 degrees (seeds 60 to 79). A page too large for the 3:4 frame at a size (a 3:1 receipt) is left out there, so larger sizes have fewer frames. Found: the detector reported a page.",
@@ -342,13 +384,11 @@ export function renderPage(inp: Inputs): string {
     )
   }
 
-  // Cut pages.
   out.push('## Pages cut by the frame', '')
   const cutSample = inp.models.find((m) => m.results.cut)?.results.cut
   const share = (s: number) => {
-    const gs = Object.entries(cutSample?.groups ?? {}).filter(([k]) => k.startsWith(`${s} `))
-    const n = gs.reduce((a, [, g]) => a + g.frames, 0)
-    const vis = gs.reduce((a, [, g]) => a + (g.meanVisibleShare ?? 0) * g.frames, 0) / n
+    const { groups, frames: n } = cutGroups(cutSample, s)
+    const vis = groups.reduce((a, g) => a + (g.meanVisibleShare ?? 0) * g.frames, 0) / n
     return { n, vis }
   }
   out.push(
@@ -370,13 +410,10 @@ export function renderPage(inp: Inputs): string {
         inp.models.map((m) => [
           label(m),
           ...CUT_SHARES.map((s) => {
-            const gs = Object.entries(m.results.cut?.groups ?? {}).filter(([k]) =>
-              k.startsWith(`${s} `),
-            )
-            if (gs.length === 0) return NA
-            const n = gs.reduce((a, [, g]) => a + g.frames, 0)
-            const found = gs.reduce((a, [, g]) => a + g.found, 0)
-            const mji = gs.reduce((a, [, g]) => a + g.meanJI * g.frames, 0) / n
+            const { groups, frames: n } = cutGroups(m.results.cut, s)
+            if (groups.length === 0) return NA
+            const found = groups.reduce((a, g) => a + g.found, 0)
+            const mji = groups.reduce((a, g) => a + g.meanJI * g.frames, 0) / n
             return `${found} of ${n} (${ji(mji)})`
           }),
         ]),
@@ -385,10 +422,14 @@ export function renderPage(inp: Inputs): string {
     )
   }
 
-  // Speed.
   out.push('## Speed and memory', '')
   const dev = inp.models.find((m) => m.device)?.device
   const speedDef = inp.speed?.models[inp.defaultId]?.inferMs.p50
+  /** Inference on the Mac over the default model's; null when either was not measured. */
+  const macRatio = (m: Inputs['models'][number]) => {
+    const mac = inp.speed?.models[m.facts.id]?.inferMs.p50
+    return mac && speedDef ? mac / speedDef : null
+  }
   out.push(
     `Phone: ${dev ? `the example app's live screen for 120 s on a budget Android phone (${dev.device.model}, Android ${dev.device.android}), release build, from \`tools/benchmark/results/device/\`` : 'no device runs'}. Memory is the whole app's (PSS). Mac: inference per frame on ${inp.speed ? `${inp.speed.machine} (${inp.speed.power ?? 'power source not recorded'}), ${inp.speed.frames} synthetic frames, \`onnxruntime-web\` wasm with one thread (\`results/speed-mac.json\`)` : NA}, shown only as a ratio to the default model: a Mac, not a phone. iPhone: not measured.`,
     '',
@@ -403,32 +444,25 @@ export function renderPage(inp: Inputs): string {
       ],
       inp.models.map((m) => {
         const d = m.device
-        const mac = inp.speed?.models[m.facts.id]?.inferMs.p50
+        const ratio = macRatio(m)
         return [
           label(m),
           d ? `${Math.round(d.inferMs.p50)} ms` : NA,
           d ? `${Math.round(d.totalMs.p95)} ms` : NA,
           d ? d.detectionsPerS.toFixed(1) : NA,
           d ? `${Math.round(d.memory.pssKb.p50 / 1024)} MiB` : NA,
-          mac && speedDef ? `${(mac / speedDef).toFixed(2)}x` : NA,
+          ratio === null ? NA : `${ratio.toFixed(2)}x`,
         ]
       }),
     ),
     '',
-    ...inp.models.flatMap((m) =>
-      m.device?.note ? [`Phone run of \`${m.facts.id}\`: ${m.device.note}`, ''] : [],
-    ),
   )
-  const slow = inp.models.filter((m) => {
-    const mac = inp.speed?.models[m.facts.id]?.inferMs.p50
-    return !m.device && mac && speedDef && mac / speedDef > 2
-  })
   // Models whose Mac ratio and phone ratio to the default fall on opposite sides of 1.
   const phoneDef = def.device?.inferMs.p50
   const flipped = inp.models.filter((m) => {
-    const mac = inp.speed?.models[m.facts.id]?.inferMs.p50
-    if (!m.device || !mac || !speedDef || !phoneDef || m === def) return false
-    return Math.sign(mac / speedDef - 1) !== Math.sign(m.device.inferMs.p50 / phoneDef - 1)
+    const ratio = macRatio(m)
+    if (!m.device || ratio === null || !phoneDef || m === def) return false
+    return Math.sign(ratio - 1) !== Math.sign(m.device.inferMs.p50 / phoneDef - 1)
   })
   if (flipped.length > 0) {
     out.push(
@@ -436,15 +470,15 @@ export function renderPage(inp: Inputs): string {
       '',
     )
   }
-  for (const m of slow) {
-    const r = (inp.speed?.models[m.facts.id]?.inferMs.p50 ?? 0) / (speedDef ?? 1)
+  for (const m of inp.models) {
+    const ratio = macRatio(m)
+    if (m.device || ratio === null || ratio <= 2) continue
     out.push(
-      `\`${m.facts.id}\` takes ${r.toFixed(2)} times the default model's inference time on the Mac. If the phone kept that ratio (not measured), it would run a few frames per second at most on the budget phone above: too slow for a live preview there; it suits still images.`,
+      `\`${m.facts.id}\` takes ${ratio.toFixed(2)} times the default model's inference time on the Mac. If the phone kept that ratio (not measured), it would run a few frames per second at most on the budget phone above: too slow for a live preview there; it suits still images.`,
       '',
     )
   }
 
-  // Training data.
   out.push('## Training data', '')
   out.push(
     table(
@@ -456,7 +490,6 @@ export function renderPage(inp: Inputs): string {
     '',
   )
 
-  // Published numbers.
   out.push("## Published by the models' authors", '')
   out.push(
     `Their numbers, not this repository's: DocAligner's benchmark (${inp.docalignerSource}), SmartDoc 2015 overall Jaccard index with DocAligner's own post-processing. MakeACopy publishes no SmartDoc score for DocQuadNet-256.`,
@@ -481,7 +514,6 @@ export function renderPage(inp: Inputs): string {
     '',
   )
 
-  // Third party.
   out.push('## Other scanners', '')
   out.push(
     `Scanners outside this repository, for comparison of how they plug in. They are not measured here and not ranked with the packages above; any number is the vendor's or authors' own, with its source. Read on ${inp.thirdParty.checked}.`,
@@ -606,13 +638,12 @@ function legend(inp: Inputs, x0: number, y: number, width: number): string {
 }
 
 /** Pages found against page size, one line per model, upright and tilted side by side. */
-export function sizesChart(inp: Inputs): string {
+function sizesChart(inp: Inputs): string {
   const W = 870
   const H = 420
   const panelW = 350
   const top = 124
   const plotH = 230
-  const xs = SIZES as readonly number[]
   const parts: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Pages found against page size for each model, upright and tilted 20 degrees">`,
     chartStyle(),
@@ -633,7 +664,7 @@ export function sizesChart(inp: Inputs): string {
         `<text x="${left - 8}" y="${f1(Y(v) + 4)}" font-size="11" text-anchor="end" class="m">${v} %</text>`,
       )
     }
-    for (const s of xs) {
+    for (const s of SIZES) {
       parts.push(
         `<text x="${f1(X(s))}" y="${top + plotH + 18}" font-size="11" text-anchor="middle" class="m">${s}</text>`,
       )
@@ -648,7 +679,7 @@ export function sizesChart(inp: Inputs): string {
         (a, b) => Number(a.m.facts.id === inp.defaultId) - Number(b.m.facts.id === inp.defaultId),
       )
     for (const { m, i } of order) {
-      const pts = xs.flatMap((s) => {
+      const pts = SIZES.flatMap((s) => {
         const g = m.results.sizes?.groups?.[`${pose} ${s}`]
         return g ? [{ x: X(s), y: Y((100 * g.found) / g.frames) }] : []
       })
@@ -668,7 +699,7 @@ export function sizesChart(inp: Inputs): string {
 }
 
 /** Pages found when part of the page is outside the frame: per model, one bar per cut share. */
-export function cutChart(inp: Inputs): string {
+function cutChart(inp: Inputs): string {
   const W = 900
   const H = 330
   const left = 64
@@ -699,11 +730,8 @@ export function cutChart(inp: Inputs): string {
       `<pattern id="h${i}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--bg)"/><rect width="3" height="6" fill="${c}"/></pattern>`,
     )
     CUT_SHARES.forEach((s, k) => {
-      const gs = Object.entries(m.results.cut?.groups ?? {}).filter(([key]) =>
-        key.startsWith(`${s} `),
-      )
-      const n = gs.reduce((a, [, g]) => a + g.frames, 0)
-      const found = gs.reduce((a, [, g]) => a + g.found, 0)
+      const { groups, frames: n } = cutGroups(m.results.cut, s)
+      const found = groups.reduce((a, g) => a + g.found, 0)
       const x = cx + (k === 0 ? -barW - 1 : 1)
       if (n === 0) {
         parts.push(
@@ -713,7 +741,7 @@ export function cutChart(inp: Inputs): string {
       }
       const v = (100 * found) / n
       const y = Y(v)
-      const h = Math.max(0, Y(0) - y)
+      const h = Y(0) - y
       parts.push(
         `<rect x="${f1(x)}" y="${f1(y)}" width="${barW}" height="${f1(h)}" fill="${k === 0 ? c : `url(#h${i})`}" stroke="${c}" stroke-width="1.5"/>`,
         `<text x="${f1(x + barW / 2)}" y="${f1(y - 6)}" font-size="11" text-anchor="middle">${found}/${n}</text>`,

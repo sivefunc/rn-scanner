@@ -70,7 +70,7 @@ if (import.meta.main) {
     console.error('Usage: bun tools/benchmark/src/scenes.ts --out <dir> [--shard i/n]')
     process.exit(2)
   }
-  const [i, n] = (args.shard ?? '0/1').split('/').map(Number) as [number, number]
+  const [i, n] = args.shard.split('/').map(Number) as [number, number]
   if (!(Number.isInteger(i) && Number.isInteger(n) && n >= 1 && i >= 0 && i < n)) {
     console.error('--shard must be i/n with 0 <= i < n')
     process.exit(2)

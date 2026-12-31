@@ -10,12 +10,14 @@
 // Start the app on the live screen first, then this script, then press "Run 120 s". With
 // `--soak N` the script also watches for N minutes (counted from its start, so N >= 3 leaves room
 // for the run) and fails on a crash of the app in logcat (FATAL, SIGABRT) or a change of its PID.
+// Without it, the script fails too when the app ends before it logs its line.
 // A lost adb connection (wireless debugging drops now and then) is waited out, and says nothing
 // about the app; after `ADB_LOST_LIMIT_MS` the script gives up without writing a report.
 
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
+import { AdbError, adbFor, nearestRank } from './adb'
 
 const USAGE =
   'Usage: bun tools/benchmark/src/device.ts --serial <adb serial> --package <app id> [--soak <minutes>] [--label <text>]'
@@ -57,46 +59,12 @@ const soakMin = args.soak === undefined ? null : Number(args.soak)
 if (soakMin !== null && !(soakMin > 0))
   fail(`--soak must be a positive number of minutes\n${USAGE}`)
 
-/** An adb command that exited with an error: `silent` when it printed nothing at all. */
-class AdbError extends Error {
-  constructor(
-    message: string,
-    readonly code: number,
-    readonly silent: boolean,
-  ) {
-    super(message)
-  }
-}
+const adb = adbFor(serial)
 
-/** Runs `adb -s <serial> <args>` and returns its stdout; throws an `AdbError` on a non-zero exit. */
-async function adb(...cmd: string[]): Promise<string> {
-  const proc = Bun.spawn(['adb', '-s', serial, ...cmd], { stdout: 'pipe', stderr: 'pipe' })
-  const [out, err, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ])
-  if (code !== 0) {
-    throw new AdbError(
-      `adb ${cmd.join(' ')} exited with ${code}: ${err.trim()}`,
-      code,
-      out.trim() === '' && err.trim() === '',
-    )
-  }
-  return out
-}
-
-/**
- * The app's PID, or null when it is not running: `pidof` then exits 1 and prints nothing. adb's own
- * failures (no device, device offline) print a message and are thrown.
- */
+/** The app's PID, or null when it is not running. */
 async function pidOf(): Promise<string | null> {
-  try {
-    return (await adb('shell', 'pidof', appId)).trim() || null
-  } catch (e) {
-    if (e instanceof AdbError && e.code === 1 && e.silent) return null
-    throw e
-  }
+  // `true`: pidof exits 1 then, which is an answer; adb's own failures (no device) throw.
+  return (await adb('shell', `pidof ${appId}; true`)).trim() || null
 }
 
 /**
@@ -169,13 +137,6 @@ async function sleptMs(): Promise<number | null> {
   }
   const [elapsed, uptime] = [read('elapsed'), read('uptime')]
   return elapsed === null || uptime === null ? null : elapsed - uptime
-}
-
-/** Nearest-rank percentile, as in apps/example/src/perf.ts. */
-function nearestRank(values: readonly number[], p: number): number | null {
-  if (values.length === 0) return null
-  const sorted = [...values].sort((a, b) => a - b)
-  return sorted[Math.max(1, Math.ceil((p / 100) * sorted.length)) - 1] as number
 }
 
 const model = (await adb('shell', 'getprop', 'ro.product.model')).trim()
@@ -297,17 +258,28 @@ while (Date.now() < deadline || lostAt !== null) {
       )
     }
   }
-  if (soakMin !== null && (seen.crash || lastPid !== firstPid)) break
+  // The app's end ends the watch: what it logs afterwards is not of this run.
+  if (seen.crash || lastPid !== firstPid) break
   if (soakMin === null && seen.bench) break
   await Bun.sleep(MEMORY_EVERY_MS)
 }
 watching = false
 logcat.kill()
-await readLogcat.catch(() => {})
+await readLogcat
 
 const { bench, crash } = seen
 const pidChanged = pids.size > 1 || lastPid !== firstPid
+/** What ended the app, for the message of a run that failed because of it. */
+const ended = crash ? `crash in logcat:\n${crash}` : 'the app PID changed'
 if (!bench) {
+  // The app's end comes first: said as a missing line, it would read as a button nobody pressed.
+  if (crash || pidChanged) {
+    fail(
+      soakMin !== null
+        ? `Soak failed: ${ended}`
+        : `The app ended before its ${BENCH_TAG.trim()} line: ${ended}`,
+    )
+  }
   fail(
     soakMin !== null
       ? `no ${BENCH_TAG.trim()} line during the soak (press "Run 120 s" in its first minutes)`
@@ -393,6 +365,4 @@ const label = args.label ? `-${safe(args.label)}` : ''
 const path = join(dir, `${safe(model)}-${safe(provider)}${label}.json`)
 writeFileSync(path, `${JSON.stringify(report, null, 2)}\n`)
 console.log(`Wrote ${path}`)
-if (report.soak && !report.soak.passed) {
-  fail(`Soak failed: ${crash ? `crash in logcat:\n${crash}` : 'the app PID changed'}`)
-}
+if (report.soak && !report.soak.passed) fail(`Soak failed: ${ended}`)

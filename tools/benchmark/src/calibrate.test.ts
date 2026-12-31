@@ -3,6 +3,7 @@ import {
   BIN_MIN_FRAMES,
   type Bin,
   binByValue,
+  marginSetup,
   pickBin,
   pickMargin,
   pickMinConfidence,
@@ -92,6 +93,19 @@ test('appleVisionMinConfidence keeps false positives at or below 1 %', () => {
   expect(pickMinConfidence(empty)).toBe(0.65)
   // A quad that is not valid is never reported, whatever its confidence.
   expect(pickMinConfidence([{ found: false, confidence: 0.99 }])).toBe(0)
+})
+
+test('appleVisionMinConfidence is not picked without a scene with no document', () => {
+  expect(() => pickMinConfidence([])).toThrow('no confidence to pick')
+})
+
+test("the margin run's setup names the lag and the step of its rows, and only one of each", () => {
+  const row = { every: '20', lag: '3' }
+  expect(marginSetup([row, row])).toContain('frame t - 3 is the live frame')
+  expect(marginSetup([row, row])).toContain('one photo in every 20 frames')
+  expect(() => marginSetup([row, { every: '10', lag: '3' }])).toThrow('20,3 and 10,3')
+  // Rows of a file without the two columns.
+  expect(() => marginSetup([{}])).toThrow('run src/margins.ts again')
 })
 
 // Only these calibrated values are in the library; the others in calibration.json are not adopted

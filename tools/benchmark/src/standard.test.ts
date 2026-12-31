@@ -4,12 +4,13 @@
 
 import { expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 import { deflateSync } from 'node:zlib'
-import { jaccardSmartDoc, rankSpreads, wilson } from './metrics'
+import { jaccardSmartDoc, type Quad4, rankSpreads, wilson } from './metrics'
 import { decodePng, jpegOrientation, orient, shrink } from './pictures'
 import { characterErrorRate } from './reading'
 import { encodePng } from './scenes'
-import { clockwise, loadEntries, SOURCES } from './sources'
+import { clockwise, loadEntries, picturesDir, SOURCES } from './sources'
 import { itemsOf, type Score, summarizePart } from './standard'
 
 const count = (parts: readonly { part: string }[]) =>
@@ -54,16 +55,15 @@ test('the standard run is the same 1,000 pictures, chosen by a rule and not by h
   }
 })
 
-test('an app that installs the library gets nothing of the benchmark', async () => {
-  const read = (path: string) => Bun.file(new URL(`../../../${path}`, import.meta.url)).json()
-  const library = await read('packages/rn-scanner/package.json')
-  const benchmark = await read('tools/benchmark/package.json')
-  expect(benchmark.private).toBe(true)
-  // npm packs what `files` lists, inside the package's own folder.
-  expect(library.files.length).toBeGreaterThan(0)
-  expect(library.files.filter((f: string) => f.includes('..'))).toEqual([])
-  const needs = Object.keys({ ...library.dependencies, ...library.peerDependencies })
-  expect(needs).not.toContain(benchmark.name)
+test('an empty RNSCANNER_BENCH_DIR keeps the pictures in the git-ignored folder', () => {
+  const before = process.env.RNSCANNER_BENCH_DIR
+  try {
+    process.env.RNSCANNER_BENCH_DIR = ''
+    expect(picturesDir()).toBe(fileURLToPath(new URL('../pictures', import.meta.url)))
+  } finally {
+    if (before === undefined) delete process.env.RNSCANNER_BENCH_DIR
+    else process.env.RNSCANNER_BENCH_DIR = before
+  }
 })
 
 test('decodePng undoes every filter', () => {
@@ -157,18 +157,13 @@ test('shrink averages whole blocks', () => {
 })
 
 test('corners come out clockwise from any order, and JI does not depend on the page size given', () => {
-  const page = [
+  const page: Quad4 = [
     { x: 10, y: 12 },
     { x: 90, y: 20 },
     { x: 80, y: 140 },
     { x: 5, y: 120 },
   ]
-  const [a, b, c, d] = page as [
-    (typeof page)[0],
-    (typeof page)[0],
-    (typeof page)[0],
-    (typeof page)[0],
-  ]
+  const [a, b, c, d] = page
   for (const order of [
     [a, b, c, d],
     [d, c, b, a],

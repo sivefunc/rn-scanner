@@ -7,6 +7,7 @@ import {
   cornerErrorPct,
   type FrameScore,
   jaccardSmartDoc,
+  percentile,
   polygonArea,
   type Quad4,
 } from './metrics'
@@ -102,6 +103,14 @@ describe('cornerErrorByPlacePct', () => {
     expect(cornerErrorPct(turned, GT, 1920, 1080)).toBeCloseTo(0, 9)
     expect(cornerErrorByPlacePct(turned, GT, 1920, 1080)).toBeGreaterThan(20)
   })
+})
+
+test('percentile: infinite values stay infinite, not NaN', () => {
+  const inf = Number.POSITIVE_INFINITY
+  expect(percentile([inf, 1, 2, inf], 50)).toBe(inf)
+  expect(percentile([inf, inf, 1], 50)).toBe(inf)
+  expect(percentile([inf, inf], 50)).toBe(inf)
+  expect(percentile([inf, 1, 2], 50)).toBe(2)
 })
 
 test('clipConvex: two unit squares offset by 0.5 overlap by 0.25', () => {

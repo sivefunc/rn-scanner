@@ -19,17 +19,11 @@ test('a scene with no document has no quad', () => {
   expect([s.pixels.width, s.pixels.height]).toEqual([WIDTH, HEIGHT])
 })
 
-test("seed 7: the quad's share of the frame is the coverage drawn", () => {
-  const { quad, params } = renderScene(7, 'page')
-  if (!quad) throw new Error('seed 7 has no quad')
-  expect(Math.abs(polygonArea(quad) / (WIDTH * HEIGHT) - params.coverage)).toBeLessThan(0.01)
-})
-
 test('parameters stay in their ranges and quads in the frame over seeds 0..999', () => {
   let shadows = 0
   for (let seed = PAGE_SEEDS.first; seed < PAGE_SEEDS.first + PAGE_SEEDS.count; seed++) {
     const { quad, params: p } = drawScene(seed, 'page')
-    expect(ASPECTS).toContain(p.aspect as (typeof ASPECTS)[number])
+    expect(ASPECTS).toContain(p.aspect)
     expect(p.coverage).toBeGreaterThanOrEqual(0.08)
     expect(p.coverage).toBeLessThanOrEqual(0.92)
     expect(p.rotationDeg).toBeGreaterThanOrEqual(0)
@@ -55,7 +49,9 @@ test('parameters stay in their ranges and quads in the frame over seeds 0..999',
     expect(Number.isInteger(p.jpegQuality)).toBe(true)
     expect(p.jpegQuality).toBeGreaterThanOrEqual(70)
     expect(p.jpegQuality).toBeLessThanOrEqual(90)
-    for (const c of quad ?? []) {
+    if (!quad) throw new Error(`seed ${seed} has no quad`)
+    expect(Math.abs(polygonArea(quad) / (WIDTH * HEIGHT) - p.coverage)).toBeLessThan(1e-9)
+    for (const c of quad) {
       expect(c.x).toBeGreaterThanOrEqual(0)
       expect(c.x).toBeLessThanOrEqual(WIDTH)
       expect(c.y).toBeGreaterThanOrEqual(0)

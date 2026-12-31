@@ -1,6 +1,6 @@
 # Open-source document scanner library for React Native: design
 
-Date: 2026-11-28 · Status: pending maintainer approval
+Date: 2026-11-28 · Status: implemented in version 0.1.0
 Working name: `rn-scanner` (final name still open, see §11)
 
 ## 1. Intent
@@ -123,8 +123,10 @@ warp, enhance. Built three ways: into the RN module (Android CMake, iOS podspec)
 
 ### 5.2 Native module (`packages/rn-scanner`, Nitro, C++ HybridObjects)
 
-- `DocumentDetector` HybridObject: `enqueue(frame, options)`, `setOnResult(cb)`,
-  `detectImage(image)`, `release()`. The frame worklet only calls `enqueue`: it copies planes into a
+- `DocumentDetector` HybridObject (`src/specs/DocumentDetector.nitro.ts`):
+  `configure(model, modelPath, fallback?)`, `enqueue(frame)`, `setOnResult(cb)`,
+  `setVisibleRegion(region)`, `detectImage(image, crop?)`, `warpImage(image, quad, filter)`,
+  `release()`. The frame worklet only calls `enqueue`: it copies planes into a
   preallocated slot (1.4 ms on the budget phone; pattern proven in a prototype), returns a boolean, and the caller
   disposes the frame. A non-ART `std::thread` worker runs preprocess → ORT → decode →
   photometrics, and calls the result callback (Nitro async callback to the JS thread).
@@ -146,12 +148,8 @@ warp, enhance. Built three ways: into the RN module (Android CMake, iOS podspec)
 
 ### 5.3 Model providers (manifest + decoder)
 
-A provider = model file + manifest. Manifest (JSON, validated):
-`id, version, sha256, file, format: 'onnx', license (code + weights), source URL, training data
-provenance, input {width, height, layout NCHW|NHWC, channels RGB|BGR|GRAY, dtype, normalize
-(scale/mean/std), resize: stretch|letterbox(padValue), crop: full|visible-preview, upright: bool},
-output {kind: heatmap|coords|mask, tensor names, shape}, decoder params (thresholds),
-confidence semantics, recommended thresholds`.
+A provider = model file + manifest (JSON, validated): the fields are in
+[ADDING-A-MODEL.md](../../ADDING-A-MODEL.md) and `packages/rn-scanner/src/manifest.ts`.
 Adding a model = new manifest + file, no code, unless its output kind is new.
 Built-in providers are separate npm packages so apps only download what they use:
 
@@ -167,7 +165,7 @@ Built-in providers are separate npm packages so apps only download what they use
 
 - `stabilizer`: WeScan-style vote over the last N quads for stability decisions; One-Euro filter
   for the displayed quad only. Works in normalized coordinates and milliseconds, not pixels/frames.
-- `quality`: per-check scores 0..1 (coverage, angle, aspect, sharpness, brightness, glare, partial),
+- `quality`: per-check scores 0..1 (coverage, angle, sharpness, brightness, glare),
   thresholds set by the app; named presets (`balanced`, `strict`, `permissive`).
 - `guidance`: one primary status + all failing checks:
   `no-document | partial | too-far | too-close | bad-angle | too-dark | glare | blurred | moving | hold-still | ready`.
@@ -197,29 +195,11 @@ Same TS decision layer on the main thread. Requires HTTPS (camera permission).
 
 ## 6. Public API (layered)
 
-```ts
-// Headless: app owns <Camera> and UI
-const detector = useDocumentDetector({ provider: docalignerT8 })        // or 'apple-vision'
-const scanner  = useDocumentScanner(detector, { quality: 'balanced', autoCapture: { sensitivity: 0.7 } })
-const frameOutput = useFrameOutput({ onFrame: scanner.onFrame })        // worklet: enqueue only
-// scanner.state: { quad, displayQuad, confidence, stability, guidance, checks, autoCapture: { progress } }
-
-// Embeddable view: library owns camera + overlay, app customizes
-<DocumentScannerView
-  provider={docalignerT8}
-  overlay={{ strokeColor, fillColor, cornerStyle, guidanceText }}   // or renderOverlay={(state) => …}
-  autoCapture={{ enabled: true, sensitivity: 0.7 }}
-  onDetection={(state) => …}
-  onCapture={(page) => …}
-  ref={scannerRef}                                                    // capture(), freeze(), unfreeze(), setTorch()
-/>
-
-// Ready-to-use screen (v2, not in v1): camera → review/crop → filter, multi-page
-const result = await startDocumentScanner({ pages: 'multiple', filters: ['color','gray','bw'], theme })
-
-// Image ops (all platforms)
-detectImage(image) · warpPerspective(image, quad) · enhance(image, 'bw' | 'gray' | 'color')
-```
+Two API levels in v1: headless (`useDocumentDetector` and `useDocumentScanner`, the app owns the
+camera and the UI) and the embeddable `<DocumentScannerView>` (the library owns camera and overlay,
+the app customizes). Their signatures are in the README and `packages/rn-scanner/src/index.ts`.
+Planned for v2, a ready-to-use screen (camera → review/crop → filter, multi-page):
+`startDocumentScanner({ pages: 'multiple', filters: ['color','gray','bw'], theme })`.
 
 `page = { originalUri, croppedUri, quad (re-detected on the full-res photo), filter, detectorId }`.
 
@@ -230,7 +210,7 @@ cpp/core/                 shared C++ core + host tests
 packages/rn-scanner/      the library (Nitro module, TS layer, web impl)
 packages/models/*/        one npm package per model provider (manifest + .onnx)
 apps/example/             Expo app: iOS, Android, Web; demo, replay mode, on-device benchmark screen
-tools/benchmark/          bun CLI: accuracy over datasets (ORT Node + core.wasm), writes results JSON
+tools/benchmark/          bun CLI: accuracy over datasets (onnxruntime-web + core.wasm), writes results JSON
 docs/PROVIDERS.md         generated from tools/benchmark results; lists third-party providers with
                           license notes and integration steps (we never redistribute them)
 ```
@@ -243,27 +223,7 @@ WASM), host C++ tests, Android example build + 16 KB ELF check, iOS example buil
 
 ## 7b. Engineering standards
 
-- **Less is more.** Smallest public API that covers the view and headless levels; no option without
-  a real use; no dependency the core can do without (the C++ core has none beyond the standard
-  library).
-- **Good comments.** Every public symbol has a doc comment (what, units, coordinate space,
-  threading). Hot-path and platform quirks get a comment saying _why_ (e.g. NV12 has 2 planes,
-  Android row stride), with the source. No comments that restate the code.
-- **No PII, ever.** No real ID cards, faces, names, addresses or phone photos of people in the repo,
-  fixtures, screenshots or benchmark data. Test images come from public datasets (§8) or are
-  synthetic/blank documents we make.
-- **Neutral, factual wording.** The repo is public: no people's names, internal project names or
-  private paths. Other scanners are described by facts (license, how to plug in, their published
-  numbers labeled as theirs), never disparaged.
-- **Pull requests only.** `main` is protected; every change lands through a PR with CI green and a
-  CodeRabbit review. `.coderabbit.yaml` carries path rules for the hot path (no allocations per
-  frame, no JS on the frame thread), the no-PII rule and less-is-more.
-- **Agent skills in the repo.** Vendored with `bunx skills add` so any contributor's agent gets
-  them: Callstack `create-react-native-library`, `react-native-best-practices`, `github-actions`,
-  `react-native-testing`; Expo `expo-module` (config plugin parts), `expo-examples`,
-  `expo-upgrade`. Plus a short `AGENTS.md` with this section's rules.
-- **High bar on releases.** Semantic versioning, changelog, the Android 16 KB ELF check and the
-  30-minute soak on a budget Android device before any 1.0.
+The engineering rules are in [AGENTS.md](../../../AGENTS.md).
 
 ## 8. Testing and verification
 
@@ -273,8 +233,8 @@ WASM), host C++ tests, Android example build + 16 KB ELF check, iOS example buil
   (CC BY 4.0), with its official Jaccard-index protocol, so our numbers line up with DocAligner's
   official ones (cited, not re-typed, in PROVIDERS.md). DocAligner doesn't state which split it
   evaluated; we state ours. Research-only sets (MIDV, RWMD) are referenced, never stored in the
-  repo. Small golden fixtures come from SmartDoc frames (attribution kept) and synthetic
-  documents; no PII.
+  repo. The small golden fixtures are CC0 photos from Wikimedia Commons
+  (`packages/rn-scanner/fixtures/README.md`); no PII.
 - TS decision layer: `bun test` with recorded detection sequences.
 - Device: example app benchmark screen reports preprocess/infer/decode p50/p95, detections/s,
   memory, over a 120 s run; run on a budget Android device and one iPhone before a release.
@@ -328,4 +288,3 @@ only to refer to them.
 
 - Final npm name. Working name `rn-scanner` (free on npm as of 2026-11-28). Model packages:
   `rn-scanner-model-<id>` until a scope is chosen.
-- Repo: `github.com/sivefunc/rn-scanner` (to be created), with the CodeRabbit app installed.

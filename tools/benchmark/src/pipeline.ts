@@ -6,13 +6,16 @@
 // Only its timings are specific to this machine.
 
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import jpeg from 'jpeg-js'
 import * as ort from 'onnxruntime-web'
 import { detectorModel } from 'rn-scanner/src/detectorModel'
 import { type ModelManifest, parseManifest } from 'rn-scanner/src/manifest'
 import type { FrameResult, Rect } from 'rn-scanner/src/types'
 import { checkModelShapes, createEngine, outputNames, type Pixels } from 'rn-scanner/src/web/engine'
 import { loadCore } from 'rn-scanner/src/web/loadCore'
+import { renderScene } from './synthetic'
 
 export type { Pixels }
 
@@ -53,7 +56,7 @@ export async function loadBenchPipeline(
   model: Uint8Array,
   options: BenchPipelineOptions = {},
 ): Promise<BenchPipeline> {
-  const detector = detectorModel(manifest, { threads: 1 })
+  const detector = detectorModel(manifest)
   // Single-threaded wasm: the same backend on every machine, no worker threads.
   ort.env.wasm.numThreads = 1
   const [core, session] = await Promise.all([
@@ -113,4 +116,41 @@ export async function createBenchPipeline(
     throw new Error(`${modelPath}: sha256 ${sha256}, the manifest gives ${manifest.sha256}`)
   }
   return loadBenchPipeline(manifest, new Uint8Array(bytes))
+}
+
+/** The manifest and the model file of a model package's folder `dir`. */
+export function modelFiles(dir: string): [manifest: string, model: string] {
+  const manifest = join(dir, 'manifest.json')
+  const { file } = JSON.parse(readFileSync(manifest, 'utf8')) as { file: string }
+  return [manifest, join(dir, file)]
+}
+
+/** The JPEG file at `path` as RGBA pixels, as stored (the EXIF orientation is not applied). */
+export async function readJpeg(path: string): Promise<Pixels> {
+  const img = jpeg.decode(await Bun.file(path).bytes(), { useTArray: true, formatAsRGBA: true })
+  return {
+    data: new Uint8ClampedArray(img.data.buffer, img.data.byteOffset, img.data.length),
+    width: img.width,
+    height: img.height,
+  }
+}
+
+/** Synthetic scenes (page seeds 0 to `INPUT_SCENES` - 1) in the file `writeInputs` writes. */
+export const INPUT_SCENES = 10
+
+/**
+ * Writes to `path` the input tensors of page scenes 0 to `INPUT_SCENES` - 1, as the C++ core feeds
+ * them to a model with `input`, one after another as raw float32: the file that
+ * native/ort_bench.cpp and native/ort_profile.cpp read.
+ */
+export async function writeInputs(path: string, input: ModelManifest['input']): Promise<void> {
+  const core = await loadCore()
+  const tensors = Array.from({ length: INPUT_SCENES }, (_, seed) => {
+    const { data, width, height } = renderScene(seed, 'page').pixels
+    return core.preprocessRgba(data, width, height, input).tensor
+  })
+  writeFileSync(
+    path,
+    Buffer.concat(tensors.map((t) => Buffer.from(t.buffer, t.byteOffset, t.byteLength))),
+  )
 }

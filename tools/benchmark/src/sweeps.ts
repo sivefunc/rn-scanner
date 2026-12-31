@@ -1,7 +1,8 @@
 // Two procedural datasets built from the synthetic scenes with the page's geometry fixed
 // (`Placement` in synthetic.ts): `sizes`, the same scenes with the page at six sizes, and `cut`,
-// pages partly outside the frame. Each seed keeps its background, paper, light and camera, so
-// within a dataset only the page's size or position changes. Deterministic, no photographs.
+// pages partly outside the frame. Each seed keeps its background, paper, light and camera at every
+// placement (see `drawScene`), so within a dataset only the page's size or position changes.
+// Deterministic, no photographs.
 
 import { clipConvex, polygonArea, type Quad4 } from './metrics'
 import {
@@ -17,16 +18,16 @@ import {
 export const SIZES = [0.2, 0.35, 0.5, 0.6, 0.7, 0.8] as const
 
 /** Page sizes of the `cut` dataset. */
-export const CUT_SIZES = [0.2, 0.35, 0.5] as const
+const CUT_SIZES = [0.2, 0.35, 0.5] as const
 
 /** Shares of the page's width or height beyond the frame in the `cut` dataset. */
 export const CUT_SHARES = [0.15, 0.3] as const
 
 /** Seeds of the `sizes` dataset: 0..59 upright, 60..79 tilted. */
-export const SIZES_SEEDS = { upright: { first: 0, count: 60 }, tilted: { first: 60, count: 20 } }
+const SIZES_SEEDS = { upright: { first: 0, count: 60 }, tilted: { first: 60, count: 20 } }
 
 /** Seeds of the `cut` dataset; the cut side is `CUT_SIDES[seed % 4]`. */
-export const CUT_SEEDS = { first: 80, count: 20 } as const
+const CUT_SEEDS = { first: 80, count: 20 } as const
 
 const CUT_SIDES = ['left', 'top', 'right', 'bottom'] as const
 
@@ -90,7 +91,8 @@ export function sizesFrames(): SweepFrame[] {
 
 /**
  * The `cut` dataset: every seed at every size of `CUT_SIZES` and share of `CUT_SHARES`, upright
- * (turned 3 degrees, tilted 5), cut by one side of the frame.
+ * (turned 3 degrees, tilted 5), cut by one side of the frame. A page too wide or tall for the
+ * frame (a 3:1 receipt at 0.5) is left out, which leaves 114 frames.
  */
 export function cutFrames(): SweepFrame[] {
   const entries = CUT_SHARES.flatMap((share) =>
