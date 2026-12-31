@@ -41,14 +41,22 @@ export async function takePhoto(
 ): Promise<Blob> {
   const camera = new ImageCapture(track)
   let timer: ReturnType<typeof setTimeout> | undefined
+  let expired = false
   const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`no photo in ${timeoutMs} ms`)), timeoutMs)
+    timer = setTimeout(() => {
+      expired = true
+      reject(new Error(`no photo in ${timeoutMs} ms`))
+    }, timeoutMs)
   })
   const photo = camera
     .getPhotoCapabilities()
     // They only keep the size within range: a camera that does not tell them may still take a photo.
     .catch((): PhotoCapabilities => ({}))
-    .then((capabilities) => camera.takePhoto(photoSettings(size, capabilities)))
+    .then((capabilities) => {
+      // Nobody waits for it any more, and taking it would stop the video.
+      if (expired) throw new Error('too late for a photo')
+      return camera.takePhoto(photoSettings(size, capabilities))
+    })
   try {
     return await Promise.race([photo, late])
   } finally {

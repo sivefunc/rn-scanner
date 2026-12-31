@@ -74,3 +74,14 @@ test('a camera that never answers does not hold the capture', async () => {
   camera = () => new Promise(() => {})
   await expect(takePhoto(track, DOCUMENT, 5)).rejects.toThrow('no photo in 5 ms')
 })
+
+test('no photo is taken once nobody waits for it', async () => {
+  asked = undefined
+  let tell = (_: PhotoCapabilities) => {}
+  capabilities = () => new Promise((resolve) => (tell = resolve))
+  await expect(takePhoto(track, DOCUMENT, 5)).rejects.toThrow('no photo in 5 ms')
+  tell(SENSOR)
+  await Bun.sleep(1)
+  expect(asked).toBeUndefined()
+  capabilities = async () => SENSOR
+})
