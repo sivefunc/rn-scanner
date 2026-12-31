@@ -28,6 +28,9 @@ The packages are not published to npm: install them from this repository at a re
 
 ### Changed
 
+- **The web detector starts sooner from the second visit on.** ONNX Runtime's WebAssembly is compiled
+  from its URL, so Chrome keeps the compiled code (README, "Web"). A later `configure` of the same
+  detector does not download or compile it again.
 - The detector's thread is named `rnscanner`, so profilers show it.
 - The device run's `totalMs` is now measured from the copy to the result, waits included; before, it
   was the sum of preprocess, inference and decode.

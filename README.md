@@ -384,7 +384,11 @@ The API is the one of iOS and Android, with these differences:
   model and WebAssembly URLs against the page before handing them to the worker, since a `blob:`
   worker has no base for relative URLs.
 - ONNX Runtime Web uses WebGPU when the browser has it, else WebAssembly, on one thread by default
-  (below). Its binary is 29.5 MB, downloaded on first use.
+  (below). Its binary is 29.5 MB, downloaded on first use. Serve it with the MIME type
+  `application/wasm` and without `Cache-Control: no-store`: Chrome then also keeps the compiled code,
+  and the next visit starts sooner. On a budget Android phone, with the file already cached in both
+  cases, loading the detector took 1.8 and 2.0 s instead of 3.4 and 3.6 s on WebAssembly, and 2.5 s
+  instead of 4.0 s on WebGPU.
 - `useDocumentDetector` returns `frameOutput` as a ref for a `<video>` that plays a camera stream;
   `DocumentScannerView` opens the camera itself (`getUserMedia`). The camera needs HTTPS or
   localhost.

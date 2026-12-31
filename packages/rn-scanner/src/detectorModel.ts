@@ -13,7 +13,8 @@ export interface WebFiles {
   readonly coreWasm: string
   /**
    * URL of `dist/ort-wasm-simd-threaded.jsep.wasm` of `onnxruntime-web` 1.31.1, the binary of
-   * the build the detector imports (WebAssembly and WebGPU).
+   * the build the detector imports (WebAssembly and WebGPU). Served as `application/wasm`, Chrome
+   * keeps its compiled code for the next visit.
    */
   readonly ortWasm: string
 }

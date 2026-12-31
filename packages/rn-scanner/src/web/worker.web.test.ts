@@ -19,6 +19,7 @@ mock.module('onnxruntime-web', () => ({
   },
 }))
 mock.module('../../wasm/core.js', () => ({ default: () => {} }))
+mock.module('./ortWasm', () => ({ compileWasm: async () => ({}), startFromModule() {} }))
 mock.module('./core', () => ({ instantiateCore: async () => ({ version: 'test' }) }))
 mock.module('./engine', () => ({
   checkModelShapes() {},
