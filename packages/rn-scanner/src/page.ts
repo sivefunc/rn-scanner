@@ -24,7 +24,8 @@ export interface CaptureTimings {
    * finds nothing). Zeros with `redetect: 'off'`.
    */
   readonly find: DetectionTimings
-  /** Straightening the page: the steps of `warpImage`. */
+  /** Straightening the page: the steps of `warpImage`. On the web `copyMs` is 0 after a search, which reads
+   * the photo for both. */
   readonly warp: WarpTimings
   /** The whole photo encoded as JPEG and written to a file. */
   readonly saveOriginalMs: number
