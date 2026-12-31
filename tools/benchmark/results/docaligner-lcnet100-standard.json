@@ -1,0 +1,65 @@
+{
+  "provider": "docaligner-lcnet100",
+  "modelSha256": "f4117b786e3a18470f3865c93f3c2bd69d9b998edd60f385574a5c665e79594e",
+  "scope": "standard",
+  "pictures": 1000,
+  "parts": {
+    "rwmd": {
+      "pictures": 350,
+      "found": 219,
+      "right": 138,
+      "meanJI": 0.5274,
+      "cornerErrPct": {
+        "p50": 1.0597,
+        "p95": 12.9236
+      }
+    },
+    "midv2020": {
+      "pictures": 100,
+      "found": 100,
+      "right": 100,
+      "meanJI": 0.9795,
+      "cornerErrPct": {
+        "p50": 0.2192,
+        "p95": 0.4291
+      }
+    },
+    "smartdoc15-ch1": {
+      "pictures": 100,
+      "found": 100,
+      "right": 100,
+      "meanJI": 0.9794,
+      "cornerErrPct": {
+        "p50": 0.2113,
+        "p95": 0.3194
+      }
+    },
+    "smartdoc15-ch2": {
+      "pictures": 100,
+      "found": 87,
+      "readable": 23
+    },
+    "open-images": {
+      "pictures": 100,
+      "found": 1
+    },
+    "synthetic": {
+      "pictures": 200,
+      "found": 188,
+      "right": 171,
+      "meanJI": 0.8995,
+      "cornerErrPct": {
+        "p50": 0.2808,
+        "p95": 3.3415
+      }
+    },
+    "synthetic-empty": {
+      "pictures": 50,
+      "found": 0
+    }
+  },
+  "trainingData": "SmartDoc 2015, MIDV-500/2019/2020, CORD, synthetic (per DocAligner docs; not covered by the weights license)",
+  "runtime": "onnxruntime-web 1.31.1, wasm backend, 1 thread; Bun 1.5.0",
+  "tesseract": "5.5.5",
+  "date": "2026-12-31"
+}

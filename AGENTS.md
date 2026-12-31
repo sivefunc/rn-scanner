@@ -61,7 +61,7 @@ changing it.
 - Docs move with the code: the last task of every plan, and any PR that adds a command, a package
   or a workflow rule, updates `README.md` (what works, layout, commands) and this file.
 - When a block of work is merged and pushed, delete `node_modules` and build output in that
-  checkout (`build*/`, the generated `apps/example/android` and `apps/example/ios`,
+  checkout (`build*/`, `tools/benchmark/pictures/`, the generated `apps/example/android` and `apps/example/ios`,
   `packages/rn-scanner/ios/onnxruntime/`) before leaving it idle; reinstall when work resumes.
   First check that no commit exists only locally: `git log --all --not --remotes --oneline` in
   every clone and worktree. Never delete `.env` files or `.superpowers/`.
@@ -69,7 +69,7 @@ changing it.
 ## Commands
 
 Bun 1.5.0 runs everything it can. Before pushing, run the checks for what you changed; CI runs all of
-them on the PR. Its `js`, `cpp` and `wasm` jobs run `fmt:check` and the rows below, except `native.ts`,
+them on the PR. Its `js`, `cpp` and `wasm` jobs run `fmt:check` and the rows below, except `bench`, `native.ts`,
 `profile.ts` and `specs`:
 
 | Command                                    | What it does                                                                                          |
@@ -78,6 +78,7 @@ them on the PR. Its `js`, `cpp` and `wasm` jobs run `fmt:check` and the rows bel
 | `bun run lint`                             | `bun lint`: its recommended rules plus those in `bunfig.toml`                                         |
 | `bun run check`                            | Type check (`bun check`)                                                                              |
 | `bun run test`                             | All TS tests; wasm and model tests skip if their files are missing                                    |
+| `bun run bench`                            | The standard accuracy run of every fetched model on 1,000 public pictures (tools/benchmark/README.md) |
 | `bun run providers:report --check`         | `docs/PROVIDERS.md` and its charts match the committed benchmark results (no flag: regenerates them)  |
 | `bun run cpp:test`                         | C++ core, native build + doctest                                                                      |
 | `bun run native:test`                      | Native module's platform-free C++, host build + doctest; on macOS also the Apple Vision runner        |

@@ -16,9 +16,41 @@ A detector provider is a model package in `packages/models/`: its manifest and a
 
 To use one, add its package, run `bun run fetch` in it (the file is downloaded from the manifest's `url` and checked by sha256), and give its manifest and model file to the detector as the README's [Install](../README.md#install) shows for the default. Adding a model of your own: [ADDING-A-MODEL.md](ADDING-A-MODEL.md).
 
+## Standard benchmark
+
+The same 1,000 pictures for every model: a fixed part of five public photo sets and of the synthetic set (`bun run bench`; [how it works](../tools/benchmark/README.md#standard-run)). A page is right when its JI, the overlap with the true page once the perspective is removed, is 0.9 or more. In brackets, the 95 % confidence interval. The order is that of the real photos; models whose intervals overlap there share ranks.
+
+| Rank   | Package                                                                       | Real photos: right | Identity cards: right | SmartDoc 2015: right | Synthetic: right | Readable after straightening, of 100 | False positives, of 150 |
+| ------ | ----------------------------------------------------------------------------- | ------------------ | --------------------- | -------------------- | ---------------- | ------------------------------------ | ----------------------- |
+| 1 to 3 | [`docaligner-fastvit-sa24`](../packages/models/docaligner-fastvit-sa24)       | 43 % (38 to 48)    | 100 % (96 to 100)     | 100 % (96 to 100)    | 87 % (82 to 91)  | 49                                   | 2                       |
+| 1 to 3 | [`docaligner-lcnet100`](../packages/models/docaligner-lcnet100)               | 39 % (34 to 45)    | 100 % (96 to 100)     | 100 % (96 to 100)    | 86 % (80 to 90)  | 23                                   | 1                       |
+| 1 to 3 | [`docaligner-fastvit-t8`](../packages/models/docaligner-fastvit-t8) (default) | 34 % (29 to 39)    | 100 % (96 to 100)     | 100 % (96 to 100)    | 73 % (66 to 79)  | 10                                   | 1                       |
+| 4 to 5 | [`makeacopy-docquad`](../packages/models/makeacopy-docquad)                   | 19 % (15 to 24)    | 51 % (41 to 61)       | 99 % (95 to 100)     | 64 % (57 to 70)  | 53                                   | 61                      |
+| 4 to 5 | [`docaligner-lcnet050`](../packages/models/docaligner-lcnet050)               | 18 % (15 to 23)    | 85 % (77 to 91)       | 99 % (95 to 100)     | 36 % (29 to 42)  | 5                                    | 22                      |
+
+Readable: read by Tesseract 5.5.5 with at most 5 % of wrong letters. False positives: a page reported in a picture that has none; fewer is better.
+
+Whether the models learned from these sets, as their authors say:
+
+| Package                                                                       | RWMD-Extended | MIDV-2020                                            | SmartDoc 2015, challenge 1                               |
+| ----------------------------------------------------------------------------- | ------------- | ---------------------------------------------------- | -------------------------------------------------------- |
+| [`docaligner-fastvit-sa24`](../packages/models/docaligner-fastvit-sa24)       | not listed    | listed for training or testing, without saying which | used for its own testing; listed for training or testing |
+| [`docaligner-lcnet100`](../packages/models/docaligner-lcnet100)               | not listed    | listed for training or testing, without saying which | used for its own testing; listed for training or testing |
+| [`docaligner-fastvit-t8`](../packages/models/docaligner-fastvit-t8) (default) | not listed    | listed for training or testing, without saying which | used for its own testing; listed for training or testing |
+| [`makeacopy-docquad`](../packages/models/makeacopy-docquad)                   | not listed    | not listed                                           | trained on part of it                                    |
+| [`docaligner-lcnet050`](../packages/models/docaligner-lcnet050)               | not listed    | listed for training or testing, without saying which | used for its own testing; listed for training or testing |
+
+The photo sets, with the pictures taken from each:
+
+- **RWMD-Extended** (350): real phone photos of eleven kinds of documents, its test part. Creative Commons Attribution, no version stated. <https://github.com/mira-ai-lab/rdlnet>
+- **MIDV-2020** (100): photos of 1,000 invented identity cards and passports. CC BY-SA 2.5. <https://zenodo.org/records/18786808>
+- **SmartDoc 2015, challenge 1** (100): video frames of 30 printed A4 pages on five backgrounds. CC BY 4.0. <https://zenodo.org/records/1230218>
+- **SmartDoc 2015, challenge 2** (100): photos of 50 printed pages whose exact text is known. CC BY 4.0. <https://zenodo.org/records/2572929>
+- **Open Images V7** (100): photos of tables, floors and rooms with no document, each looked at. CC BY 2.0 as listed by the dataset. <https://storage.googleapis.com/openimages/web/index.html>
+
 ## Accuracy
 
-Measured with the library's pipeline (WebAssembly core, `onnxruntime-web`); the native platforms run the same core and model. SmartDoc 2015 Challenge 1 is real video of printed pages, but every model here lists it in its training data, so its score is not a measure on unseen data. The synthetic set (1000 pages, 200 scenes with no page) is procedural and nobody trained on it. Mean JI is the Jaccard index of SmartDoc's protocol, a missed page counting 0; corner error is in % of the image diagonal.
+Measured with the library's pipeline (WebAssembly core, `onnxruntime-web`); the native platforms run the same core and model. SmartDoc 2015 Challenge 1 is real video of printed pages, but it is not new to any model here: DocAligner used it for its own testing and lists it with its training data, and DocQuadNet trained on part of it. The synthetic set (1000 pages, 200 scenes with no page) is procedural and nobody trained on it. Mean JI is the Jaccard index of SmartDoc's protocol, a missed page counting 0; corner error is in % of the image diagonal.
 
 | Package                                                                       | SmartDoc: mean JI               | Synthetic: found   | Synthetic: mean JI | Synthetic: corner error p50 / p95 | Synthetic: pages found in 200 scenes with none |
 | ----------------------------------------------------------------------------- | ------------------------------- | ------------------ | ------------------ | --------------------------------- | ---------------------------------------------- |

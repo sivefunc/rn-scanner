@@ -22,6 +22,9 @@ The packages are not published to npm: install them from this repository at a re
 - **Benchmark:** the device run times the way from the camera to the screen and the CPU time of every
   thread, the capture run every step of a capture, and `profile.ts` the default model operator by
   operator on the phone.
+- **Standard benchmark:** `bun run bench` measures every model on the same 1,000 pictures of five public
+  photo sets and the synthetic set, downloads only those, and orders the models in docs/PROVIDERS.md
+  with confidence intervals. `--full` takes every picture.
 
 ### Changed
 
