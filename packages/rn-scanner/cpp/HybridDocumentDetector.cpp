@@ -73,7 +73,7 @@ int positiveInt(double value, const char* name) {
 }  // namespace
 
 HybridDocumentDetector::~HybridDocumentDetector() {
-  loads_.invalidate([this] { stopWorker(); });
+  loads_.invalidate([this] { frames_.stop(); });
 }
 
 std::string HybridDocumentDetector::getCoreVersion() { return RNSCANNER_CORE_VERSION; }
@@ -183,30 +183,22 @@ std::shared_ptr<Promise<WarpedImage>> HybridDocumentDetector::warpImage(
 
 bool HybridDocumentDetector::enqueue(
     const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) {
-  // Runs on the camera thread, inside the frame output's worklet. Our code allocates nothing once
-  // the plane copies have grown to the frame size; VisionCamera's getters create their own
-  // wrappers (JNI on Android). The mailbox checks for a free slot before any getter is called.
-  return mailbox_.offer(
-      [&frame](::rnscanner::FrameMailbox::Slot& slot) { return copyFrame(*frame, slot); });
+  return frames_.offer(frame);
 }
 
 void HybridDocumentDetector::setOnResult(const std::function<void(const FrameResult&)>& onResult) {
-  auto stored = std::make_shared<const std::function<void(const FrameResult&)>>(onResult);
-  std::lock_guard<std::mutex> lock(settingsMutex_);
-  onResult_ = std::move(stored);
+  frames_.setOnResult(onResult);
 }
 
 void HybridDocumentDetector::setVisibleRegion(const Rect& region) {
-  const ::rnscanner::Rect r = toVisibleRegion(region);
-  std::lock_guard<std::mutex> lock(settingsMutex_);
-  visibleRegion_ = r;
+  frames_.setVisibleRegion(region);
 }
 
 void HybridDocumentDetector::release() {
   std::unique_ptr<Model> old, oldFallback;
   loads_.invalidate([&] {
     // The worker is joined without `mutex_` held: it takes it for every frame.
-    stopWorker();
+    frames_.stop();
     std::lock_guard<std::mutex> lock(mutex_);
     std::swap(model_, old);
     std::swap(fallback_, oldFallback);
@@ -215,59 +207,13 @@ void HybridDocumentDetector::release() {
 }
 
 void HybridDocumentDetector::startWorker() {
-  if (worker_.joinable()) return;
-  // Within this capacity the worker's results never allocate for their peaks.
-  frameResult_.peaks.reserve(4);
-  mailbox_.open();
-  try {
-    worker_ = std::thread([this] { runWorker(); });
-  } catch (...) {
-    mailbox_.close();  // no worker: offers would be accepted and never processed
-    throw;
-  }
-}
-
-void HybridDocumentDetector::stopWorker() {
-  if (!worker_.joinable()) return;
-  mailbox_.close();
-  worker_.join();
-}
-
-void HybridDocumentDetector::runWorker() {
-  // A plain std::thread: never attached to the JVM, so the garbage collector never waits for it.
-  nameThisThread("rnscanner");
-  while (::rnscanner::FrameMailbox::Slot* slot = mailbox_.take()) {
-    std::shared_ptr<const std::function<void(const FrameResult&)>> onResult;
-    bool analyzed = false;
-    try {
-      ::rnscanner::Rect visible;
-      {
-        std::lock_guard<std::mutex> lock(settingsMutex_);
-        onResult = onResult_;
-        visible = visibleRegion_;
-      }
-      const ::rnscanner::AdaptedFrame& f = slot->frame;
-      const auto range =
-          slot->videoRange ? ::rnscanner::LumaRange::Video : ::rnscanner::LumaRange::Full;
-      frameResult_.timings = startTimings(slot->startedAt, slot->copyMs);
-      analyze({f.image, f.rotation, visible, f.image.planes[0], range}, frameResult_, true);
-      frameResult_.frame = frameInfoOf(*slot);
-      frameResult_.timings.totalMs = msSince(slot->startedAt);
-      analyzed = true;
-    } catch (...) {
-      // Nothing may escape a std::thread. An analysis that throws (an error result that cannot
-      // allocate its message) drops this frame; the slot is freed below all the same.
-    }
-    mailbox_.done();
-    if (!analyzed || !onResult || !*onResult) continue;
-    try {
-      // Nitro copies the result into the call it queues for the JS thread: the one per-frame
-      // allocation, outside our code (JSCallback.hpp).
-      (*onResult)(frameResult_);
-    } catch (...) {
-      // Nothing may escape a std::thread; a result that cannot be delivered is dropped.
-    }
-  }
+  frames_.start([this] {
+    frames_.run([this](const ::rnscanner::FrameMailbox::Slot& slot,
+                       const ::rnscanner::Rect& visible, FrameResult& out) {
+      const ::rnscanner::AdaptedFrame& f = slot.frame;
+      analyze({f.image, f.rotation, visible, f.image.planes[0], lumaRangeOf(slot)}, out, true);
+    });
+  });
 }
 
 std::optional<std::string> HybridDocumentDetector::run(Model& model, const Input& in,
@@ -326,7 +272,7 @@ void HybridDocumentDetector::analyze(const Input& in, FrameResult& out, bool cam
   }
 
   out.confidence = d.confidence;
-  out.peaks.resize(4);  // frames: within the capacity startWorker reserved, no allocation
+  out.peaks.resize(4);  // frames: within the capacity FrameWorker reserved, no allocation
   std::copy(d.peaks.begin(), d.peaks.end(), out.peaks.begin());
   // Only a found quad is reported; `peaks` still shows how close the model came.
   const auto start = Clock::now();

@@ -6,11 +6,9 @@
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <rnscanner/types.hpp>
 #include <string>
-#include <thread>
 
-#include "FrameMailbox.hpp"
+#include "FrameWorker.hpp"
 #include "HybridAppleVisionDetectorSpec.hpp"
 
 namespace margelo::nitro::rnscanner {
@@ -21,10 +19,10 @@ namespace margelo::nitro::rnscanner {
 /// `useAppleVisionDetector()`. Default-constructible, as Nitro autolinking requires.
 ///
 /// Threading: every member may be called from any thread. `detectImage` and `warpImage` run on
-/// Nitro's thread pool. Camera frames go from `enqueue` (camera thread) through a one-slot mailbox
-/// to a worker `std::thread`, started by `start` and joined by `release` and the destructor; the
-/// worker owns its `VisionFrameDetector` (request, handler and pixel buffer). Each `detectImage`
-/// makes its own request, so still images and frames run side by side.
+/// Nitro's thread pool. Camera frames go from `enqueue` (camera thread) to a `FrameWorker`,
+/// started by `start` and joined by `release` and the destructor; its thread owns its
+/// `VisionFrameDetector` (request, handler and pixel buffer). Each `detectImage` makes its own
+/// request, so still images and frames run side by side.
 class HybridAppleVisionDetector : public HybridAppleVisionDetectorSpec {
  public:
   HybridAppleVisionDetector() : HybridObject(TAG) {}
@@ -61,22 +59,11 @@ class HybridAppleVisionDetector : public HybridAppleVisionDetectorSpec {
   void release() override;
 
  private:
-  void stopWorker();
-  void runWorker();
-
   // Read by the worker for every frame and by detectImage; until `start`, DEFAULT_MIN_CONFIDENCE
   // of src/providers/appleVision.ts (tools/benchmark/results/calibration.json, measured on macOS).
   std::atomic<float> minConfidence_{0.8f};
 
-  std::mutex settingsMutex_;  // guards onResult_ and visibleRegion_
-  // A shared_ptr, so the worker takes a reference per frame without copying the function.
-  std::shared_ptr<const std::function<void(const FrameResult&)>> onResult_;
-  ::rnscanner::Rect visibleRegion_{0.f, 0.f, 1.f, 1.f};
-
-  std::mutex workerMutex_;  // guards worker_ (start and stop)
-  std::thread worker_;
-  ::rnscanner::FrameMailbox mailbox_;
-  FrameResult frameResult_;  // the worker's result, filled in place for every frame
+  FrameWorker frames_;
 };
 
 }  // namespace margelo::nitro::rnscanner
