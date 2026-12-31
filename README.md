@@ -26,21 +26,6 @@ detection. Each platform runs the same C++ core and the same model by default.
 photo and compares its corners with the ones the web pipeline gives on desktop (largest difference
 6.0e-8 on Android, iOS and in Chromium).
 
-| Part                                                     | Where                                                           | State                                                                         |
-| -------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| C++ core: preprocess, decode, geometry                   | `cpp/core`                                                      | Done. Host tests, sanitizers in CI                                            |
-| C++ core: photometrics, warp, enhance                    | `cpp/core`                                                      | Done                                                                          |
-| The same core as WebAssembly                             | `cpp/core/wasm`, `packages/rn-scanner/src/web`                  | Done. Same results as the native build (parity test)                          |
-| Model manifest and model packages                        | `packages/rn-scanner/src/manifest.ts`, `packages/models/*`      | Done. End-to-end test on a real photo                                         |
-| Decision layer (TypeScript)                              | `packages/rn-scanner/src/logic`                                 | Done: stabilizer, quality, guidance, auto-capture, coordinates                |
-| Native module (Nitro, iOS and Android)                   | `packages/rn-scanner/cpp`, `android`, `ios`                     | `detectImage`, `warpImage`, live frames (`useDocumentDetector`)               |
-| Scanner hook (headless)                                  | `packages/rn-scanner/src/useDocumentScanner.ts`                 | `useDocumentScanner`: quad in view pixels, guidance, auto-capture             |
-| Scanner view and capture                                 | `packages/rn-scanner/src/DocumentScannerView.tsx`, `capture.ts` | `<DocumentScannerView>`: camera, overlay, auto-capture, straightened page     |
-| Replay source (no camera)                                | `packages/rn-scanner/src/useReplaySource.ts`                    | `useReplaySource`, `source={{ replay }}`: still images through the same steps |
-| Web                                                      | `packages/rn-scanner/src/*.web.ts(x)`, `src/web`                | Detector in a Web Worker (core in WebAssembly, ONNX Runtime Web), webcam view |
-| Apple Vision provider (iOS, opt-in)                      | `packages/rn-scanner/ios`, `src/providers/appleVision.ts`       | `useAppleVisionDetector`, `provider="apple-vision"`                           |
-| Benchmark, providers list (`docs/PROVIDERS.md`), release |                                                                 | Benchmark and providers page done; version 0.1.0 (git tag, not on npm)        |
-
 ## Install
 
 Nothing is on npm yet: use the packages from this repository at a release tag (`v0.1.0`; the
@@ -139,22 +124,22 @@ itself that long after each capture. An automatic capture that fails is reported
 and re-arms by itself. `capture()` works while paused. Without the view, `useDocumentScanner`
 returns `pause()` for a page the app takes itself, and `reset()` to re-arm.
 
-| Prop                                  | Default                                                           | What it does                                                                                                |
-| ------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `manifest`, `modelPath`               | required for the model                                            | The model's `manifest.json` and the path of its `.onnx` file (on the web, its URL)                          |
-| `provider`                            | `'model'`                                                         | `'apple-vision'`: Apple Vision instead of the model, iOS only; see [Apple Vision](#apple-vision-ios-opt-in) |
-| `coreML`                              | `false`                                                           | iOS only: runs the model with CoreML instead of on the CPU; see [CoreML](#coreml-ios-opt-in)                |
-| `threads`                             | `2`, on the web `1`                                               | Threads the model runs on; for more than one on the web see [below](#threads-on-the-web)                    |
-| `source`                              | `'camera'`                                                        | `{ replay: images }`: still images instead of the camera, no permission (simulator, tests, demos)           |
-| `autoCapture`                         | `{ enabled: true, sensitivity: 0.7 }`                             | Sensitivity 0..1: the page must be held 2000 ms at 0, 600 ms at 1; `rearmAfterMs`: see above                |
-| `quality`                             | `'balanced'`                                                      | `'strict'`, `'permissive'`, or your own limits (`QualityThresholds`)                                        |
-| `refocus`                             | `true`                                                            | iOS and Android: asks the camera to focus on a page that is held still but stays blurred                    |
-| `filter`                              | `'color'`                                                         | The look of the page: `'color'`, `'gray'`, `'bw'`                                                           |
-| `capture`                             | `{ redetect: 'around-live', margin: 0.2, photoSize: 'document' }` | How a capture finds the page on the photo; see below                                                        |
-| `overlay`, `renderOverlay`            | the built-in overlay                                              | Colors and guidance texts of the built-in overlay, or a function that draws your own                        |
-| `onDetection`, `onCapture`, `onError` |                                                                   | Every scanner state; every auto-captured page; model, camera, torch and capture errors                      |
-| `isActive`                            | `true`                                                            | `false` stops the camera, for example while the app shows a page                                            |
-| `web`                                 |                                                                   | Web only, required there: the WebAssembly files' URLs                                                       |
+| Prop                                  | Default                                                           | What it does                                                                                                                   |
+| ------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `manifest`, `modelPath`               | required for the model                                            | The model's `manifest.json` and the path of its `.onnx` file (on the web, its URL)                                             |
+| `provider`                            | `'model'`                                                         | `'apple-vision'`: Apple Vision instead of the model, iOS only; see [Apple Vision](#apple-vision-ios-opt-in)                    |
+| `coreML`                              | `false`                                                           | iOS only: runs the model with CoreML instead of on the CPU; see [CoreML](#coreml-ios-opt-in)                                   |
+| `threads`                             | `2`, on the web `1`                                               | Threads the model runs on; for more than one on the web see [below](#threads-on-the-web)                                       |
+| `source`                              | `'camera'`                                                        | `{ replay: images }`: still images instead of the camera, no permission (simulator, tests, demos); headless: `useReplaySource` |
+| `autoCapture`                         | `{ enabled: true, sensitivity: 0.7 }`                             | Sensitivity 0..1: the page must be held 2000 ms at 0, 600 ms at 1; `rearmAfterMs`: see above                                   |
+| `quality`                             | `'balanced'`                                                      | `'strict'`, `'permissive'`, or your own limits (`QualityThresholds`)                                                           |
+| `refocus`                             | `true`                                                            | iOS and Android: asks the camera to focus on a page that is held still but stays blurred                                       |
+| `filter`                              | `'color'`                                                         | The look of the page: `'color'`, `'gray'`, `'bw'`                                                                              |
+| `capture`                             | `{ redetect: 'around-live', margin: 0.2, photoSize: 'document' }` | How a capture finds the page on the photo; see below                                                                           |
+| `overlay`, `renderOverlay`            | the built-in overlay                                              | Colors and guidance texts of the built-in overlay, or a function that draws your own                                           |
+| `onDetection`, `onCapture`, `onError` |                                                                   | Every scanner state; every auto-captured page; model, camera, torch and capture errors                                         |
+| `isActive`                            | `true`                                                            | `false` stops the camera, for example while the app shows a page                                                               |
+| `web`                                 |                                                                   | Web only, required there: the WebAssembly files' URLs                                                                          |
 
 The library has no texts of its own: `overlay.guidance` maps each guidance (`'partial'`,
 `'too-dark'`, `'hold-still'`, ...) to the app's words, as `apps/example/src/ScannerScreen.tsx`
@@ -212,7 +197,8 @@ What it costs:
 
 - **Memory:** both models are loaded when the detector is configured, as two ONNX Runtime sessions,
   so the app holds the second model's weights and tensors for as long as the detector lives (the
-  model files are 4.8 MB to 13 MB). Not measured on a device with two models yet.
+  model files are 4.8 MB to 13 MB, except `docaligner-fastvit-sa24` at 83 MB). Not measured on a
+  device with two models yet.
 - **Time:** with no page in view the fallback runs, after the main model, on one frame in
   `afterMisses`, which then runs both models. While the fallback holds the page, one frame
   in `afterMisses + 1` runs both models. A still image where the main model finds nothing runs both.
@@ -225,12 +211,10 @@ What it costs:
 the same model and gives the same corners. **It has not been measured on an iPhone**, so it is off by
 default. On a Mac (M1 Pro, one frame every 100 ms, `tools/benchmark/results/native-mac.json`):
 
-| Default model                               | Inference p50 | CPU time per frame | Peak memory | Load    |
-| ------------------------------------------- | ------------- | ------------------ | ----------- | ------- |
-| Version 1.0.0 of the file, CPU              | 31.8 ms       | 75.9 ms            | 86 MB       | 37 ms   |
-| Version 2.0.0, CPU (the default)            | 31.0 ms       | 73.5 ms            | 82 MB       | 34 ms   |
-| Version 1.0.0, CoreML (split into 16 parts) | 18.4 ms       | 41.8 ms            | 173 MB      | 2121 ms |
-| Version 2.0.0, CoreML                       | 11.3 ms       | 7.1 ms             | 128 MB      | 444 ms  |
+| Default model    | Inference p50 | CPU time per frame | Peak memory | Load   |
+| ---------------- | ------------- | ------------------ | ----------- | ------ |
+| CPU (by default) | 31.0 ms       | 73.5 ms            | 82 MB       | 34 ms  |
+| CoreML           | 11.3 ms       | 7.1 ms             | 128 MB      | 444 ms |
 
 - Use it with the default model. The other packages gain nothing: the two LCNets were slower with
   CoreML than on the CPU, and CoreML refuses `makeacopy-docquad`.
@@ -442,11 +426,10 @@ Android phone, licenses and training data. It is generated from `tools/benchmark
 | [`docaligner-lcnet050`](packages/models/docaligner-lcnet050)         | `coords`  | Optional                       |
 | [`makeacopy-docquad`](packages/models/makeacopy-docquad)             | `heatmap` | Optional                       |
 
-On 2026-12-02 DocAligner LCNet-100 was the default for part of a day, then FastViT-T8 again
-(maintainer decisions). FastViT-T8 finds the page in the one real photo of the tests
+FastViT-T8 is the default: it finds the page in the one real photo of the tests
 (`packages/rn-scanner/fixtures/notebook-on-desk.jpg`, an open notebook) and LCNet-100 does not;
 and on the budget Android phone of `tools/benchmark/results/device/`, LCNet-100's inference is
-slower (median 120 ms against 111 ms) and the app's memory (PSS) larger. On the synthetic set
+slower (median 120 ms against 106 ms) and the app's memory (PSS) larger. On the synthetic set
 LCNet-100 finds more pages (934 of 1000 against 851), and on SmartDoc 2015 the two are level.
 
 ## How detection works
@@ -599,8 +582,8 @@ Requirements: [Bun](https://bun.com) 1.5.0, CMake ≥ 3.21, Ninja, a C++20 compi
 
 ```sh
 bun install
-bun run fmt:check && bun run lint && bun run check && bun run test   # with the next line, what CI's js job runs
-bun run providers:report --check                                      # docs/PROVIDERS.md matches the results
+bun run fmt:check && bun run lint && bun run check && bun run test   # what CI's js job runs
+bun run providers:report --check                                      # docs/PROVIDERS.md matches the results (`test` checks it)
 bun run bench                                                         # accuracy of every model on 1,000 public pictures
 bun run cpp:test                                                      # C++ core, native
 bun run native:test                                                   # native module's portable C++ (+ Apple Vision on macOS)

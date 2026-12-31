@@ -11,7 +11,7 @@ values 0..1, hence the Sigmoid. The mask head (`out1`) is not an output: nothing
 and dropping it removes its two convolutions from the graph.
 
 Usage:
-  python -I convert.py <model.ncnn.param> <model.ncnn.bin> <out.onnx> [--size 256]
+  python -I convert.py <model.ncnn.param> <model.ncnn.bin> <out.onnx>
 
 Formats, from NCNN's source (src/paramdict.cpp, src/modelbin.cpp, docs/developer-guide/
 operation-param-weight-table.md):
@@ -33,6 +33,8 @@ PARAM_MAGIC = 7767517
 TAG_FP32 = 0x00000000
 TAG_FP16 = 0x01306B47
 OPSET = 17
+# Input width and height of the model, pixels.
+SIZE = 256
 ONE_SIXTH = np.float32(1.0 / 6.0)
 
 
@@ -100,7 +102,6 @@ def convert(param_path, bin_path, size):
     nodes, inits = [], []
     shapes = {}  # blob name -> (C, H, W); a pooled vector is (C, 1, 1)
     alias = {}  # Split outputs -> their input
-    outputs = {}
 
     def blob(name):
         return alias.get(name, name)
@@ -257,16 +258,12 @@ def convert(param_path, bin_path, size):
         else:
             raise ValueError(f"{layer.name}: layer type {t} is not supported")
 
-        for o in layer.outputs:
-            if o in ("out0", "out1"):
-                outputs[o] = shapes[blob(o)]
-
     if weights.offset != len(weights.data):
         raise ValueError(f".bin has {len(weights.data) - weights.offset} bytes the .param does not use")
-    if "out0" not in outputs:
+    if "out0" not in shapes:
         raise ValueError("the graph has no out0")
 
-    c, h, w = outputs["out0"]
+    c, h, w = shapes["out0"]
     nodes.append(helper.make_node("Sigmoid", ["out0"], ["heatmap"], name="heatmap_sigmoid"))
     graph = helper.make_graph(
         nodes,
@@ -309,11 +306,10 @@ def main():
     parser.add_argument("param")
     parser.add_argument("bin")
     parser.add_argument("out")
-    parser.add_argument("--size", type=int, default=256, help="input width and height (default 256)")
     args = parser.parse_args()
-    model = convert(args.param, args.bin, args.size)
+    model = convert(args.param, args.bin, SIZE)
     onnx.save(model, args.out)
-    print(f"{args.out}: {len(model.graph.node)} nodes, input in0 [1,3,{args.size},{args.size}], output heatmap")
+    print(f"{args.out}: {len(model.graph.node)} nodes, input in0 [1,3,{SIZE},{SIZE}], output heatmap")
 
 
 if __name__ == "__main__":

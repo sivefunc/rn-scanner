@@ -16,11 +16,12 @@ All of this is in `manifest.json`; rn-scanner reads it from there and has no mod
 constants of its own.
 
 MakeACopy ships the model only in the NCNN format. `docquadnet256.onnx` was rebuilt from those
-files by `scripts/convert/convert.py`, which also appends the `Sigmoid` and leaves out the mask
-head; `scripts/convert/check.py` checked that it computes what NCNN computes (largest difference
-9.16e-05 on 20 SmartDoc frames, limit 1e-4). The source commit, the upstream line behind every
-input field, the corner order, the sigmoid and the pixel-centre convention are in
-[scripts/convert/README.md](scripts/convert/README.md).
+files by `packages/models/makeacopy-docquad/scripts/convert/convert.py` of the rn-scanner
+repository, which also appends the `Sigmoid` and leaves out the mask head; `check.py` beside it
+checked that it computes what NCNN computes (largest difference 9.16e-05 on 20 SmartDoc frames,
+limit 1e-4). The source commit, the upstream line behind every input field, the corner order, the
+sigmoid and the pixel-centre convention are in
+[that folder's README](https://github.com/sivefunc/rn-scanner/blob/main/packages/models/makeacopy-docquad/scripts/convert/README.md).
 
 ## The model file
 

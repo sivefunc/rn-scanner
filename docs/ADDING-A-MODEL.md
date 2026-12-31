@@ -247,8 +247,9 @@ run (`seen`), and run `bun run providers:report`.
   `feat(models): <model name>`. No `.onnx` in the commit (`git status` must not list one).
 - In the description: the license links (step 1), where the file comes from, the `model:check`
   output, and, for each input field, the upstream line it comes from.
-- CI's `wasm` job runs `model:fetch` and `model:check` on every package in `packages/models/`, so
-  the `url` must be reachable from CI. CI's other jobs run as for any PR.
+- CI's `wasm` job runs `model:fetch` and `model:check` on every package in `packages/models/` except
+  `docaligner-fastvit-sa24` (83 MB, optional: run both by hand when its manifest changes), so the
+  `url` must be reachable from CI. CI's other jobs run as for any PR.
 - Review checks the rules of [AGENTS.md](../AGENTS.md) and, for `packages/models/**`: the manifest
   is complete, the code and weights licenses allow redistribution, the training data is stated, and
   no `.onnx` is committed.

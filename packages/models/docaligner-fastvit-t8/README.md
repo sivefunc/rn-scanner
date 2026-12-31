@@ -31,9 +31,9 @@ repository's shared one, `tools/benchmark/src/fetch.ts`.
 ## Version 2.0.0
 
 The same weights as version 1.0.0 (DocAligner's file as published, 13.2 MB), not retrained, in half
-the space and in a form CoreML can run whole.
-[scripts/optimize](scripts/optimize/README.md) has the script, what it changes and the accuracy
-before and after.
+the space and in a form CoreML can run whole. The script, what it changes and the accuracy before
+and after are in the rn-scanner repository:
+[packages/models/docaligner-fastvit-t8/scripts/optimize](https://github.com/sivefunc/rn-scanner/blob/main/packages/models/docaligner-fastvit-t8/scripts/optimize/README.md).
 
 ## Licenses
 
