@@ -387,7 +387,7 @@ The API is the one of iOS and Android, with these differences:
   (below). Its binary is 29.5 MB, downloaded on first use. Serve it with the MIME type
   `application/wasm` and without `Cache-Control: no-store`: Chrome then also keeps the compiled code,
   and the next visit starts sooner. On a budget Android phone, with the file already cached in both
-  cases, loading the detector took 1.8 and 2.0 s instead of 3.4 and 3.6 s on WebAssembly, and 2.5 s
+  cases, loading the detector took 1.4 and 1.6 s instead of 3.4 and 3.6 s on WebAssembly, and 2.2 s
   instead of 4.0 s on WebGPU.
 - `useDocumentDetector` returns `frameOutput` as a ref for a `<video>` that plays a camera stream;
   `DocumentScannerView` opens the camera itself (`getUserMedia`). The camera needs HTTPS or
