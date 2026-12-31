@@ -1,7 +1,9 @@
-// The benchmark CLI: runs one provider (a model package) over one dataset, writes one row per
-// frame to `<out>/<provider>-<dataset>.csv.gz` and the summary to
+// The benchmark CLI. Without `--dataset` it is the standard run (standard.ts): 1,000 pictures of
+// several public sets for every model. With it, one provider (a model package) runs over one whole
+// dataset; it writes one row per frame to `<out>/<provider>-<dataset>.csv.gz` and the summary to
 // `tools/benchmark/results/<provider>-<dataset>.json`. See tools/benchmark/README.md.
 //
+//   bun run bench [--provider packages/models/docaligner-fastvit-t8] [--full] [--set rwmd]
 //   bun run bench --provider packages/models/docaligner-fastvit-t8 --dataset smartdoc \
 //     --smartdoc <dir> [--every N] --out <dir>
 //   bun run bench --provider packages/models/docaligner-fastvit-t8 --dataset synthetic \
@@ -24,6 +26,7 @@ import {
 } from './metrics'
 import { createBenchPipeline, type Pixels, RUNTIME } from './pipeline'
 import { loadSmartDoc } from './smartdoc'
+import { fetchStandard, runStandard } from './standard'
 import { cutFrames, renderSweepFrame, sizesFrames, visibleShare } from './sweeps'
 import { drawScene, EMPTY_SEEDS, PAGE_SEEDS, renderScene } from './synthetic'
 
@@ -67,13 +70,19 @@ export interface BenchSummary {
 }
 
 const USAGE = `Usage:
+  bun run bench:fetch [--full] [--set <name>]...
+  bun run bench [--provider <model package dir>]... [--full] [--set <name>]... [--jobs N]
   bun run bench --provider <model package dir> --dataset smartdoc --smartdoc <dir> [--every N] --out <dir>
   bun run bench --provider <model package dir> --dataset synthetic [--every N] --out <dir>
   bun run bench --provider <model package dir> --dataset sizes|cut --out <dir>`
 
 const { values: args } = parseArgs({
   options: {
-    provider: { type: 'string' },
+    provider: { type: 'string', multiple: true, default: [] },
+    fetch: { type: 'boolean', default: false },
+    full: { type: 'boolean', default: false },
+    set: { type: 'string', multiple: true, default: [] },
+    jobs: { type: 'string' },
     dataset: { type: 'string' },
     smartdoc: { type: 'string' },
     every: { type: 'string', default: '1' },
@@ -86,11 +95,31 @@ function fail(message: string): never {
   process.exit(2)
 }
 
-if (!args.provider || !args.out) fail('--provider and --out are required')
+if (!args.dataset) {
+  const jobs = args.jobs === undefined ? undefined : Number(args.jobs)
+  if (jobs !== undefined && !(Number.isInteger(jobs) && jobs > 0)) fail('--jobs must be positive')
+  try {
+    if (args.fetch) {
+      await fetchStandard({ full: args.full, parts: args.set })
+      process.exit(0)
+    }
+    await runStandard({
+      providers: args.provider,
+      full: args.full,
+      parts: args.set,
+      ...(jobs && { jobs }),
+    })
+    process.exit(0)
+  } catch (e) {
+    fail(e instanceof Error ? e.message : String(e))
+  }
+}
+const [provider] = args.provider
+if (!provider || !args.out) fail('--provider and --out are required with --dataset')
 const every = Number(args.every)
 if (!Number.isInteger(every) || every < 1) fail('--every must be a positive integer')
 
-const providerDir = resolve(args.provider)
+const providerDir = resolve(provider)
 const manifestPath = join(providerDir, 'manifest.json')
 const { file } = (await Bun.file(manifestPath).json()) as { file: string }
 const pipeline = await createBenchPipeline(manifestPath, join(providerDir, file))

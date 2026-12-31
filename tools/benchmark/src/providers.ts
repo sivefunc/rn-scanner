@@ -14,8 +14,12 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { rankSpreads, wilson } from './metrics'
+import { READABLE_CER } from './reading'
 import type { BenchSummary } from './run'
+import { SOURCES } from './sources'
 import type { SpeedSummary } from './speed'
+import { type Part, RIGHT_JI, type StandardSummary } from './standard'
 import { CUT_SHARES, SIZES } from './sweeps'
 import { EMPTY_SEEDS } from './synthetic'
 
@@ -28,6 +32,8 @@ interface ModelFacts {
   name: string
   fileFrom: string
   smartdocInTraining: string
+  /** What the model's authors say about the standard run's sets; a set that is absent: not listed. */
+  seen: Partial<Record<Part, string>>
   published: { name: string; smartdocJI: number; gflops: number } | null
 }
 
@@ -72,6 +78,7 @@ export interface Inputs {
     }
     npm: string
     results: Partial<Record<BenchSummary['dataset'], BenchSummary>>
+    standard: StandardSummary | null
     device: DeviceRun | null
   }[]
   speed: SpeedSummary | null
@@ -108,9 +115,11 @@ export function loadInputs(root = ROOT): Inputs {
       const path = join(results, `${facts.id}-${dataset}.json`)
       if (existsSync(path)) runs[dataset] = readJson<BenchSummary>(path)
     }
+    const standardPath = join(results, `${facts.id}-standard.json`)
+    const standard = existsSync(standardPath) ? readJson<StandardSummary>(standardPath) : null
     const deviceFile = deviceFiles.find((f) => f.endsWith(`-${facts.id}.json`))
     const device = deviceFile ? readJson<DeviceRun>(join(deviceDir, deviceFile)) : null
-    return { facts, manifest, npm, results: runs, device }
+    return { facts, manifest, npm, results: runs, standard, device }
   })
   const speedPath = join(results, 'speed-mac.json')
   return {
@@ -136,6 +145,82 @@ const table = (head: string[], rows: string[][]) =>
     `| ${head.map(() => '---').join(' | ')} |`,
     ...rows.map((r) => `| ${r.join(' | ')} |`),
   ].join('\n')
+
+/** The standard run: the models in the order of the real photos, with the ranks they may have. */
+function standardSection(inp: Inputs, label: (m: Inputs['models'][number]) => string): string[] {
+  const runs = inp.models.flatMap((m) => (m.standard ? [{ m, run: m.standard }] : []))
+  if (runs.length === 0) return ['## Standard benchmark', '', 'No results.', '']
+  const right = ({ run }: (typeof runs)[number], part: Part) => {
+    const p = run.parts[part]
+    if (p?.right === undefined) throw new Error(`${run.provider}-standard.json: no ${part}`)
+    return { k: p.right, n: p.pictures, interval: wilson(p.right, p.pictures) }
+  }
+  runs.sort((a, b) => right(b, 'rwmd').k - right(a, 'rwmd').k)
+  const ranks = rankSpreads(runs.map((r) => right(r, 'rwmd').interval))
+  const share = (r: (typeof runs)[number], part: Part) => {
+    const { k, n, interval } = right(r, part)
+    return `${pct(k, n)} (${interval.map((v) => Math.round(100 * v)).join(' to ')})`
+  }
+  const [first] = runs as [(typeof runs)[number]]
+  const parts = first.run.parts
+  const n = (part: Part) => parts[part]?.pictures ?? 0
+  const list = (part: Part) => {
+    const s = SOURCES[part as keyof typeof SOURCES]
+    return `- **${s.title}** (${n(part)}): ${s.what}. ${s.license}. <${s.home}>`
+  }
+  const seen = (m: Inputs['models'][number], part: Part) => m.facts.seen[part] ?? 'not listed'
+  return [
+    '## Standard benchmark',
+    '',
+    `The same ${first.run.pictures.toLocaleString('en-US')} pictures for every model: a fixed part of five public photo sets and of the synthetic set (\`bun run bench\`; [how it works](../tools/benchmark/README.md#standard-run)). A page is right when its JI, the overlap with the true page once the perspective is removed, is ${RIGHT_JI} or more. In brackets, the 95 % confidence interval. The order is that of the real photos; models whose intervals overlap there share ranks.`,
+    '',
+    table(
+      [
+        'Rank',
+        'Package',
+        `Real photos: right`,
+        'Identity cards: right',
+        'SmartDoc 2015: right',
+        'Synthetic: right',
+        `Readable after straightening, of ${n('smartdoc15-ch2')}`,
+        `False positives, of ${n('open-images') + n('synthetic-empty')}`,
+      ],
+      runs.map((r, i) => {
+        const [best, worst] = ranks[i] as [number, number]
+        const p = r.run.parts
+        return [
+          best === worst ? `${best}` : `${best} to ${worst}`,
+          label(r.m),
+          share(r, 'rwmd'),
+          share(r, 'midv2020'),
+          share(r, 'smartdoc15-ch1'),
+          share(r, 'synthetic'),
+          `${p['smartdoc15-ch2']?.readable ?? NA}`,
+          `${(p['open-images']?.found ?? 0) + (p['synthetic-empty']?.found ?? 0)}`,
+        ]
+      }),
+    ),
+    '',
+    `Readable: read by Tesseract ${first.run.tesseract} with at most ${Math.round(100 * READABLE_CER)} % of wrong letters. False positives: a page reported in a picture that has none; fewer is better.`,
+    '',
+    'Whether the models learned from these sets, as their authors say:',
+    '',
+    table(
+      ['Package', SOURCES.rwmd.title, SOURCES.midv2020.title, SOURCES['smartdoc15-ch1'].title],
+      runs.map(({ m }) => [
+        label(m),
+        seen(m, 'rwmd'),
+        seen(m, 'midv2020'),
+        seen(m, 'smartdoc15-ch1'),
+      ]),
+    ),
+    '',
+    'The photo sets, with the pictures taken from each:',
+    '',
+    ...(['rwmd', 'midv2020', 'smartdoc15-ch1', 'smartdoc15-ch2', 'open-images'] as const).map(list),
+    '',
+  ]
+}
 
 /** The page's Markdown, before formatting. */
 export function renderPage(inp: Inputs): string {
@@ -173,10 +258,12 @@ export function renderPage(inp: Inputs): string {
     '',
   )
 
+  out.push(...standardSection(inp, label))
+
   // Accuracy.
   out.push('## Accuracy', '')
   out.push(
-    "Measured with the library's pipeline (WebAssembly core, `onnxruntime-web`); the native platforms run the same core and model. SmartDoc 2015 Challenge 1 is real video of printed pages, but every model here lists it in its training data, so its score is not a measure on unseen data. The synthetic set (1000 pages, 200 scenes with no page) is procedural and nobody trained on it. Mean JI is the Jaccard index of SmartDoc's protocol, a missed page counting 0; corner error is in % of the image diagonal.",
+    "Measured with the library's pipeline (WebAssembly core, `onnxruntime-web`); the native platforms run the same core and model. SmartDoc 2015 Challenge 1 is real video of printed pages, but it is not new to any model here: DocAligner used it for its own testing and lists it with its training data, and DocQuadNet trained on part of it. The synthetic set (1000 pages, 200 scenes with no page) is procedural and nobody trained on it. Mean JI is the Jaccard index of SmartDoc's protocol, a missed page counting 0; corner error is in % of the image diagonal.",
     '',
   )
   out.push(

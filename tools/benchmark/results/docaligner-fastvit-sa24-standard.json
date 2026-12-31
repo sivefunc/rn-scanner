@@ -1,0 +1,65 @@
+{
+  "provider": "docaligner-fastvit-sa24",
+  "modelSha256": "7f9f5a8935b2eb22b3ee0245d34996063f54562df390d34714af2d76928695bc",
+  "scope": "standard",
+  "pictures": 1000,
+  "parts": {
+    "rwmd": {
+      "pictures": 350,
+      "found": 210,
+      "right": 150,
+      "meanJI": 0.5248,
+      "cornerErrPct": {
+        "p50": 0.6909,
+        "p95": 13.3236
+      }
+    },
+    "midv2020": {
+      "pictures": 100,
+      "found": 100,
+      "right": 100,
+      "meanJI": 0.9818,
+      "cornerErrPct": {
+        "p50": 0.2135,
+        "p95": 0.3347
+      }
+    },
+    "smartdoc15-ch1": {
+      "pictures": 100,
+      "found": 100,
+      "right": 100,
+      "meanJI": 0.9815,
+      "cornerErrPct": {
+        "p50": 0.1981,
+        "p95": 0.257
+      }
+    },
+    "smartdoc15-ch2": {
+      "pictures": 100,
+      "found": 97,
+      "readable": 49
+    },
+    "open-images": {
+      "pictures": 100,
+      "found": 2
+    },
+    "synthetic": {
+      "pictures": 200,
+      "found": 179,
+      "right": 174,
+      "meanJI": 0.8718,
+      "cornerErrPct": {
+        "p50": 0.2827,
+        "p95": 0.6005
+      }
+    },
+    "synthetic-empty": {
+      "pictures": 50,
+      "found": 0
+    }
+  },
+  "trainingData": "SmartDoc 2015, MIDV-500/2019/2020, CORD, synthetic (per DocAligner docs; not covered by the weights license)",
+  "runtime": "onnxruntime-web 1.31.1, wasm backend, 1 thread; Bun 1.5.0",
+  "tesseract": "5.5.5",
+  "date": "2026-12-31"
+}

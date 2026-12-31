@@ -394,7 +394,8 @@ The API is the one of iOS and Android, with these differences:
 
 A model is a package with its manifest; the `.onnx` file is downloaded from the manifest's `url` and
 checked by sha256. The detector takes any of them, and every one runs the same way on iOS, Android
-and the web. [docs/PROVIDERS.md](docs/PROVIDERS.md) compares them: accuracy on SmartDoc 2015 and
+and the web. [docs/PROVIDERS.md](docs/PROVIDERS.md) compares them: accuracy on 1,000 public pictures
+(`bun run bench`), on SmartDoc 2015 and
 synthetic scenes (also with large pages and pages cut by the frame), speed and memory on a budget
 Android phone, licenses and training data. It is generated from `tools/benchmark/results/` (see
 `tools/benchmark/README.md`).
@@ -565,6 +566,7 @@ Requirements: [Bun](https://bun.com) 1.5.0, CMake ≥ 3.21, Ninja, a C++20 compi
 ```sh
 bun install
 bun run fmt:check && bun run lint && bun run check && bun run test   # with the next line, what CI's js job runs
+bun run bench                                                         # accuracy of every model on 1,000 public pictures
 bun run providers:report --check                                      # docs/PROVIDERS.md matches the results
 bun run cpp:test                                                      # C++ core, native
 bun run native:test                                                   # native module's portable C++ (+ Apple Vision on macOS)
