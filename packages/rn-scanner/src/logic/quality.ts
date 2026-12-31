@@ -20,6 +20,12 @@ export interface QualityThresholds {
   readonly maxGlare: number
   /** Smallest `sharpness` (variance of the Laplacian of the luma, in squared luma levels). */
   readonly minSharpness: number
+  /**
+   * Smallest `sharpness` of a page held still, as a share (0..1) of the sharpest view of it in the last
+   * seconds. It finds the blur `minSharpness` misses, which has to let pages with little on them pass. 0, or
+   * unset, compares nothing.
+   */
+  readonly minSharpnessShare?: number
 }
 
 /**
@@ -36,6 +42,11 @@ const MAX_COVERAGE = 0.6
  * of `balanced` and `permissive`. The other values in tools/benchmark/results/calibration.json
  * (`maxCoverage`, `maxAngleDevDeg`, `minBrightness`, `minSharpness`) are not adopted: its synthetic
  * set has too few close or tilted pages for them. Glare is in neither of its datasets.
+ *
+ * `minSharpnessShare`: 30 photos of printed pages were blurred by steps and read again. With 26 % of their
+ * sharpness left they had 1.8 % of the letters wrong instead of 0.5 %, and with 10 %, 26 %. On a budget
+ * phone, a lens focused at 1.5 m instead of on the page left 29 %. In videos of pages filmed by hand, 117 of
+ * 123 frames held still kept over 40 %. How it was measured: https://github.com/sivefunc/rn-scanner/pull/54
  */
 export const QUALITY_PRESETS: Record<QualityPreset, QualityThresholds> = {
   balanced: {
@@ -46,6 +57,7 @@ export const QUALITY_PRESETS: Record<QualityPreset, QualityThresholds> = {
     minBrightness: 0.25,
     maxGlare: 0.02,
     minSharpness: 80,
+    minSharpnessShare: 0.35,
   },
   strict: {
     minCoverage: 0.4,
@@ -54,6 +66,7 @@ export const QUALITY_PRESETS: Record<QualityPreset, QualityThresholds> = {
     minBrightness: 0.3,
     maxGlare: 0.01,
     minSharpness: 120,
+    minSharpnessShare: 0.5,
   },
   permissive: {
     // tools/benchmark/results/calibration.json, presets.permissive.minCoverage (median JI >= 0.90).
@@ -63,6 +76,7 @@ export const QUALITY_PRESETS: Record<QualityPreset, QualityThresholds> = {
     minBrightness: 0.18,
     maxGlare: 0.05,
     minSharpness: 50,
+    minSharpnessShare: 0.2,
   },
 }
 

@@ -14,6 +14,8 @@ import {
   frameToView,
   type Guidance,
   guide,
+  createSharpest,
+  HOLD_STILL_BELOW,
   QUALITY_PRESETS,
   type QualityChecks,
   type QualityPreset,
@@ -199,6 +201,7 @@ export function createScanner(): Scanner {
   // One machine for the scanner's life, so a capture that fired stays latched whatever the
   // options do meanwhile.
   const capture: AutoCapture = createAutoCapture()
+  const sharpest = createSharpest()
   let options: ScannerOptions = {}
   // The ticket of the capture in progress, 0 when none. Each fire gets a new one, and `reset`
   // drops it: a capture that outlives a reset never ends the next one.
@@ -210,6 +213,7 @@ export function createScanner(): Scanner {
     lastMs = Number.NEGATIVE_INFINITY
     stabilizer?.reset()
     capture.reset()
+    sharpest.reset()
     current = 0
   }
 
@@ -219,6 +223,7 @@ export function createScanner(): Scanner {
       if (ticket === 0 || ticket !== current) return state
       current = 0
       capture.done(options.autoCapture?.rearmAfterMs, taken)
+      if (taken) sharpest.reset()
       if (state.autoCapture.state === 'capturing' && capture.state !== 'capturing') {
         state = { ...state, autoCapture: { state: capture.state, progress: 0 } }
       }
@@ -227,6 +232,7 @@ export function createScanner(): Scanner {
     pause() {
       if (current !== 0) return state
       capture.pause(options.autoCapture?.rearmAfterMs)
+      sharpest.reset()
       state = { ...state, autoCapture: { state: capture.state, progress: 0 } }
       return state
     },
@@ -260,6 +266,7 @@ export function createScanner(): Scanner {
       let fresh = true
       if (stable === null || stable.quad === null) {
         next = { ...INITIAL_SCANNER_STATE, confidence: result.confidence }
+        sharpest.reset()
       } else if (stable.stale) {
         // The detector found nothing and the stabilizer repeats the last detection: so does the
         // guidance (the metrics of nothing mean nothing), but it may not fire a capture. The view
@@ -272,7 +279,11 @@ export function createScanner(): Scanner {
         }
       } else {
         const q = options.quality ?? 'balanced'
-        const thresholds = typeof q === 'string' ? QUALITY_PRESETS[q] : q
+        const limits = typeof q === 'string' ? QUALITY_PRESETS[q] : q
+        const best = sharpest.update(result.photo.sharpness, tMs)
+        // Only of a page held still: the blur of one that moves is told as moving.
+        const share = stable.stability >= HOLD_STILL_BELOW ? (limits.minSharpnessShare ?? 0) : 0
+        const thresholds = { ...limits, minSharpness: Math.max(limits.minSharpness, share * best) }
         const { primary, failing } = guide({
           metrics: result.metrics,
           photo: result.photo,

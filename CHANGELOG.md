@@ -32,6 +32,10 @@ The packages are not published to npm: install them from this repository at a re
   which is there at once, where taking a photo would stop the video (Chrome), and a photo of `photoSize`
   in Safari since 18.4; `'photo'` and `'video'` insist on one. Before, it was a frame of 1280x960
   (README, "The photo on the web").
+- **A mild blur is noticed, on every platform.** A page held still is compared with the sharpest view of it in
+  the last seconds, and is `blurred` with less than 35 % of that sharpness (`strict` 50 %, `permissive` 20 %):
+  no automatic capture, and `refocus` asks the camera. `QualityThresholds.minSharpnessShare` changes it; limits
+  that do not name it compare nothing.
 - **`refocus` works on the web** (Chrome): the view makes the camera focus again on a page that stays blurred,
   and whenever the camera opens, which now and then leaves it out of focus.
 - **The web's live search and captures are quicker.** Pixels are read through the GPU, frames are looked at

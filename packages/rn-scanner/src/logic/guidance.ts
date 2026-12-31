@@ -24,7 +24,7 @@ export type Guidance =
 /** Stability (0..1) below which the document counts as `moving`. */
 const MOVING_BELOW = 0.5
 /** Stability (0..1) below which, from `MOVING_BELOW` up, the user is asked to `hold-still`. */
-const HOLD_STILL_BELOW = 0.75
+export const HOLD_STILL_BELOW = 0.75
 
 /** What {@link guide} looks at. */
 export interface GuideInput {

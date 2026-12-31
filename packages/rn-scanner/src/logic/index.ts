@@ -15,7 +15,7 @@ export {
   visibleRegion,
 } from './coordinates'
 export { measureQuadIn } from './measure'
-export { type Guidance, guide } from './guidance'
+export { type Guidance, guide, HOLD_STILL_BELOW } from './guidance'
 export {
   checkQuality,
   QUALITY_PRESETS,
@@ -25,6 +25,7 @@ export {
 } from './quality'
 export { createStabilizer, type Stabilizer } from './stabilizer'
 export { createRefocus } from './refocus'
+export { createSharpest } from './sharpest'
 export {
   DEFAULT_REDETECT_MARGIN,
   findPageQuad,

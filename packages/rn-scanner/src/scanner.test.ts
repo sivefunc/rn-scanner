@@ -119,6 +119,107 @@ describe('createScanner', () => {
     ).toBe('ready')
   })
 
+  describe('a page is compared with the sharpest view of it', () => {
+    /** The last state after views of these `[sharpness, seconds]`, five a second. */
+    const after = (views: [number, number][], options?: ScannerOptions) => {
+      const scanner = createScanner()
+      let t = 0
+      let last = INITIAL_SCANNER_STATE
+      for (const [sharpness, seconds] of views) {
+        for (const end = t + seconds * 1000; t < end; t += 200) {
+          const photo = { brightness: 0.6, glare: 0, sharpness }
+          last = scanner.push(result(t, sharpness > 0, { photo }), options).state
+        }
+      }
+      return last
+    }
+
+    test('it is blurred with a third of its sharpness left, though above the fixed limit', () => {
+      expect(
+        after([
+          [2000, 1],
+          [200, 1],
+        ]).failing,
+      ).toEqual(['blurred'])
+      expect(after([[200, 2]]).guidance).toBe('ready')
+      // Also when the view asks the camera to focus, 1.5 s later.
+      expect(
+        after([
+          [2000, 1],
+          [600, 2.6],
+        ]).failing,
+      ).toEqual(['blurred'])
+      // A softer view of a hand that shakes is not.
+      expect(
+        after([
+          [2000, 1],
+          [900, 1],
+        ]).guidance,
+      ).toBe('ready')
+    })
+
+    test('a page with less on it is only blurred for some seconds, or not after an empty view', () => {
+      expect(
+        after([
+          [2000, 1],
+          [200, 10],
+        ]).guidance,
+      ).toBe('ready')
+      expect(
+        after([
+          [2000, 1],
+          [0, 3],
+          [200, 1],
+        ]).guidance,
+      ).toBe('ready')
+    })
+
+    test('the page after a capture starts anew', () => {
+      const scanner = createScanner()
+      const pages: number[] = []
+      for (let t = 0; t < 3000; t += 200) {
+        const photo = { brightness: 0.6, glare: 0, sharpness: pages.length > 0 ? 200 : 2000 }
+        const u = scanner.push(result(t, true, { photo }))
+        if (u.fire) {
+          pages.push(t)
+          scanner.done(u.ticket, true)
+        }
+        if (pages.length > 0 && t > (pages[0] ?? 0)) expect(u.state.failing).toEqual([])
+      }
+      expect(pages).toHaveLength(1)
+    })
+
+    test('limits of the app that do not name a share compare nothing', () => {
+      const quality = {
+        minCoverage: 0.1,
+        maxCoverage: 0.9,
+        maxAngleDevDeg: 30,
+        minBrightness: 0.2,
+        maxGlare: 0.1,
+        minSharpness: 80,
+      }
+      expect(
+        after(
+          [
+            [2000, 1],
+            [200, 1],
+          ],
+          { quality },
+        ).guidance,
+      ).toBe('ready')
+      const compared = { quality: { ...quality, minSharpnessShare: 0.2 } }
+      expect(
+        after(
+          [
+            [2000, 1],
+            [200, 1],
+          ],
+          compared,
+        ).failing,
+      ).toEqual(['blurred'])
+    })
+  })
+
   test('viewQuad maps the displayed quad to the view, mirrored for a front camera', () => {
     // A 720x1280 frame in a 360x640 view: scale 0.5, no offset.
     const view = { width: 360, height: 640, mode: 'cover' } as const
