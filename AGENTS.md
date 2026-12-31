@@ -70,7 +70,7 @@ changing it.
 
 Bun 1.5.0 runs everything it can. Before pushing, run the checks for what you changed; CI runs all of
 them on the PR. Its `js`, `cpp` and `wasm` jobs run `fmt:check` and the rows below, except `bench`, `native.ts`,
-`profile.ts` and `specs`:
+`profile.ts`, `specs` and `providers:report`, whose check is one of the tests:
 
 | Command                                    | What it does                                                                                          |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
