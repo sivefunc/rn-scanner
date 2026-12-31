@@ -58,9 +58,10 @@ export async function pageFromImage(
     const { find, ...found } = await findPage(size, options, (crop) =>
       detector.detectImage(held, crop),
     )
-    // Both encoded before any object URL exists: if one fails, there is no URL left to free.
+    // Both encoded before any object URL exists: if one fails, there is no URL left to free. Both waited
+    // for, also when one fails: `drop` below comes after the last request that sends the image.
     const saving = performance.now()
-    const [original, cropped] = await Promise.all([
+    const [original, cropped] = await Promise.allSettled([
       jpeg(image, size.width, size.height).then((blob) => ({
         blob,
         ms: performance.now() - saving,
@@ -73,18 +74,20 @@ export async function pageFromImage(
         return { blob, ms: performance.now() - start, warp: timings }
       }),
     ])
+    if (original.status === 'rejected') throw original.reason
+    if (cropped.status === 'rejected') throw cropped.reason
     return {
-      originalUri: URL.createObjectURL(original.blob),
-      croppedUri: URL.createObjectURL(cropped.blob),
+      originalUri: URL.createObjectURL(original.value.blob),
+      croppedUri: URL.createObjectURL(cropped.value.blob),
       ...found,
       filter: options.filter,
       timings: {
         photoMs: 0,
         decodeMs: 0,
         find,
-        warp: cropped.warp,
-        saveOriginalMs: original.ms,
-        savePageMs: cropped.ms,
+        warp: cropped.value.warp,
+        saveOriginalMs: original.value.ms,
+        savePageMs: cropped.value.ms,
         totalMs: performance.now() - started,
       },
     }
