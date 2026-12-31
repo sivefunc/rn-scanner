@@ -48,14 +48,34 @@ const SUPERSEDED = 'superseded by a later configure() or release()'
 let canvas: OffscreenCanvas | null = null
 let context: OffscreenCanvasRenderingContext2D | null = null
 
-/** The RGBA pixels of `source`, upright as displayed. Closes `source`. */
-function readPixels(source: VideoFrame | ImageBitmap): Pixels {
+/**
+ * The longest side at which camera frames are looked at, pixels: the size iOS and Android give their
+ * detector. A larger video, whose frames a capture keeps, costs a detection no more pixels to read, and
+ * the sharpness limits of `quality`, which depend on the scale, keep their meaning.
+ */
+const LIVE_LONG_SIDE = 1280
+
+const sizeOf = (source: VideoFrame | ImageBitmap) =>
+  'displayWidth' in source
+    ? { width: source.displayWidth, height: source.displayHeight }
+    : { width: source.width, height: source.height }
+
+/**
+ * The RGBA pixels of `source`, upright as displayed, shrunk so that no side is longer than `longest`.
+ * Closes `source`.
+ */
+function readPixels(source: VideoFrame | ImageBitmap, longest: number): Pixels {
   try {
-    const width = 'displayWidth' in source ? source.displayWidth : source.width
-    const height = 'displayHeight' in source ? source.displayHeight : source.height
+    const whole = sizeOf(source)
+    const scale = Math.min(1, longest / Math.max(whole.width, whole.height))
+    const width = Math.round(whole.width * scale)
+    const height = Math.round(whole.height * scale)
     if (!canvas) {
       canvas = new OffscreenCanvas(width, height)
-      context = canvas.getContext('2d', { willReadFrequently: true })
+      // Not `willReadFrequently`, which keeps the canvas off the GPU: on a budget phone, drawing and
+      // reading a 1440x1920 camera frame shrunk to 960x1280 then took 116 ms instead of 37, and a
+      // 1920x2560 photo 160 ms instead of 71. Said outright: left out, Chrome turns to it by itself.
+      context = canvas.getContext('2d', { willReadFrequently: false })
     } else if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width
       canvas.height = height
@@ -64,7 +84,7 @@ function readPixels(source: VideoFrame | ImageBitmap): Pixels {
     // A resize clears the canvas, but an image of the same size would be drawn over the previous
     // one, which shows through its transparent pixels.
     context.clearRect(0, 0, width, height)
-    context.drawImage(source, 0, 0)
+    context.drawImage(source, 0, 0, width, height)
     return { data: context.getImageData(0, 0, width, height).data, width, height }
   } finally {
     source.close()
@@ -72,9 +92,12 @@ function readPixels(source: VideoFrame | ImageBitmap): Pixels {
 }
 
 /** The pixels of `source` (`readPixels`) and how long reading them took, milliseconds. */
-function timedPixels(source: VideoFrame | ImageBitmap): { pixels: Pixels; copyMs: number } {
+function timedPixels(
+  source: VideoFrame | ImageBitmap,
+  longest = Number.POSITIVE_INFINITY,
+): { pixels: Pixels; copyMs: number } {
   const start = performance.now()
-  const pixels = readPixels(source)
+  const pixels = readPixels(source, longest)
   return { pixels, copyMs: performance.now() - start }
 }
 
@@ -288,13 +311,15 @@ async function handle(request: Exclude<WorkerRequest, ConfigureRequest>): Promis
   switch (request.type) {
     case 'frame': {
       const { frame, visible, timestampMs, startedAt } = request
+      // Before the frame is read, which closes it: the result tells the size of the frame, not ours.
+      const size = sizeOf(frame)
       const result = await detection(
-        () => timedPixels(frame),
+        () => timedPixels(frame, LIVE_LONG_SIDE),
         timestampMs,
         startedAt,
         (e, pixels) => e.detectFrame(pixels, visible, timestampMs),
       )
-      post({ type: 'frame', result })
+      post({ type: 'frame', result: { ...result, frame: { ...result.frame, ...size } } })
       return
     }
     case 'detect': {

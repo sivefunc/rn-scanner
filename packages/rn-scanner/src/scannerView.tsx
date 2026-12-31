@@ -251,6 +251,7 @@ export function useScannerCore<I>(
           redetect: captureSettings?.redetect,
           margin: captureSettings?.margin,
           photoSize: captureSettings?.photoSize,
+          webSource: captureSettings?.webSource,
           filter,
           detectorId,
           ...(fallbackDetectorId ? { fallbackDetectorId } : {}),

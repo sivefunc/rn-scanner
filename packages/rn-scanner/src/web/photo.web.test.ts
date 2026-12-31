@@ -1,8 +1,9 @@
 /// <reference types="bun" />
 import { afterAll, beforeAll, expect, test } from 'bun:test'
-import { photoBeyond, photoSettings, takePhoto } from './photo.web'
+import { keepsFrame, photoBeyond, photoSettings, takePhoto, videoSize } from './photo.web'
 
 const SENSOR = { imageWidth: { min: 320, max: 4080 }, imageHeight: { min: 240, max: 3060 } }
+const SENSOR_PHOTO = { width: 30000, height: 40000 }
 const DOCUMENT = { width: 1944, height: 2592 }
 const FRAME = { width: 960, height: 1280 }
 const track = {} as MediaStreamTrack
@@ -40,7 +41,7 @@ afterAll(() => {
 
 test('the size asked for lies on its side, as the sensor, within what the camera has', () => {
   expect(photoSettings(DOCUMENT, SENSOR)).toEqual({ imageWidth: 2592, imageHeight: 1944 })
-  const largest = photoSettings({ width: 30000, height: 40000 }, SENSOR)
+  const largest = photoSettings(SENSOR_PHOTO, SENSOR)
   expect(largest).toEqual({ imageWidth: 4080, imageHeight: 3060 })
   // A camera that does not say what it has.
   expect(photoSettings(DOCUMENT, {})).toEqual({ imageWidth: 2592, imageHeight: 1944 })
@@ -61,12 +62,49 @@ test('a camera that does not tell its sizes is asked all the same', async () => 
   capabilities = async () => SENSOR
 })
 
-test('no photo is taken for a size the frame already has', async () => {
-  camera = async () => DOCUMENT
-  asked = undefined
-  expect(await photoBeyond(FRAME, track, { width: 900, height: 1200 })).toBeNull()
-  expect(await photoBeyond({ width: 3840, height: 2160 }, track, DOCUMENT)).toBeNull()
-  expect(asked).toBeUndefined()
+test('the frame is kept when it is large enough for what was asked', () => {
+  const page = { width: 1440, height: 1920 }
+  const small = { width: 900, height: 1200 }
+  // The default: a frame of 1440x1920 is enough for a page, 960x1280 is not.
+  expect(keepsFrame(page, DOCUMENT, {})).toBe(true)
+  expect(keepsFrame(FRAME, DOCUMENT, {})).toBe(false)
+  // A size asked for by the app is met, by the frame or by a photo.
+  expect(keepsFrame(page, SENSOR_PHOTO, { photoSize: 'max' })).toBe(false)
+  expect(keepsFrame(FRAME, small, { photoSize: small })).toBe(true)
+  expect(keepsFrame(page, DOCUMENT, { webSource: 'photo' })).toBe(false)
+  expect(keepsFrame({ width: 3840, height: 2160 }, DOCUMENT, { webSource: 'photo' })).toBe(true)
+  expect(keepsFrame(FRAME, SENSOR_PHOTO, { webSource: 'video', photoSize: 'max' })).toBe(true)
+})
+
+test('the video asked for is large only when a capture keeps its frame', () => {
+  const small = { width: 1280, height: 960 }
+  const large = { width: 1920, height: 1440 }
+  const { navigator } = globalThis
+  const browser = (vendor: string) =>
+    Reflect.defineProperty(globalThis, 'navigator', { value: { vendor }, configurable: true })
+  try {
+    browser('Google Inc.')
+    expect(videoSize()).toEqual(large)
+    expect(videoSize({ photoSize: 'max' })).toEqual(small)
+    expect(videoSize({ webSource: 'photo' })).toEqual(small)
+    const asked = { width: 1200, height: 1600 }
+    expect(videoSize({ webSource: 'video', photoSize: asked })).toEqual({
+      width: 1600,
+      height: 1200,
+    })
+    browser('Apple Computer, Inc.')
+    expect(videoSize()).toEqual(small)
+    expect(videoSize({ webSource: 'video' })).toEqual(large)
+    // A browser that takes no photos keeps the frame whatever is asked.
+    Reflect.deleteProperty(globalThis, 'ImageCapture')
+    expect(videoSize({ webSource: 'photo' })).toEqual(large)
+    // A server that renders the view: neither photos nor a browser to ask.
+    Reflect.defineProperty(globalThis, 'navigator', { value: undefined, configurable: true })
+    expect(videoSize()).toEqual(large)
+  } finally {
+    Reflect.defineProperty(globalThis, 'navigator', { value: navigator, configurable: true })
+    Object.assign(globalThis, { ImageCapture: FakeImageCapture })
+  }
 })
 
 test('no photo, or one no larger than the frame, leaves the frame', async () => {

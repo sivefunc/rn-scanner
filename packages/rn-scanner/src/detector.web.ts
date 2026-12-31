@@ -97,6 +97,8 @@ export class WebDocumentDetector {
   private frameStartMs = 0
   private nextId = 1
   private nextKeep = 1
+  /** The images held now. */
+  private readonly held = new Set<HeldImage>()
   private readonly pending = new Map<
     number,
     { resolve: (value: unknown) => void; reject: (error: Error) => void }
@@ -104,9 +106,12 @@ export class WebDocumentDetector {
   private onResult: ((result: FrameResult) => void) | null = null
   private visible: Rect = WHOLE
 
-  /** True while a camera frame is in the worker: `enqueue` would drop the next one. */
+  /**
+   * True while `enqueue` would drop a camera frame: another one is in the worker, or an image is held (see
+   * `hold`).
+   */
   get busy(): boolean {
-    return this.frameInFlight
+    return this.frameInFlight || this.held.size > 0
   }
 
   /**
@@ -229,10 +234,13 @@ export class WebDocumentDetector {
   /**
    * `image` for several calls in a row, such as a capture's search and straightening: the worker reads
    * its pixels at the first call, which on a photo is much of what a call costs, and keeps them until
-   * `drop`. The image must not change meanwhile.
+   * `drop`. The image must not change meanwhile. Until `drop` no camera frame is taken: the worker does one
+   * thing at a time, and each call on the image would wait for the detection of a frame.
    */
   hold(image: WebImage): HeldImage {
-    return { image, keep: this.nextKeep++, holder: null }
+    const held = { image, keep: this.nextKeep++, holder: null }
+    this.held.add(held)
+    return held
   }
 
   /** Frees the pixels the worker keeps of `held`, also when a call on it failed. */
@@ -240,6 +248,7 @@ export class WebDocumentDetector {
     const message: WorkerRequest = { type: 'forget', keep: held.keep }
     this.worker?.postMessage(message)
     held.holder = null
+    this.held.delete(held)
   }
 
   /**
@@ -250,7 +259,7 @@ export class WebDocumentDetector {
    */
   enqueue(frame: VideoFrame | ImageBitmap): boolean {
     const worker = this.worker
-    if (!worker || !this.configured || this.frameInFlight) {
+    if (!worker || !this.configured || this.busy) {
       frame.close()
       return false
     }
