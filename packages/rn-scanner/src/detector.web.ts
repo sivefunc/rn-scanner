@@ -23,10 +23,19 @@ import type {
 import workerSource from '../wasm/worker-source.js'
 import { failure } from './web/engine'
 import { absoluteUrls } from './web/urls'
-import type { Configured, WorkerMessage, WorkerRequest } from './web/protocol'
+import type { Configured, RequestImage, WorkerMessage, WorkerRequest } from './web/protocol'
 
 /** A still image the web detector reads: decoded, from an origin whose pixels the page may read. */
 export type WebImage = ImageBitmap | HTMLImageElement
+
+/** An image for several calls in a row, from `WebDocumentDetector.hold`. */
+export interface HeldImage {
+  readonly image: WebImage
+  /** Its number in the worker. */
+  readonly keep: number
+  /** The worker known to have its pixels: null until a call has succeeded, and after `drop`. */
+  holder: Worker | null
+}
 
 /** The worker's script as an object URL, made once per page (see scripts/build-worker.ts). */
 let workerUrl: string | null = null
@@ -49,6 +58,15 @@ async function toBitmap(image: WebImage): Promise<ImageBitmap> {
   }
   return createImageBitmap(image)
 }
+
+/** What a request to `worker` sends of `image`: a copy, or only its number when `worker` has the pixels. */
+async function toSend(image: WebImage | HeldImage, worker: Worker): Promise<RequestImage> {
+  if (!('keep' in image)) return { image: await toBitmap(image), keep: undefined }
+  const { keep, holder } = image
+  return { image: holder === worker ? null : await toBitmap(image.image), keep }
+}
+
+const transferOf = ({ image }: RequestImage): Transferable[] => (image ? [image] : [])
 
 /**
  * `result` with the time its detection started. Set here: the worker's `performance.now()` counts
@@ -78,6 +96,7 @@ export class WebDocumentDetector {
   /** When the frame in flight was handed over: its result's `timings.startMs`. */
   private frameStartMs = 0
   private nextId = 1
+  private nextKeep = 1
   private readonly pending = new Map<
     number,
     { resolve: (value: unknown) => void; reject: (error: Error) => void }
@@ -144,12 +163,12 @@ export class WebDocumentDetector {
    * (`fallback` of the result says which one answered). Never rejects: problems come back as `error`, also until `configure` has resolved and after
    * a `configure` that failed.
    *
-   * @param image A decoded image (an `<img>` is awaited until it has loaded).
+   * @param image A decoded image (an `<img>` is awaited until it has loaded), or a held one.
    * @param crop  The part of the image fed to the model, normalized 0..1 (clamped to the image);
    *              default the whole image. The quad is still normalized in the whole image, and
    *              metrics are measured against the whole image.
    */
-  async detectImage(image: WebImage, crop?: Rect): Promise<FrameResult> {
+  async detectImage(image: WebImage | HeldImage, crop?: Rect): Promise<FrameResult> {
     // `configured` too: a worker that never loaded a model has no engine.
     const worker = this.worker
     if (!worker || !this.configured) {
@@ -163,17 +182,16 @@ export class WebDocumentDetector {
       return { ...result, timings: { ...result.timings, startMs, totalMs } }
     }
     try {
-      const bitmap = await toBitmap(image)
+      const sent = await toSend(image, worker)
       // Released (or replaced) while the image was read: a request now would start a new worker.
       if (this.worker !== worker) {
-        bitmap.close()
+        sent.image?.close()
         return failed(RELEASED)
       }
       const startedAt = performance.timeOrigin + startMs
-      const result = (await this.request(
-        { type: 'detect', id: 0, image: bitmap, startedAt, crop },
-        [bitmap],
-      )) as FrameResult
+      const request = { type: 'detect', id: 0, ...sent, startedAt, crop } as const
+      const result = (await this.request(request, transferOf(sent))) as FrameResult
+      if ('keep' in image && !result.error) image.holder = worker
       return withStart(result, startMs)
     } catch (e) {
       return failed(e instanceof Error ? e.message : String(e))
@@ -190,17 +208,38 @@ export class WebDocumentDetector {
    * @param filter The look of the page.
    * @throws (rejects) when the image cannot be read or the quad is not valid.
    */
-  async warpImage(image: WebImage, quad: Quad, filter: PageFilter): Promise<WarpedImage> {
+  async warpImage(
+    image: WebImage | HeldImage,
+    quad: Quad,
+    filter: PageFilter,
+  ): Promise<WarpedImage> {
     const worker = this.worker
     if (!worker) throw new Error(`rn-scanner: ${NOT_LOADED}`)
-    const bitmap = await toBitmap(image)
+    const sent = await toSend(image, worker)
     if (this.worker !== worker) {
-      bitmap.close()
+      sent.image?.close()
       throw new Error(RELEASED)
     }
-    return (await this.request({ type: 'warp', id: 0, image: bitmap, quad, filter }, [
-      bitmap,
-    ])) as WarpedImage
+    const request = { type: 'warp', id: 0, ...sent, quad, filter } as const
+    const warped = (await this.request(request, transferOf(sent))) as WarpedImage
+    if ('keep' in image) image.holder = worker
+    return warped
+  }
+
+  /**
+   * `image` for several calls in a row, such as a capture's search and straightening: the worker reads
+   * its pixels at the first call, which on a photo is much of what a call costs, and keeps them until
+   * `drop`. The image must not change meanwhile.
+   */
+  hold(image: WebImage): HeldImage {
+    return { image, keep: this.nextKeep++, holder: null }
+  }
+
+  /** Frees the pixels the worker keeps of `held`, also when a call on it failed. */
+  drop(held: HeldImage): void {
+    const message: WorkerRequest = { type: 'forget', keep: held.keep }
+    this.worker?.postMessage(message)
+    held.holder = null
   }
 
   /**

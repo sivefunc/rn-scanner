@@ -182,3 +182,32 @@ test('the web runs the models on one thread unless the app asks for more', async
   expect(await threadsSent({})).toEqual([1, 1])
   expect(await threadsSent({ threads: 2 })).toEqual([2, 2])
 })
+
+test('a held image is sent once, and again only when the call that carried it failed', async () => {
+  const d = await detector()
+  const first = d.configure(MODEL, 'a.onnx', FILES)
+  worker().reply(worker().configureIds()[0] ?? 0, { coreVersion: '1', backend: 'wasm' })
+  await first
+  const saved = globalThis.createImageBitmap
+  Object.assign(globalThis, { createImageBitmap: async () => frame() })
+  try {
+    const held = d.hold(frame())
+    /** Calls `detectImage` on it, answers with `error`, and gives what was sent. */
+    const sent = async (error: string | undefined) => {
+      const result = d.detectImage(held)
+      await settle()
+      const request = worker().sent.at(-1)
+      if (request?.type !== 'detect') throw new Error('no detection was asked for')
+      worker().reply(request.id, { found: false, error, timings: {} })
+      await result
+      return [request.image !== null, request.keep]
+    }
+    expect(await sent('broken')).toEqual([true, held.keep])
+    expect(await sent(undefined)).toEqual([true, held.keep])
+    expect(await sent(undefined)).toEqual([false, held.keep])
+    d.drop(held)
+    expect(worker().sent.at(-1)).toEqual({ type: 'forget', keep: held.keep })
+  } finally {
+    Object.assign(globalThis, { createImageBitmap: saved })
+  }
+})

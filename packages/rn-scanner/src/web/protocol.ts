@@ -12,6 +12,15 @@ import type { DetectorFallback, DetectorModel, FrameResult, PageFilter, Quad, Re
  */
 export type SharedTime = number
 
+/**
+ * The image of a request. With `keep` the worker keeps its pixels under that number until `forget`: the
+ * requests after the first name it and send no image.
+ */
+export interface RequestImage {
+  readonly image: ImageBitmap | null
+  readonly keep: number | undefined
+}
+
 /** What the main thread asks of the worker. Requests with an `id` get one `Reply` each. */
 export type WorkerRequest =
   | {
@@ -32,20 +41,19 @@ export type WorkerRequest =
       readonly startedAt: SharedTime
       readonly visible: Rect
     }
-  | {
+  | (RequestImage & {
       readonly type: 'detect'
       readonly id: number
-      readonly image: ImageBitmap
       readonly startedAt: SharedTime
       readonly crop: Rect | undefined
-    }
-  | {
+    })
+  | (RequestImage & {
       readonly type: 'warp'
       readonly id: number
-      readonly image: ImageBitmap
       readonly quad: Quad
       readonly filter: PageFilter
-    }
+    })
+  | { readonly type: 'forget'; readonly keep: number }
 
 /** What `configure` resolves to. */
 export interface Configured {

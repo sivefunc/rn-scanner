@@ -22,7 +22,7 @@ import {
   type RunModel,
 } from './engine'
 import { compileWasm, startFromModule } from './ortWasm'
-import type { Configured, SharedTime, WorkerMessage, WorkerRequest } from './protocol'
+import type { Configured, RequestImage, SharedTime, WorkerMessage, WorkerRequest } from './protocol'
 
 let engine: Engine | null = null
 // The ONNX Runtime sessions behind `engine`: the model's, and the fallback's if any. Their
@@ -76,6 +76,24 @@ function timedPixels(source: VideoFrame | ImageBitmap): { pixels: Pixels; copyMs
   const start = performance.now()
   const pixels = readPixels(source)
   return { pixels, copyMs: performance.now() - start }
+}
+
+// The pixels of the images sent with `keep`: reading a 5 megapixel photo took a budget phone 160 ms, and
+// a capture both searches it and straightens it.
+const kept = new Map<number, Pixels>()
+
+/** The pixels of a request's image, as `timedPixels`; those kept from an earlier request take no time. */
+function requestPixels({ image, keep }: RequestImage): { pixels: Pixels; copyMs: number } {
+  const known = keep === undefined ? undefined : kept.get(keep)
+  if (known) {
+    // Sent again after a call that failed once the pixels were read.
+    image?.close()
+    return { pixels: known, copyMs: 0 }
+  }
+  if (!image) throw new Error('the image is not kept any more')
+  const read = timedPixels(image)
+  if (keep !== undefined) kept.set(keep, read.pixels)
+  return read
 }
 
 /** Runs `f` after the requests before it; the ones after it wait until it settles. */
@@ -241,12 +259,12 @@ async function configure(request: ConfigureRequest): Promise<void> {
 }
 
 /**
- * Reads the pixels of `source` and runs `detect` on them. Never rejects: problems come back as an
+ * Gets the pixels to look at with `read` and runs `detect` on them. Never rejects: problems come back as an
  * error result. `copyMs` and `totalMs` are set here, because the engine sees neither the reading nor
  * what came before it: making the bitmap, and waiting for this thread and for its turn.
  */
 async function detection(
-  source: VideoFrame | ImageBitmap,
+  read: () => { pixels: Pixels; copyMs: number },
   timestampMs: number,
   startedAt: SharedTime,
   detect: (engine: Engine, pixels: Pixels) => Promise<FrameResult>,
@@ -254,11 +272,11 @@ async function detection(
   let copyMs = 0
   let result: FrameResult
   try {
-    const read = timedPixels(source)
-    copyMs = read.copyMs
+    const source = read()
+    copyMs = source.copyMs
     result = engine
-      ? await detect(engine, read.pixels)
-      : failure(NOT_LOADED, info(read.pixels, timestampMs))
+      ? await detect(engine, source.pixels)
+      : failure(NOT_LOADED, info(source.pixels, timestampMs))
   } catch (e) {
     result = failure(messageOf(e), info(null, timestampMs))
   }
@@ -270,26 +288,37 @@ async function handle(request: Exclude<WorkerRequest, ConfigureRequest>): Promis
   switch (request.type) {
     case 'frame': {
       const { frame, visible, timestampMs, startedAt } = request
-      const result = await detection(frame, timestampMs, startedAt, (e, pixels) =>
-        e.detectFrame(pixels, visible, timestampMs),
+      const result = await detection(
+        () => timedPixels(frame),
+        timestampMs,
+        startedAt,
+        (e, pixels) => e.detectFrame(pixels, visible, timestampMs),
       )
       post({ type: 'frame', result })
       return
     }
     case 'detect': {
-      const { id, image, crop, startedAt } = request
-      const value = await detection(image, 0, startedAt, (e, pixels) => e.detectImage(pixels, crop))
+      const { id, crop, startedAt } = request
+      const value = await detection(
+        () => requestPixels(request),
+        0,
+        startedAt,
+        (e, pixels) => e.detectImage(pixels, crop),
+      )
       post({ type: 'reply', id, value })
       return
     }
+    case 'forget':
+      kept.delete(request.keep)
+      return
     case 'warp': {
-      const { id, image, quad, filter } = request
+      const { id, quad, filter } = request
       try {
         if (!engine) {
-          image.close()
+          request.image?.close()
           throw new Error(NOT_LOADED)
         }
-        const { pixels, copyMs } = timedPixels(image)
+        const { pixels, copyMs } = requestPixels(request)
         const warped = engine.warpImage(pixels, quad, filter)
         const value = { ...warped, timings: { ...warped.timings, copyMs } }
         post({ type: 'reply', id, value }, [value.buffer])

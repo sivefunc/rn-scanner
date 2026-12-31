@@ -3,10 +3,12 @@
 // and ONNX Runtime are fakes; their own tests run the real ones.
 import { afterAll, beforeAll, expect, mock, test } from 'bun:test'
 import { NOT_LOADED } from '../resultError'
-import type { DetectorModel, FrameResult } from '../types'
+import type { DetectorModel, FrameResult, Quad } from '../types'
 import type { WorkerMessage, WorkerRequest } from './protocol'
 
 const released: string[] = []
+/** How many times the pixels of an image were read. */
+let reads = 0
 const ortEnv: { wasm: { numThreads?: number } } = { wasm: {} }
 mock.module('onnxruntime-web', () => ({
   env: ortEnv,
@@ -54,6 +56,7 @@ const globals = {
         drawImage() {},
         // Slow enough to show in `copyMs`.
         getImageData() {
+          reads++
           Bun.sleepSync(1)
           return { data: [] }
         },
@@ -91,6 +94,7 @@ const detect = (id: number, agoMs = 0) =>
   send({
     type: 'detect',
     id,
+    keep: undefined,
     startedAt: performance.timeOrigin + performance.now() - agoMs,
     image: { width: 1, height: 1, close() {} } as unknown as ImageBitmap,
     crop: undefined,
@@ -105,7 +109,8 @@ test('an image to straighten before any model has loaded is closed, not kept', a
   let closed = 0
   const image = { width: 1, height: 1, close: () => closed++ } as unknown as ImageBitmap
   const corner = { x: 0, y: 0 }
-  send({ type: 'warp', id: 100, image, quad: [corner, corner, corner, corner], filter: 'color' })
+  const quad: Quad = [corner, corner, corner, corner]
+  send({ type: 'warp', id: 100, image, keep: undefined, quad, filter: 'color' })
   expect(await answer(100)).toMatchObject({ error: NOT_LOADED })
   expect(closed).toBe(1)
 })
@@ -139,6 +144,25 @@ test("a detection's total counts from its start, with the waits and the reading"
   expect(copyMs).toBeGreaterThan(0.5)
   expect(totalMs).toBeGreaterThanOrEqual(100 + copyMs)
   expect(totalMs).toBeLessThan(1000)
+})
+
+test('an image sent with a number is read once, until it is forgotten', async () => {
+  configure(20, 'f')
+  await answer(20)
+  reads = 0
+  let closed = 0
+  const image = { width: 1, height: 1, close: () => closed++ } as unknown as ImageBitmap
+  const request = { type: 'detect', startedAt: 0, crop: undefined, keep: 1 } as const
+  send({ ...request, id: 21, image })
+  send({ ...request, id: 22, image: null })
+  expect(await answer(22)).toMatchObject({ value: { found: true, timings: { copyMs: 0 } } })
+  // Sent again after a failed call: closed, not read.
+  send({ ...request, id: 23, image })
+  expect(await answer(23)).toMatchObject({ value: { found: true } })
+  expect([reads, closed]).toEqual([1, 2])
+  send({ type: 'forget', keep: 1 })
+  send({ ...request, id: 24, image: null })
+  expect(await answer(24)).toMatchObject({ value: { found: false, error: expect.any(String) } })
 })
 
 test('the model runs on the threads asked for only on a cross-origin isolated page', async () => {
