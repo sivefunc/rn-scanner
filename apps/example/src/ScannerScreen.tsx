@@ -88,6 +88,8 @@ function Scanner({ modelPath }: { modelPath: string }) {
     const round = (_: string, v: unknown) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v)
     console.log(`RNSCANNER_CAPTURE ${JSON.stringify(line, round)}`)
     started.current = null
+    // A failure before this page is over.
+    setError(null)
     setPage(p)
   }, [])
   const onCapture = useCallback((p: Page) => onPage(p, 'auto'), [onPage])
@@ -99,10 +101,13 @@ function Scanner({ modelPath }: { modelPath: string }) {
   const onError = useCallback((e: Error) => {
     // A capture that failed must not lend its start to the next one.
     started.current = null
+    // The view leaves off a torch it cannot turn on and reports it here: the button follows.
+    if (/torch|flash/i.test(e.message)) setTorch(false)
     setError(e.message)
   }, [])
   const captureNow = () => {
-    started.current = performance.now()
+    // During an automatic capture the button gets that capture, which started earlier.
+    started.current ??= performance.now()
     scanner.current?.capture().then((p) => onPage(p, 'button'), onError)
   }
 

@@ -17,7 +17,7 @@ const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
 const PHOTO = require('rn-scanner/fixtures/notebook-on-desk-decoded.png')
 const EXPECTED: { quad: Point[] } = require('rn-scanner/fixtures/expected-notebook.json')
 
-/** Largest allowed difference of a corner coordinate, normalized (plan 2 parity rule). */
+/** Largest allowed difference of a corner coordinate, normalized: the native-web parity limit. */
 const TOLERANCE = 1e-3
 const CORNERS = ['TL', 'TR', 'BR', 'BL']
 

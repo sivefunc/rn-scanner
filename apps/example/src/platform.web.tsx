@@ -61,7 +61,15 @@ export function CameraPreview({
     let stream: MediaStream | null = null
     let stopped = false
     navigator.mediaDevices
-      .getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' } } })
+      .getUserMedia({
+        audio: false,
+        // 4:3 like the native frames; without a size the browser picks its own default.
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1280 },
+          height: { ideal: 960 },
+        },
+      })
       .then(
         (s) => {
           stream = s
