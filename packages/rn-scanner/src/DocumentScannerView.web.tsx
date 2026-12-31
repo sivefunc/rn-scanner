@@ -20,6 +20,7 @@ import {
 } from './scannerView'
 import { useDocumentDetector } from './useDocumentDetector.web'
 import { useReplaySource } from './useReplaySource'
+import { takesPhotos } from './web/photo.web'
 
 export type { DocumentScannerViewRef } from './scannerView'
 
@@ -31,17 +32,20 @@ type ModelViewProps = ScannerViewBaseProps<WebImage> & ModelDetectorProps
 
 /**
  * The camera the view asks for: the back camera where there is one (phones, tablets), else the
- * only one (laptops); about 1280x960, 4:3 like the native frames. The browser picks the nearest
+ * only one (laptops); 4:3 like the native frames. The browser picks the nearest
  * size the camera has; the frames it delivers are both the preview and what the detector sees.
  */
-const CAMERA: MediaStreamConstraints = {
+const camera = (): MediaStreamConstraints => ({
   audio: false,
   video: {
     facingMode: { ideal: 'environment' },
-    width: { ideal: 1280 },
-    height: { ideal: 960 },
+    // Where the browser takes no photo the frame is the photo, so it is asked larger: printed pages
+    // then read almost as well as from the photo, and each detection has more pixels to copy.
+    ...(takesPhotos()
+      ? { width: { ideal: 1280 }, height: { ideal: 960 } }
+      : { width: { ideal: 1920 }, height: { ideal: 1440 } }),
   },
-}
+})
 
 /** A video or image filling its view, cropped to keep its aspect ratio (`cover`). */
 const COVER: CSSProperties = {
@@ -111,7 +115,7 @@ function useCameraStream(
     if (!navigator.mediaDevices) {
       latestOnError.current(new Error('the camera needs a secure page (HTTPS or localhost)'))
     } else {
-      navigator.mediaDevices.getUserMedia(CAMERA).then(
+      navigator.mediaDevices.getUserMedia(camera()).then(
         (s) => {
           if (stopped) return stop(s)
           stream = s

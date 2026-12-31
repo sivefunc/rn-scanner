@@ -1,5 +1,5 @@
-// Capture on the web: the camera frame on show is the photo; find the page again on it,
-// straighten it, and encode both as JPEG object URLs.
+// Capture on the web: take a photo, find the page again on it, straighten it, and encode both as
+// JPEG object URLs. Without a photo of its own the browser's camera frame on show is the photo.
 
 import type { WebDocumentDetector, WebImage } from './detector.web'
 import { DEFAULT_REDETECT_MARGIN, findPageQuad, frameQuadToPhoto, type Size } from './logic'
@@ -11,13 +11,11 @@ import {
   type Page,
   pageDetectorId,
 } from './page'
+import { photoBeyond } from './web/photo.web'
 
 export type { CaptureOptions, CaptureSettings, CaptureTimings, Page } from './page'
 
-/**
- * The photo size `photoSize` stands for (see `CaptureSettings.photoSize`), as on iOS and Android.
- * The web takes the camera frame on show as the photo, so its scanner view does not use it.
- */
+/** The photo size `photoSize` stands for (see `CaptureSettings.photoSize`), as on iOS and Android. */
 export function photoResolution(photoSize: CaptureSettings['photoSize'] = 'document'): Size {
   // VisionCamera's CommonResolutions.QHD_4_3 and HIGHEST_4_3.
   if (photoSize === 'document') return { width: 1944, height: 2592 }
@@ -106,10 +104,11 @@ export async function pageFromImage(
 }
 
 /**
- * Takes the frame `video` shows now as the photo and turns it into a page (see
- * `pageFromImage`).
+ * Takes a photo of about `options.photoSize` with the camera `video` plays (`srcObject`) and turns it
+ * into a page (see `pageFromImage`). When the browser or the camera gives no photo, or one no larger
+ * than the video, the frame `video` showed at the call is the photo.
  *
- * @throws (rejects) when the video has no frame yet, or the frame cannot be read or encoded.
+ * @throws (rejects) when the video has no frame yet, or the photo cannot be read or encoded.
  */
 export async function capturePage(
   video: HTMLVideoElement,
@@ -118,13 +117,22 @@ export async function capturePage(
 ): Promise<Page> {
   if (video.videoWidth === 0) throw new Error('rn-scanner: the camera shows no frame yet')
   const started = performance.now()
-  const photo = await createImageBitmap(video)
-  const photoMs = performance.now() - started
+  // Before the photo: the video stops while some browsers take it.
+  const frame = await createImageBitmap(video)
+  let image = frame
   try {
-    const page = await pageFromImage(photo, detector, options)
-    const timings = { ...page.timings, photoMs, totalMs: performance.now() - started }
-    return { ...page, timings }
+    const stream = video.srcObject
+    const track = stream instanceof MediaStream ? stream.getVideoTracks()[0] : undefined
+    const size = photoResolution(options.photoSize)
+    const photo = track ? await photoBeyond(frame, track, size) : null
+    // Without one, whatever it took to find out counts as the photo's time.
+    const { photoMs, decodeMs } = photo ?? { photoMs: performance.now() - started, decodeMs: 0 }
+    if (photo) image = photo.image
+    const page = await pageFromImage(image, detector, options)
+    const totalMs = performance.now() - started
+    return { ...page, timings: { ...page.timings, photoMs, decodeMs, totalMs } }
   } finally {
-    photo.close()
+    frame.close()
+    image.close()
   }
 }

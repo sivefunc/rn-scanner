@@ -102,7 +102,7 @@ export interface CaptureSettings {
    * `photoResolution(photoSize)` to VisionCamera's `usePhotoOutput`). `'document'` (default):
    * about 5 MP, plenty for a page and quicker to process; `'max'`: the largest 4:3 the camera
    * offers; or a size in pixels (portrait). The camera picks the nearest it supports. On the
-   * web the photo is the camera frame on show, and this is ignored.
+   * web `capturePage` uses it, where the browser takes photos (README, "Web").
    */
   readonly photoSize?: 'document' | 'max' | Size
 }
