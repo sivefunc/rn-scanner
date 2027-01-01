@@ -149,6 +149,14 @@ describe('createScanner', () => {
           [600, 2.6],
         ]).failing,
       ).toEqual(['blurred'])
+      // A view a little less sharp than the one before it takes over when that one fades.
+      expect(
+        after([
+          [2000, 0.2],
+          [1500, 2.6],
+          [500, 2.2],
+        ]).failing,
+      ).toEqual(['blurred'])
       // A softer view of a hand that shakes is not.
       expect(
         after([

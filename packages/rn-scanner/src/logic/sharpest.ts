@@ -24,18 +24,22 @@ export interface Sharpest {
 
 /** Creates the memory, empty. A sharpness that is not a number is ignored. */
 export function createSharpest(): Sharpest {
-  let best = 0
-  let bestMs = 0
+  // The views that count, or will once a sharper one before them fades; the newest first.
+  let views: { sharpness: number; tMs: number }[] = []
   return {
     update(sharpness, tMs) {
-      const faded = best * 0.5 ** (Math.max(0, tMs - bestMs - HOLD_MS) / HALF_LIFE_MS)
-      if (!(sharpness >= faded)) return faded
-      best = sharpness
-      bestMs = tMs
+      let best = 0
+      views = [{ sharpness, tMs }, ...views].filter((view) => {
+        const faded = view.sharpness * 0.5 ** (Math.max(0, tMs - view.tMs - HOLD_MS) / HALF_LIFE_MS)
+        // One that counts no more than a newer one never will again: the older fades first.
+        if (!(faded > best)) return false
+        best = faded
+        return true
+      })
       return best
     },
     reset() {
-      best = 0
+      views = []
     },
   }
 }
