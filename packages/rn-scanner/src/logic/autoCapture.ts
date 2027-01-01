@@ -63,11 +63,17 @@ export interface AutoCapture {
    * capture waits for the next `ready` that comes from a detection (its progress is 1 until
    * then).
    *
-   * `held` is true when the user does all that is asked of them: on a `ready`, its default, and also on a
-   * page that is only `blurred`, which is for the lens to put right. The time counts then, so nobody holds
-   * still twice, but the capture waits until 400 ms after the last of the blur.
+   * `failing` is all that is wrong, `primary` first; by default only `primary`. The page is held when that
+   * is nothing, or only `blurred`, which is for the lens to put right: the time counts then, so nobody
+   * holds still twice. But a capture waits until 400 ms after the last of the blur, whatever else was
+   * wrong with it.
    */
-  update(primary: Guidance, tMs: number, fresh?: boolean, held?: boolean): AutoCaptureResult
+  update(
+    primary: Guidance,
+    tMs: number,
+    fresh?: boolean,
+    failing?: readonly Guidance[],
+  ): AutoCaptureResult
   /** The current state, as the last update or call left it. */
   readonly state: CaptureState
   /**
@@ -117,8 +123,8 @@ export function createAutoCapture(): AutoCapture {
   let heldMs = 0
   let lastHeld = 0
   let lastWasHeld = false
-  /** When the page was last blurred in this countdown; null when it has not been. */
-  let blurredAt: number | null = null
+  /** When the page was last blurred. */
+  let blurredAt = Number.NEGATIVE_INFINITY
   /** Length of the cooldown, and its start: null until the first update after `done`. */
   let cooldownMs = 0
   let cooldownSince: number | null = null
@@ -133,8 +139,9 @@ export function createAutoCapture(): AutoCapture {
     get state() {
       return state
     },
-    update(primary, tMs, fresh = true, held = primary === 'ready') {
+    update(primary, tMs, fresh = true, failing = primary === 'ready' ? [] : [primary]) {
       const graceMs = pace.observe(tMs)
+      if (failing.includes('blurred')) blurredAt = tMs
       if (state === 'capturing') return result(1)
       if (state === 'paused') return result(0)
       if (state === 'cooldown') {
@@ -143,7 +150,7 @@ export function createAutoCapture(): AutoCapture {
         state = 'searching'
       }
       const recent = state === 'countdown' && tMs - lastHeld < graceMs
-      if (!held) {
+      if (failing.some((problem) => problem !== 'blurred')) {
         lastWasHeld = false
         if (recent) return result(Math.min(1, heldMs / holdMs))
         state = primary === 'no-document' ? 'searching' : 'locking'
@@ -152,15 +159,12 @@ export function createAutoCapture(): AutoCapture {
       if (!recent) {
         state = 'countdown'
         heldMs = 0
-        blurredAt = null
       } else if (lastWasHeld) {
         heldMs += tMs - lastHeld
       }
       lastHeld = tMs
       lastWasHeld = true
-      if (primary !== 'ready') blurredAt = tMs
-      const sharp = blurredAt === null || tMs - blurredAt >= SHARP_AGAIN_MS
-      if (heldMs >= holdMs && fresh && sharp) {
+      if (heldMs >= holdMs && fresh && tMs - blurredAt >= SHARP_AGAIN_MS) {
         state = 'capturing'
         return result(1, true)
       }
