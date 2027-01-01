@@ -343,14 +343,14 @@ same timings; memory there is not measured.
 ### Recorded runs
 
 All on a Samsung Galaxy A07 (SM-A075M, Android 16), release build, battery not charging, no page in
-view except in the last one.
+view, except in the last one: a page in view and the phone plugged in.
 
 | File                                               | What                                                                                               |
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `SM-A075M-docaligner-fastvit-t8.json`              | 120 s, 2026-12-14: version 2.0.0 of the model file, ONNX Runtime's threads sleep between operators |
 | `SM-A075M-docaligner-fastvit-t8-before-2.0.0.json` | 120 s, the same hour: the app as of 2026-12-02, version 1.0.0 of the model file, threads spinning  |
 | `SM-A075M-docaligner-fastvit-t8-soak30.json`       | 30 minutes, 2026-12-14, version 2.0.0, threads sleeping: no crash, same PID                        |
-| `SM-A075M-docaligner-fastvit-t8-page-soak30.json`  | 30 minutes, 2026-12-22, a printed page in view all the time: no crash, same PID                    |
+| `SM-A075M-docaligner-fastvit-t8-page-soak30.json`  | 30 minutes, 2027-01-01, a printed page in view all the time: no crash, same PID                    |
 
 - The two 120 s runs differ in CPU time, not reliably in speed: in three runs of each, taking turns,
   version 1.0.0's inference p50 went from 100 to 111 ms by itself and version 2.0.0's stayed within
@@ -361,8 +361,13 @@ view except in the last one.
 - The soak ended with the phone at 40.6 °C and the detection rate it began with. Memory rose by
   about 7 MB between its third and its last minutes, in a sawtooth, as in the soak of version 1.0.0
   (2026-12-02, in the git history).
-- The soak with a page ended at 39.9 °C with the page still found. Memory rose by about 13 MB between
-  its fourth and its last minute.
+- The soak with a page found it in every detection of its first two minutes and of the two that start at
+  minute 28, 6.5 and 6.6 times a second. The phone went from 34.2 to 40.0 °C. Memory rose evenly by
+  about 19 MB between its fourth and its last minute, to 219 MB. In the one of 2026-12-22 (in the git
+  history, on battery) it rose by about 13 MB, to 251.
+- To see whether that is a leak, `dumpsys meminfo` was read by kind once a minute in another 15 minutes,
+  on 2027-01-01: 7 MB more after the second minute, none of it in the native heap or the graphics, and
+  level at 190 MB from the twelfth on.
 - `cpuPercent` of the two 120 s files includes the few seconds between starting the script and the
   run, with the same model; `device.ts` has since left them out.
 - The model runs on every frame whether or not a page is there, so the timings do not depend on it;
@@ -427,7 +432,8 @@ bun tools/benchmark/src/captures.ts --serial <adb serial> --package dev.rnscanne
 
 It is there for the camera's focus. On the Galaxy A07 the continuous autofocus sometimes settles at a
 wrong distance, reports that it is focused and stays there: the page is found but never sharp enough,
-so it is never captured. The view's `refocus` prop asks for a new scan then. Runs of 2026-12-22:
+so it is never captured. The view's `refocus` prop asks for a new scan then. Runs of 2026-12-22, and the
+last one of 2027-01-01:
 
 | File                                  | Sharpness limit | `refocus` | Captures                                            |
 | ------------------------------------- | --------------- | --------- | --------------------------------------------------- |
@@ -435,12 +441,16 @@ so it is never captured. The view's `refocus` prop asks for a new scan then. Run
 | `SM-A075M-captures-limit420-off.json` | 420             | off       | 3 in up to 3.5 s; then none in 90 s                 |
 | `SM-A075M-captures-limit420-on.json`  | 420             | on        | 20 of 20, median 3.3 s, longest 5.7 s               |
 | `SM-A075M-captures-limit80-on.json`   | 80 (default)    | on        | 20 of 20, median 2.9 s, longest 3.4 s               |
+| `SM-A075M-captures-2027-01.json`      | 80 (default)    | on        | 20 of 20, median 5.7 s, longest 6.0 s               |
 
 - The first run is the fault as it happened. It did not come back with the default limit later that
   day, so the two that follow raise `minSharpness` to 420 for a page whose sharpness is about 550 in focus:
   a lens that is a little off then counts as blurred, and the same fault happens often. They compare
   `refocus` on and off; they are not the speed of captures with the default limit.
 - With `refocus` on, a request made the page sharp again in about a second.
+- On 2027-01-01 the fault came at every start of the camera: about half a second after it, the page's
+  sharpness fell from some 440 to 20 and stayed there until `refocus` asked. Without it, in the same place,
+  the page was not sharp again in 20 s, four times of four.
 - A `captureMs` above 7000 in the two files with `refocus` off is wrong: the example then counted from
   the page before. That is fixed since; `waitMs`, which the table uses, is not affected.
 - Not measured on an iPhone.

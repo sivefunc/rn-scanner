@@ -1,0 +1,577 @@
+{
+  "device": {
+    "model": "SM-A075M",
+    "android": "16"
+  },
+  "package": "dev.rnscanner.example",
+  "label": "2027-01",
+  "trigger": "auto",
+  "captures": 20,
+  "notTaken": 0,
+  "waitMs": {
+    "p50": 5702.86,
+    "p90": 5913,
+    "max": 6024.4
+  },
+  "over10s": 0,
+  "stepMs": {
+    "photoMs": 510.84,
+    "decodeMs": 71.56,
+    "find.copyMs": 16.01,
+    "find.preprocessMs": 2.55,
+    "find.inferMs": 101.41,
+    "find.decodeMs": 0.12,
+    "find.measureMs": 22.03,
+    "find.totalMs": 165.21,
+    "warp.copyMs": 22.1,
+    "warp.warpMs": 55.59,
+    "warp.filterMs": 5.06,
+    "saveOriginalMs": 178.99,
+    "savePageMs": 47.75,
+    "totalMs": 931.28
+  },
+  "sameProcess": true,
+  "each": [
+    {
+      "waitMs": 5907.19,
+      "captureMs": 1031.19,
+      "trigger": "auto",
+      "quadSource": "around-live",
+      "timings": {
+        "photoMs": 518.82,
+        "decodeMs": 91.7,
+        "find": {
+          "startMs": 58267996.1,
+          "copyMs": 24.1,
+          "preprocessMs": 4.56,
+          "inferMs": 149.05,
+          "decodeMs": 0.12,
+          "measureMs": 21.81,
+          "totalMs": 206.13
+        },
+        "warp": {
+          "copyMs": 25.16,
+          "warpMs": 63.26,
+          "filterMs": 19.77
+        },
+        "saveOriginalMs": 200.09,
+        "savePageMs": 47.75,
+        "totalMs": 1018.07
+      }
+    },
+    {
+      "waitMs": 5698.49,
+      "captureMs": 955.8,
+      "trigger": "auto",
+      "quadSource": "around-live",
+      "timings": {
+        "photoMs": 508.29,
+        "decodeMs": 68.66,
+        "find": {
+          "startMs": 58277745.01,
+          "copyMs": 13.82,
+          "preprocessMs": 2.55,
+          "inferMs": 101.04,
+          "decodeMs": 0.17,
+          "measureMs": 39.76,
+          "totalMs": 177.5
+        },
+        "warp": {
+          "copyMs": 22.1,
+          "warpMs": 58.26,
+          "filterMs": 5.13
+        },
+        "saveOriginalMs": 189.47,
+        "savePageMs": 50.36,
+        "totalMs": 944.86
+      }
+    },
+    {
+      "waitMs": 5680.44,
+      "captureMs": 941.8,
+      "trigger": "auto",
+      "quadSource": "around-live",
+      "timings": {
+        "photoMs": 517.06,
+        "decodeMs": 75.59,
+        "find": {
+          "startMs": 58287730.72,
+          "copyMs": 11.88,
+          "preprocessMs": 2.46,
+          "inferMs": 98.7,
+          "decodeMs": 0.12,
+          "measureMs": 35.32,
+          "totalMs": 157.59
+        },
+        "warp": {
+          "copyMs": 22.46,
+          "warpMs": 54.93,
+          "filterMs": 5.49
+        },
+        "saveOriginalMs": 180.27,
+        "savePageMs": 52,
+        "totalMs": 931.28
+      }
+    },
+    {
+      "waitMs": 6016.04,
+      "captureMs": 961.37,
+      "trigger": "auto",
+      "quadSource": "around-live",
+      "timings": {
+        "photoMs": 519.46,
+        "decodeMs": 64.89,
+        "find": {
+          "startMs": 58297651.69,
+          "copyMs": 11.16,
+          "preprocessMs": 2.5,
+          "inferMs": 100.42,
+          "decodeMs": 0.13,
+          "measureMs": 22.03,
+          "totalMs": 168.6
+        },
+        "warp": {
+          "copyMs": 23.78,
+          "warpMs": 80.01,
+          "filterMs": 5.23
+        },
+        "saveOriginalMs": 195.97,
+        "savePageMs": 68.9,
+        "totalMs": 950.08
+      }
+    },
+    {
+      "waitMs": 5688.15,
+      "captureMs": 960.13,
+      "trigger": "auto",
+      "quadSource": "around-live",
+      "timings": {
+        "photoMs": 522.93,
+        "decodeMs": 67.97,
+        "find": {
+          "startMs": 58307391.77,
+          "copyMs": 15.03,
+          "preprocessMs": 2.47,
+          "inferMs": 98.96,
+          "decodeMs": 0.12,
+          "measureMs": 19.35,
+          "totalMs": 165.3
+        },
+        "warp": {
+          "copyMs": 23.47,
+          "warpMs": 67.92,
+          "filterMs": 5.06
+        },
+        "saveOriginalMs": 187.16,
+        "savePageMs": 53.73,
+        "totalMs": 944.67
+      }
+    },
+    {
+      "waitMs": 5688.17,
+      "captureMs": 950.58,
+      "trigger": "auto",
+      "quadSource": "around-live",
+      "timings": {
+        "photoMs": 524.7,
+        "decodeMs": 72.18,
+        "find": {
+          "startMs": 58316908.51,
+          "copyMs": 21.17,
+          "preprocessMs": 2.5,
+          "inferMs": 103.16,
+          "decodeMs": 0.12,
+          "measureMs": 25.11,
+          "totalMs": 152.33
+        },
+        "warp": {
+          "copyMs": 20.7,
+          "warpMs": 62.52,
+          "filterMs": 4.9
+        },
+        "saveOriginalMs": 189.15,
+        "savePageMs": 38.91,
+        "totalMs": 939.2
+      }
+    },
+    {
+      "waitMs": 6024.4,
+      "captureMs": 1035.73,
+      "trigger": "auto",
+      "quadSource": "around-live",
+      "timings": {
+        "photoMs": 499.79,
+        "decodeMs": 99.45,
+        "find": {
+          "startMs": 58326693.19,
+          "copyMs": 14.15,
+          "preprocessMs": 2.5,
+          "inferMs": 118.32,
+          "decodeMs": 0.12,
+          "measureMs": 13.83,
+          "totalMs": 262.37
+        },
+        "warp": {
+          "copyMs": 14.47,
+          "warpMs": 62.2,
+          "filterMs": 4.76
+        },
+        "saveOriginalMs": 161.45,
+        "savePageMs": 58.45,
+        "totalMs": 1023.98
+      }
+    },
+    {
+      "waitMs": 5819.46,
+      "captureMs": 910.2,
+      "trigger": "auto",
+      "quadSource": "around-live",
+      "timings": {
+        "photoMs": 492.83,
+        "decodeMs": 76.24,
+        "find": {
+          "startMs": 58336889.88,
+          "copyMs": 17.01,
+          "preprocessMs": 2.77,
+          "inferMs": 101.94,
+          "decodeMs": 0.12,
+          "measureMs": 25.79,
+          "totalMs": 147.93
+        },
+        "warp": {
+          "copyMs": 22.2,
+          "warpMs": 100.09,
+          "filterMs": 4.88
+        },
+        "saveOriginalMs": 174.1,
+        "savePageMs": 53.95,
+        "totalMs": 906.72
+      }
+    },
+    {
+      "waitMs": 5783.31,
+      "captureMs": 1044.15,
+      "trigger": "auto",
+      "quadSource": "around-live",
+      "timings": {
+        "photoMs": 510.84,
+        "decodeMs": 94.06,
+        "find": {
+          "startMs": 58347045.72,
+          "copyMs": 21.78,
+          "preprocessMs": 2.5,
+          "inferMs": 114.64,
+          "decodeMs": 0.12,
+          "measureMs": 14.32,
+          "totalMs": 256.14
+        },
+        "warp": {
+          "copyMs": 15.36,
+          "warpMs": 40.13,
+          "filterMs": 4.93
+        },
+        "saveOriginalMs": 170.31,
+        "savePageMs": 40.31,
+        "totalMs": 1032.16
+      }
+    },
+    {
+      "waitMs": 5662.43,
+      "captureMs": 921.99,
+      "trigger": "auto",
+      "quadSource": "around-live",
+      "timings": {
+        "photoMs": 505.59,
+        "decodeMs": 71.15,
+        "find": {
+          "startMs": 58357063.67,
+          "copyMs": 10.69,
+          "preprocessMs": 2.88,
+          "inferMs": 101.41,
+          "decodeMs": 1.24,
+          "measureMs": 35.23,
+          "totalMs": 158.77
+        },
+        "warp": {
+          "copyMs": 26.37,
+          "warpMs": 66.61,
+          "filterMs": 4.83
+        },
+        "saveOriginalMs": 155.38,
+        "savePageMs": 71.65,
+        "totalMs": 915.78
+      }
+    },
+    {
+      "waitMs": 5644.08,
+      "captureMs": 914.16,
+      "trigger": "auto",
+      "quadSource": "around-live",
+      "timings": {
+        "photoMs": 502.57,
+        "decodeMs": 78.63,
+        "find": {
+          "startMs": 58366534.06,
+          "copyMs": 15.77,
+          "preprocessMs": 2.5,
+          "inferMs": 101.73,
+          "decodeMs": 0.13,
+          "measureMs": 34.87,
+          "totalMs": 155.59
+        },
+        "warp": {
+          "copyMs": 20.87,
+          "warpMs": 55.59,
+          "filterMs": 5.41
+        },
+        "saveOriginalMs": 164.47,
+        "savePageMs": 54.02,
+        "totalMs": 902.61
+      }
+    },
+    {
+      "waitMs": 5702.86,
+      "captureMs": 970.56,
+      "trigger": "auto",
+      "quadSource": "around-live",
+      "timings": {
+        "photoMs": 519.03,
+        "decodeMs": 69.2,
+        "find": {
+          "startMs": 58376045.93,
+          "copyMs": 16.01,
+          "preprocessMs": 4.1,
+          "inferMs": 103.88,
+          "decodeMs": 0.12,
+          "measureMs": 16.01,
+          "totalMs": 178.63
+        },
+        "warp": {
+          "copyMs": 22.24,
+          "warpMs": 53.27,
+          "filterMs": 4.85
+        },
+        "saveOriginalMs": 180.69,
+        "savePageMs": 66.47,
+        "totalMs": 948.71
+      }
+    },
+    {
+      "waitMs": 5913,
+      "captureMs": 936.43,
+      "trigger": "auto",
+      "quadSource": "around-live",
+      "timings": {
+        "photoMs": 499.39,
+        "decodeMs": 84.58,
+        "find": {
+          "startMs": 58385845.17,
+          "copyMs": 21.53,
+          "preprocessMs": 2.53,
+          "inferMs": 122.61,
+          "decodeMs": 0.13,
+          "measureMs": 15.65,
+          "totalMs": 162.56
+        },
+        "warp": {
+          "copyMs": 16.41,
+          "warpMs": 52.08,
+          "filterMs": 4.85
+        },
+        "saveOriginalMs": 180.02,
+        "savePageMs": 56.52,
+        "totalMs": 927.63
+      }
+    },
+    {
+      "waitMs": 5826.43,
+      "captureMs": 913.15,
+      "trigger": "auto",
+      "quadSource": "around-live",
+      "timings": {
+        "photoMs": 486.46,
+        "decodeMs": 78.5,
+        "find": {
+          "startMs": 58395987.84,
+          "copyMs": 16.36,
+          "preprocessMs": 2.5,
+          "inferMs": 101.28,
+          "decodeMs": 0.12,
+          "measureMs": 15.02,
+          "totalMs": 157.53
+        },
+        "warp": {
+          "copyMs": 24.98,
+          "warpMs": 45.11,
+          "filterMs": 6.22
+        },
+        "saveOriginalMs": 178.99,
+        "savePageMs": 40.47,
+        "totalMs": 902.72
+      }
+    },
+    {
+      "waitMs": 5647.04,
+      "captureMs": 917.91,
+      "trigger": "auto",
+      "quadSource": "around-live",
+      "timings": {
+        "photoMs": 517.11,
+        "decodeMs": 63.98,
+        "find": {
+          "startMs": 58405327.07,
+          "copyMs": 16.4,
+          "preprocessMs": 2.57,
+          "inferMs": 102.03,
+          "decodeMs": 0.12,
+          "measureMs": 37.02,
+          "totalMs": 168.03
+        },
+        "warp": {
+          "copyMs": 16.13,
+          "warpMs": 48.82,
+          "filterMs": 7.84
+        },
+        "saveOriginalMs": 156.13,
+        "savePageMs": 45.58,
+        "totalMs": 906.32
+      }
+    },
+    {
+      "waitMs": 5818.16,
+      "captureMs": 937.66,
+      "trigger": "auto",
+      "quadSource": "around-live",
+      "timings": {
+        "photoMs": 519.39,
+        "decodeMs": 62.47,
+        "find": {
+          "startMs": 58415025.73,
+          "copyMs": 13,
+          "preprocessMs": 3.09,
+          "inferMs": 100.99,
+          "decodeMs": 0.12,
+          "measureMs": 16.62,
+          "totalMs": 170.61
+        },
+        "warp": {
+          "copyMs": 15.32,
+          "warpMs": 97.48,
+          "filterMs": 9.25
+        },
+        "saveOriginalMs": 155.72,
+        "savePageMs": 46.53,
+        "totalMs": 931.21
+      }
+    },
+    {
+      "waitMs": 5658.36,
+      "captureMs": 913.81,
+      "trigger": "auto",
+      "quadSource": "around-live",
+      "timings": {
+        "photoMs": 501.85,
+        "decodeMs": 82.62,
+        "find": {
+          "startMs": 58424560.29,
+          "copyMs": 20.53,
+          "preprocessMs": 2.73,
+          "inferMs": 100.25,
+          "decodeMs": 0.13,
+          "measureMs": 22.86,
+          "totalMs": 147.21
+        },
+        "warp": {
+          "copyMs": 19.05,
+          "warpMs": 54.54,
+          "filterMs": 5.15
+        },
+        "saveOriginalMs": 168.66,
+        "savePageMs": 42.53,
+        "totalMs": 901.19
+      }
+    },
+    {
+      "waitMs": 5706.46,
+      "captureMs": 966.47,
+      "trigger": "auto",
+      "quadSource": "around-live",
+      "timings": {
+        "photoMs": 510.85,
+        "decodeMs": 66.02,
+        "find": {
+          "startMs": 58434096.28,
+          "copyMs": 14.46,
+          "preprocessMs": 2.78,
+          "inferMs": 102.7,
+          "decodeMs": 0.12,
+          "measureMs": 33.38,
+          "totalMs": 165.21
+        },
+        "warp": {
+          "copyMs": 26.92,
+          "warpMs": 50.2,
+          "filterMs": 7.78
+        },
+        "saveOriginalMs": 201.87,
+        "savePageMs": 44.71,
+        "totalMs": 945.18
+      }
+    },
+    {
+      "waitMs": 5669.84,
+      "captureMs": 890.12,
+      "trigger": "auto",
+      "quadSource": "around-live",
+      "timings": {
+        "photoMs": 477.46,
+        "decodeMs": 71.56,
+        "find": {
+          "startMs": 58443597.85,
+          "copyMs": 23.28,
+          "preprocessMs": 2.55,
+          "inferMs": 100.01,
+          "decodeMs": 0.12,
+          "measureMs": 30.36,
+          "totalMs": 156.81
+        },
+        "warp": {
+          "copyMs": 18.37,
+          "warpMs": 54.94,
+          "filterMs": 4.79
+        },
+        "saveOriginalMs": 178.8,
+        "savePageMs": 42.32,
+        "totalMs": 885.4
+      }
+    },
+    {
+      "waitMs": 5827.39,
+      "captureMs": 943.57,
+      "trigger": "auto",
+      "quadSource": "around-live",
+      "timings": {
+        "photoMs": 516.21,
+        "decodeMs": 65.66,
+        "find": {
+          "startMs": 58453565.75,
+          "copyMs": 20.89,
+          "preprocessMs": 2.97,
+          "inferMs": 99.88,
+          "decodeMs": 0.13,
+          "measureMs": 18.93,
+          "totalMs": 166.07
+        },
+        "warp": {
+          "copyMs": 24.94,
+          "warpMs": 89.15,
+          "filterMs": 4.84
+        },
+        "saveOriginalMs": 183.35,
+        "savePageMs": 42.4,
+        "totalMs": 932.47
+      }
+    }
+  ],
+  "date": "2027-01-01"
+}
