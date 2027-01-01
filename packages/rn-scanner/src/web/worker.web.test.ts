@@ -44,7 +44,11 @@ mock.module('./engine', () => ({
       frame: { width, height, rotation: 0 },
     }),
     yuvMemory: (bytes: number) => new Uint8Array(bytes),
-    shrinkYuv: (image: object, longest: number) => ({ ...image, height: longest }),
+    fitYuv: (image: object, longest: number, videoRange: boolean) => ({
+      ...image,
+      height: longest,
+      uv: { ...Reflect.get(image, 'uv'), videoRange },
+    }),
   }),
 }))
 
@@ -232,15 +236,18 @@ test("a camera frame's own planes are read where the core can convert them, else
     copyTo: async () => [plane(0, 1440), plane(100, 1440)],
   }
   expect(await lookAt(nv12)).toMatchObject({
-    planes: { u: 100, v: 101, stride: 1440, step: 2 },
+    planes: { u: 100, v: 101, stride: 1440, step: 2, videoRange: true },
     frame: { width: 1440, height: 1920 },
   })
   const i420 = {
     ...nv12,
     format: 'I420',
+    colorSpace: { matrix: 'bt470bg', fullRange: true },
     copyTo: async () => [plane(0, 1440), plane(100, 720), plane(200, 720)],
   }
-  expect(await lookAt(i420)).toMatchObject({ planes: { u: 100, v: 200, stride: 720, step: 1 } })
+  expect(await lookAt(i420)).toMatchObject({
+    planes: { u: 100, v: 200, stride: 720, step: 1, videoRange: false },
+  })
   const drawn = { lookedAt: [960, 1280], planes: undefined }
   for (const other of [
     { format: 'BGRX' },

@@ -49,15 +49,16 @@ ImageView yuvView(const uint8_t* y, int yStride, const uint8_t* u, const uint8_t
 
 // Shrinks one plane to `dstWidth` by `dstHeight` packed bytes, each the bilinear mix of the 4
 // samples around its center, as a canvas shrinks an image. `row` is scratch for one row of `src`,
-// `width * pixelStride` bytes: the two rows around a center are mixed into it first, which the
-// compiler does 16 bytes at a time. Positions are 16.16 fixed point, so a side has at most 32767
-// pixels.
+// `width * pixelStride` bytes at most: the two rows around a center are mixed into it first, which
+// the compiler does 16 bytes at a time. Positions are 16.16 fixed point, so a side has at most
+// 32767 pixels.
 void shrinkPlane(const Plane& src, int width, int height, uint8_t* row, uint8_t* dst, int dstWidth,
                  int dstHeight) {
   const int stepX = static_cast<int>((static_cast<int64_t>(width) << 16) / dstWidth);
   const int stepY = static_cast<int>((static_cast<int64_t>(height) << 16) / dstHeight);
   const int step = src.pixelStride;
-  const int rowBytes = width * step;
+  // Up to the last sample, not its step: after the last Cr of an interleaved plane comes no Cb.
+  const int rowBytes = (width - 1) * step + 1;
   for (int v = 0; v < dstHeight; ++v) {
     const int y = std::clamp(v * stepY + stepY / 2 - 32768, 0, (height - 1) << 16);
     const int line = y >> 16;
@@ -76,6 +77,16 @@ void shrinkPlane(const Plane& src, int width, int height, uint8_t* row, uint8_t*
       *dst++ =
           static_cast<uint8_t>((row[left * step] * (256 - fx) + row[right * step] * fx + 128) >> 8);
     }
+  }
+}
+
+// Turns `count` codes of video range into full range: `from` becomes `to`, and a step of one
+// becomes one of `gain` / 256. What a camera puts outside of video range is clamped, as on a
+// canvas.
+void expandVideoRange(uint8_t* codes, int count, int from, int to, int gain) {
+  for (int i = 0; i < count; ++i) {
+    codes[i] =
+        static_cast<uint8_t>(std::clamp(to + (((codes[i] - from) * gain + 128) >> 8), 0, 255));
   }
 }
 
@@ -210,14 +221,15 @@ EMSCRIPTEN_KEEPALIVE void rns_measure_luma(const uint8_t* rgba, int width, int h
   out[2] = p.sharpness;
 }
 
-/// Shrinks a camera frame (planes as in rns_preprocess_yuv) to `dstWidth` by `dstHeight`, both even
-/// and positive: writes a packed planar frame, Y, Cb and Cr, `dstWidth * dstHeight * 3 / 2` bytes,
-/// to `dst`. `row` is caller-owned scratch of `(width + 1) * 2` bytes, so this per-frame call does
-/// not allocate.
-EMSCRIPTEN_KEEPALIVE void rns_shrink_yuv(const uint8_t* y, int yStride, const uint8_t* u,
-                                         const uint8_t* v, int uvStride, int uvStep, int width,
-                                         int height, uint8_t* row, uint8_t* dst, int dstWidth,
-                                         int dstHeight) {
+/// Makes of a camera frame (planes as in rns_preprocess_yuv) a full-range one of `dstWidth` by
+/// `dstHeight`, both even, positive and no larger than its own. `videoRange` 1: its codes are
+/// 16..235 (luma) and 16..240 (chroma). Writes a packed planar frame, Y, Cb and Cr, `dstWidth *
+/// dstHeight * 3 / 2` bytes, to `dst`. `row` is caller-owned scratch of `(width + 1) * 2` bytes, so
+/// this per-frame call does not allocate.
+EMSCRIPTEN_KEEPALIVE void rns_fit_yuv(const uint8_t* y, int yStride, const uint8_t* u,
+                                      const uint8_t* v, int uvStride, int uvStep, int width,
+                                      int height, int videoRange, uint8_t* row, uint8_t* dst,
+                                      int dstWidth, int dstHeight) {
   const ImageView src = yuvView(y, yStride, u, v, uvStride, uvStep, width, height);
   const int halfWidth = dstWidth / 2;
   const int halfHeight = dstHeight / 2;
@@ -228,15 +240,18 @@ EMSCRIPTEN_KEEPALIVE void rns_shrink_yuv(const uint8_t* y, int yStride, const ui
   shrinkPlane(src.planes[1], chromaWidth, chromaHeight, row, dst + luma, halfWidth, halfHeight);
   shrinkPlane(src.planes[2], chromaWidth, chromaHeight, row, dst + luma + halfWidth * halfHeight,
               halfWidth, halfHeight);
+  if (videoRange != 0) {
+    expandVideoRange(dst, luma, 16, 0, 298);                // 256 * 255 / 219
+    expandVideoRange(dst + luma, luma / 2, 128, 128, 291);  // 256 * 255 / 224
+  }
 }
 
-/// measureLuma() of the Y plane of a camera frame; `videoRange` 1 for codes 16..235, 0 for 0..255.
-/// Writes brightness, glare and sharpness to `out`.
+/// measureLuma() of the Y plane of a full-range camera frame. Writes brightness, glare and
+/// sharpness to `out`.
 EMSCRIPTEN_KEEPALIVE void rns_measure_luma_yuv(const uint8_t* y, int yStride, int width, int height,
-                                               int videoRange, float rx, float ry, float rw,
-                                               float rh, float* out) {
-  const Photometrics p = measureLuma({y, yStride, 1}, width, height, Rotation::R0, {rx, ry, rw, rh},
-                                     videoRange != 0 ? LumaRange::Video : LumaRange::Full);
+                                               float rx, float ry, float rw, float rh, float* out) {
+  const Photometrics p =
+      measureLuma({y, yStride, 1}, width, height, Rotation::R0, {rx, ry, rw, rh});
   out[0] = p.brightness;
   out[1] = p.glare;
   out[2] = p.sharpness;

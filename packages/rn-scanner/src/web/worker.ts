@@ -120,12 +120,11 @@ async function readYuv(frame: VideoFrame | ImageBitmap, to: Engine): Promise<Yuv
   if (!upright || !unscaled || !bt601 || (format !== 'I420' && format !== 'NV12')) return null
   const [y, u, v] = await frame.copyTo(to.yuvMemory(frame.allocationSize()))
   if (!y || !u) return null
-  const videoRange = colorSpace.fullRange !== true
   // NV12: one plane with a Cb and a Cr sample in turns.
   const uv = v
     ? ({ u: u.offset, v: v.offset, stride: u.stride, step: 1 } as const)
     : ({ u: u.offset, v: u.offset + 1, stride: u.stride, step: 2 } as const)
-  return to.shrinkYuv({ width, height, y, uv, videoRange }, LIVE_LONG_SIDE)
+  return to.fitYuv({ width, height, y, uv }, LIVE_LONG_SIDE, colorSpace.fullRange !== true)
 }
 
 /** A camera frame's pixels, its own where they can be read, and how long that took. Closes `frame`. */

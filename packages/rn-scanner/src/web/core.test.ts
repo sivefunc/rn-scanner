@@ -245,7 +245,7 @@ describe.skipIf(!built)('WebAssembly core', async () => {
         }
       }
       const uv = { u, v, stride: uvStride, step } as const
-      return { width: W, height: H, y: { offset: 0, stride }, uv, videoRange }
+      return { width: W, height: H, y: { offset: 0, stride }, uv }
     }
     // Values 0..1: the differences below are shares of the whole range.
     const spec: InputSpec = {
@@ -260,11 +260,8 @@ describe.skipIf(!built)('WebAssembly core', async () => {
       pad: 114,
     }
     const expected = () => core.preprocessRgba(scene, W, H, spec)
-    /**
-     * Largest difference allowed. Besides the rounding of both conversions, in video range the chroma comes
-     * out 255 / 219 times as large, not 255 / 224 (`preprocessYuv`): 2 % of a color's distance from gray.
-     */
-    const limit = (videoRange: boolean) => (videoRange ? 0.03 : 0.02)
+    /** Largest difference allowed: the rounding of both conversions, and the chroma's half resolution. */
+    const LIMIT = 0.02
 
     test.each([
       ['NV12', false, 0],
@@ -275,8 +272,11 @@ describe.skipIf(!built)('WebAssembly core', async () => {
     ] as const)(
       '%s, video range %p, %i bytes of padding: the input of RGBA',
       (layout, videoRange, pad) => {
-        const { tensor, transform } = core.preprocessYuv(inCore(layout, videoRange, pad), spec)
-        expect(maxAbsDiff(tensor, expected().tensor)).toBeLessThan(limit(videoRange))
+        const { tensor, transform } = core.preprocessYuv(
+          core.fitYuv(inCore(layout, videoRange, pad), 128, videoRange),
+          spec,
+        )
+        expect(maxAbsDiff(tensor, expected().tensor)).toBeLessThan(LIMIT)
         expect(transform).toEqual(expected().transform)
       },
     )
@@ -285,16 +285,27 @@ describe.skipIf(!built)('WebAssembly core', async () => {
       const region = { x: 0.1, y: 0.2, w: 0.5, h: 0.6 }
       const whole = core.measureLuma(scene, W, H, region)
       for (const layout of ['NV12', 'I420'] as const) {
-        const small = core.shrinkYuv(inCore(layout, true, 32), 96)
+        const small = core.fitYuv(inCore(layout, true, 32), 96, true)
         expect([small.width, small.height]).toEqual([72, 96])
         const { tensor } = core.preprocessYuv(small, spec)
-        expect(maxAbsDiff(tensor, expected().tensor)).toBeLessThan(limit(true))
+        expect(maxAbsDiff(tensor, expected().tensor)).toBeLessThan(LIMIT)
         const { brightness, glare } = core.measureLumaYuv(small, region)
         expect(brightness).toBeCloseTo(whole.brightness, 2)
         expect(glare).toBe(0)
       }
       const frame = inCore('I420', false)
-      expect(core.shrinkYuv(frame, 128)).toBe(frame)
+      expect(core.fitYuv(frame, 128, false)).toBe(frame)
+    })
+
+    test('codes outside of video range are black and white, as on a canvas', () => {
+      const frame = inCore('I420', true)
+      const memory = core.yuvMemory(W * H * 1.5)
+      memory.fill(128)
+      memory.fill(0, 0, (W * H) / 2)
+      memory.fill(255, (W * H) / 2, W * H)
+      const { tensor } = core.preprocessYuv(core.fitYuv(frame, 128, true), spec)
+      expect(Math.min(...tensor)).toBe(0)
+      expect(Math.max(...tensor)).toBe(1)
     })
   })
 

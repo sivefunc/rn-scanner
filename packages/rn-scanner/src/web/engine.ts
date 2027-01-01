@@ -58,9 +58,9 @@ export interface Engine {
    * model also sees alone when the manifest says `crop: 'visible-preview'`. Never rejects.
    */
   detectFrame(image: Pixels | YuvPixels, visible: Rect, timestampMs: number): Promise<FrameResult>
-  /** `Core.yuvMemory` and `Core.shrinkYuv`, for a frame that `detectFrame` takes as `YuvPixels`. */
+  /** `Core.yuvMemory` and `Core.fitYuv`, for a frame that `detectFrame` takes as `YuvPixels`. */
   yuvMemory(bytes: number): Uint8Array<ArrayBuffer>
-  shrinkYuv(image: YuvPixels, longest: number): YuvPixels
+  fitYuv(image: YuvPixels, longest: number, videoRange: boolean): YuvPixels
   /**
    * `warpImage` of the native detector: the quad cut out, straightened, made opaque and
    * enhanced with `filter`.
@@ -397,7 +397,7 @@ export function createEngine(
     },
 
     yuvMemory: (bytes) => core.yuvMemory(bytes),
-    shrinkYuv: (image, longest) => core.shrinkYuv(image, longest),
+    fitYuv: (image, longest, videoRange) => core.fitYuv(image, longest, videoRange),
 
     warpImage(image, quad, filter) {
       const started = performance.now()
