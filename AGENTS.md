@@ -73,24 +73,24 @@ Bun 1.5.0 runs everything it can. Before pushing, run the checks for what you ch
 them on the PR. Its `js`, `cpp` and `wasm` jobs run `fmt:check` and the rows below, except `bench`, `native.ts`,
 `profile.ts`, `specs` and `providers:report`, whose check is one of the tests:
 
-| Command                                    | What it does                                                                                                                                |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bun run fmt` / `fmt:check`                | Format TS, JSON, YAML, Markdown (`bun fmt`; C++ uses `.clang-format`, CI checks with clang-format 18)                                       |
-| `bun run lint`                             | `bun lint`: its recommended rules plus those in `bunfig.toml`                                                                               |
-| `bun run check`                            | Type check (`bun check`)                                                                                                                    |
-| `bun run test`                             | All TS tests; wasm and model tests skip if their files are missing                                                                          |
-| `bun run bench`                            | The standard accuracy run of every fetched model on 1,000 public pictures (tools/benchmark/README.md)                                       |
-| `bun run providers:report --check`         | `docs/PROVIDERS.md` and its charts match the committed benchmark results (no flag: regenerates them)                                        |
-| `bun run cpp:test`                         | C++ core, native build + doctest                                                                                                            |
-| `bun run native:test`                      | Native module's platform-free C++, host build + doctest; on macOS also the Apple Vision runner                                              |
-| `bun run wasm:build` / `wasm:test`         | Core with Emscripten 7.0.5 (same version as CI); C++ suite and wrapper tests on it                                                          |
-| `bun run web:build`                        | The web detector's worker as two scripts (`wasm/worker-source*.js`); needs `wasm:build` first                                               |
-| `bun run web:check <browser binary>...`    | The built worker in real browsers, headless, then again with the server of its files stopped; CI runs it on Chromium 92, Chrome and Firefox |
-| `bun run model:fetch <model package>`      | Download the model from the manifest's `url`, check its sha256 (`bun run fetch` in a package does it)                                       |
-| `bun run model:check <model package>`      | Whether a model package is ready for a PR: manifest, sha256, shapes, smoke and empty-scene checks                                           |
-| `bun tools/benchmark/src/native.ts ...`    | macOS: model files on the native ONNX Runtime, CPU against CoreML (tools/benchmark/README.md)                                               |
-| `bun tools/benchmark/src/profile.ts ...`   | Android phone over adb: the model's time operator by operator (tools/benchmark/README.md)                                                   |
-| `bun run specs` (in `packages/rn-scanner`) | Regenerate Nitro's code in `nitrogen/generated` after a change to a `*.nitro.ts` spec                                                       |
+| Command                                    | What it does                                                                                                                                                                                    |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run fmt` / `fmt:check`                | Format TS, JSON, YAML, Markdown (`bun fmt`; C++ uses `.clang-format`, CI checks with clang-format 18)                                                                                           |
+| `bun run lint`                             | `bun lint`: its recommended rules plus those in `bunfig.toml`                                                                                                                                   |
+| `bun run check`                            | Type check (`bun check`)                                                                                                                                                                        |
+| `bun run test`                             | All TS tests; wasm and model tests skip if their files are missing                                                                                                                              |
+| `bun run bench`                            | The standard accuracy run of every fetched model on 1,000 public pictures (tools/benchmark/README.md)                                                                                           |
+| `bun run providers:report --check`         | `docs/PROVIDERS.md` and its charts match the committed benchmark results (no flag: regenerates them)                                                                                            |
+| `bun run cpp:test`                         | C++ core, native build + doctest                                                                                                                                                                |
+| `bun run native:test`                      | Native module's platform-free C++, host build + doctest; on macOS also the Apple Vision runner                                                                                                  |
+| `bun run wasm:build` / `wasm:test`         | Core with Emscripten 7.0.5 (same version as CI); C++ suite and wrapper tests on it                                                                                                              |
+| `bun run web:build`                        | The web detector's worker as two scripts (`wasm/worker-source*.js`); needs `wasm:build` first                                                                                                   |
+| `bun run web:check <browser binary>...`    | The built worker in real browsers, headless; a second visit has the server of the model and WebAssembly files stopped (the page is still served). CI runs it on Chromium 92, Chrome and Firefox |
+| `bun run model:fetch <model package>`      | Download the model from the manifest's `url`, check its sha256 (`bun run fetch` in a package does it)                                                                                           |
+| `bun run model:check <model package>`      | Whether a model package is ready for a PR: manifest, sha256, shapes, smoke and empty-scene checks                                                                                               |
+| `bun tools/benchmark/src/native.ts ...`    | macOS: model files on the native ONNX Runtime, CPU against CoreML (tools/benchmark/README.md)                                                                                                   |
+| `bun tools/benchmark/src/profile.ts ...`   | Android phone over adb: the model's time operator by operator (tools/benchmark/README.md)                                                                                                       |
+| `bun run specs` (in `packages/rn-scanner`) | Regenerate Nitro's code in `nitrogen/generated` after a change to a `*.nitro.ts` spec                                                                                                           |
 
 ### Example app and devices
 
