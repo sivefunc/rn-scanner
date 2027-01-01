@@ -9,6 +9,8 @@ On npm since 0.2.0.
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-01
+
 ### Added
 
 - **Threads on the web, opt-in.** With `threads: 2` or more, on a cross-origin isolated page (two
@@ -111,6 +113,14 @@ On npm since 0.2.0.
 - A replaced native `configure` stops before it loads the next model; it loaded both.
 - The types `QualityThresholds` and `QualityPreset` are exported.
 
+### Known limits
+
+- Not run on a real iPhone: live frames, photo capture, Apple Vision and `coreML` there are unchecked. On the
+  simulator, an app with the packed library finds a page in still images and captures it.
+- Tested on one phone, a budget Android one, in the example app and in another app: 30 minutes with a page in view.
+- The torch on the web is not checked on a real phone.
+- The default model loses pages that fill more than about half of the frame (docs/PROVIDERS.md).
+
 ## [0.1.0] - 2026-12-22
 
 The first version. The library package is `rn-scanner` 0.1.0. The model packages have their own
@@ -167,4 +177,5 @@ repository's model releases (FastViT-SA24 from docsaid.org, its authors' site).
 - The default model loses pages that fill more than about half of the frame (docs/PROVIDERS.md).
 - Thresholds other than the calibrated ones come from the design, not from measurements.
 
+[0.2.0]: https://github.com/sivefunc/rn-scanner/releases/tag/v0.2.0
 [0.1.0]: https://github.com/sivefunc/rn-scanner/releases/tag/v0.1.0
