@@ -433,15 +433,16 @@ bun tools/benchmark/src/captures.ts --serial <adb serial> --package dev.rnscanne
 It is there for the camera's focus. On the Galaxy A07 the continuous autofocus sometimes settles at a
 wrong distance, reports that it is focused and stays there: the page is found but never sharp enough,
 so it is never captured. The view's `refocus` prop asks for a new scan then. Runs of 2026-12-22, and the
-last one of 2027-01-01:
+last two of 2027-01-01:
 
-| File                                  | Sharpness limit | `refocus` | Captures                                            |
-| ------------------------------------- | --------------- | --------- | --------------------------------------------------- |
-| `SM-A075M-captures-limit80-off.json`  | 80 (default)    | off       | 6, of which two took 55 and 78 s; then none in 90 s |
-| `SM-A075M-captures-limit420-off.json` | 420             | off       | 3 in up to 3.5 s; then none in 90 s                 |
-| `SM-A075M-captures-limit420-on.json`  | 420             | on        | 20 of 20, median 3.3 s, longest 5.7 s               |
-| `SM-A075M-captures-limit80-on.json`   | 80 (default)    | on        | 20 of 20, median 2.9 s, longest 3.4 s               |
-| `SM-A075M-captures-2027-01.json`      | 80 (default)    | on        | 20 of 20, median 5.7 s, longest 6.0 s               |
+| File                                   | Sharpness limit | `refocus` | Captures                                            |
+| -------------------------------------- | --------------- | --------- | --------------------------------------------------- |
+| `SM-A075M-captures-limit80-off.json`   | 80 (default)    | off       | 6, of which two took 55 and 78 s; then none in 90 s |
+| `SM-A075M-captures-limit420-off.json`  | 420             | off       | 3 in up to 3.5 s; then none in 90 s                 |
+| `SM-A075M-captures-limit420-on.json`   | 420             | on        | 20 of 20, median 3.3 s, longest 5.7 s               |
+| `SM-A075M-captures-limit80-on.json`    | 80 (default)    | on        | 20 of 20, median 2.9 s, longest 3.4 s               |
+| `SM-A075M-captures-2027-01.json`       | 80 (default)    | on        | 20 of 20, median 5.7 s, longest 6.0 s               |
+| `SM-A075M-captures-focus-on-hold.json` | 80 (default)    | on hold   | 20 of 20, median 2.8 s, longest 3.4 s               |
 
 - The first run is the fault as it happened. It did not come back with the default limit later that
   day, so the two that follow raise `minSharpness` to 420 for a page whose sharpness is about 550 in focus:
@@ -451,6 +452,14 @@ last one of 2027-01-01:
 - On 2027-01-01 the fault came at every start of the camera: about half a second after it, the page's
   sharpness fell from some 440 to 20 and stayed there until `refocus` asked. Without it, in the same place,
   the page was not sharp again in 20 s, four times of four.
+- Until then a capture waited for the focus and then for the hold, one after the other: 0.7 s to the first
+  image, 1.5 s of blur, 1.05 s of focus scan, 1.05 s of hold and 0.95 s for the photo and the page. Since then
+  the hold counts while only the lens is off, and the camera is asked as soon as the page is held
+  (`refocus: true`, "on hold" in the table). That run was made in another place than the one before it. The
+  two ways in turns, in that place, five and four captures: 2.8 to 3.0 s against 2.8 to 6.1 s, as the
+  autofocus settled wrong in some. In the first place, where it always did: 3.0 s against 5.7 s (medians of six
+  and five). Held by hand, with the whole page in view from the start: 2.8 to 3.0 s against 2.8 to 5.5 s (four
+  each).
 - A `captureMs` above 7000 in the two files with `refocus` off is wrong: the example then counted from
   the page before. That is fixed since; `waitMs`, which the table uses, is not affected.
 - Not measured on an iPhone.
