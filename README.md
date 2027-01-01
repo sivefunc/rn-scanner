@@ -655,6 +655,7 @@ bun run wasm:build && bun run wasm:test                               # C++ core
 bun test packages/rn-scanner/src/e2e.test.ts                          # photo → corners with the model
 bun run model:check packages/models/docaligner-fastvit-t8             # a model package's checks
 bun run web:build                                                     # the web detector's worker, one per build of ONNX Runtime
+(cd packages/models/docaligner-lcnet100 && bun run fetch)             # the second model the next command uses
 bun run web:check [--webgpu] <browser binary>...                      # that worker in real browsers, headless
 ```
 
