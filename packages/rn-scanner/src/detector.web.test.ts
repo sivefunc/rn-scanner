@@ -1,9 +1,10 @@
 /// <reference types="bun" />
 // The web detector's main-thread side against a fake worker: configure's ordering and what a
 // failed configure keeps, as native's HybridDocumentDetector (see its header).
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test'
 import { parseManifest } from './manifest'
 import type { DetectorModel, FrameResult } from './types'
+import * as ortBuild from './web/ortBuild.web'
 import type { WorkerRequest } from './web/protocol'
 
 /** What the server of the worker's scripts answers; each one is its own address. */
@@ -138,6 +139,11 @@ describe('WebDocumentDetector.configure', () => {
 })
 
 describe('the ONNX Runtime build', () => {
+  // A copy: the mock changes the module itself.
+  const own = { ...ortBuild }
+  afterAll(() => {
+    mock.module('./web/ortBuild.web', () => own)
+  })
   const AT = 'https://example.test/'
   type Module = typeof import('./detector.web')
   type Detector = ReturnType<Module['createDocumentDetector']>
@@ -145,7 +151,9 @@ describe('the ONNX Runtime build', () => {
   const onPage = async <T>(page: string, gpu: unknown, f: (d: Detector) => Promise<T>) => {
     Object.defineProperty(navigator, 'gpu', { value: gpu, configurable: true })
     try {
-      // Another module instance: a page asks the browser once.
+      // Other instances of the two modules that remember something for a whole page.
+      const fresh = await import(`./web/ortBuild.web?${page}`)
+      mock.module('./web/ortBuild.web', () => fresh)
       const module = (await import(`./detector.web?${page}`)) as Module
       return await f(module.createDocumentDetector())
     } finally {
