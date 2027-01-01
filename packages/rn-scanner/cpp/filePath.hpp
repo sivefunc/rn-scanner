@@ -21,9 +21,13 @@ inline std::string filePath(const std::string& pathOrUri) {
     if (c >= 'A' && c <= 'F') return c - 'A' + 10;
     return -1;
   };
+  // `file://localhost/...` is the same file (RFC 8089).
+  constexpr std::string_view kHost = "localhost/";
+  const bool host = pathOrUri.compare(kScheme.size(), kHost.size(), kHost) == 0;
+  const std::size_t start = kScheme.size() + (host ? kHost.size() - 1 : 0);
   std::string path;
   path.reserve(pathOrUri.size());
-  for (std::size_t i = kScheme.size(); i < pathOrUri.size(); i++) {
+  for (std::size_t i = start; i < pathOrUri.size(); i++) {
     if (pathOrUri[i] == '%' && i + 2 < pathOrUri.size()) {
       const int high = hex(pathOrUri[i + 1]);
       const int low = hex(pathOrUri[i + 2]);

@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "rn-scanner consumer",
+    "slug": "rn-scanner-consumer",
+    "version": "0.0.0",
+    "android": {
+      "package": "dev.rnscanner.consumer",
+      "permissions": ["android.permission.CAMERA"]
+    },
+    "ios": {
+      "bundleIdentifier": "dev.rnscanner.consumer",
+      "infoPlist": {
+        "NSCameraUsageDescription": "This app finds documents in the camera image."
+      }
+    }
+  }
+}

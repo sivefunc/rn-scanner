@@ -18,4 +18,4 @@ The training datasets listed in manifest.json (trainingData) are named as publis
 DocAligner authors. Their own terms are not covered by the license of the weights.
 
 manifest.json, README.md, package.json and scripts/ are part of rn-scanner and licensed under the
-MIT License (see the LICENSE file at the root of the rn-scanner repository).
+MIT License (see LICENSE-MIT).

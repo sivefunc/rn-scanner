@@ -7,7 +7,7 @@ the camera preview with a swappable detector, applies one shared decision layer 
 checks, auto-capture) and provides image functions for cropping and enhancing the result. The
 detection core is C++, shared across platforms and compiled to WebAssembly for the web.
 
-**Status: version 0.1.0, not on npm.** Changes are in [CHANGELOG.md](CHANGELOG.md). The design is in
+**Status: 0.x, the API may still change.** Changes are in [CHANGELOG.md](CHANGELOG.md). The design is in
 [docs/superpowers/specs/2026-11-28-document-scanner-library-design.md](docs/superpowers/specs/2026-11-28-document-scanner-library-design.md).
 
 ## What works today
@@ -28,12 +28,16 @@ photo and compares its corners with the ones the web pipeline gives on desktop (
 
 ## Install
 
-Nothing is on npm yet: use the packages from this repository at a release tag (`v0.1.0`; the
-example app links them as Bun workspaces). The library is `packages/rn-scanner`; a model comes in
-its own package. The default model is DocAligner FastViT-T8, `packages/models/docaligner-fastvit-t8`
-(see [Models](#models)).
+```sh
+npm install rn-scanner rn-scanner-model-docaligner-fastvit-t8
+```
 
-1. The library's peer dependencies (versions the example app uses):
+The library and its default model, which is a package of its own; [Models](#models) has the others. It needs
+React Native's New Architecture, and an app with native code of its own: a development build in Expo, not
+Expo Go.
+
+1. What the app also needs, with the versions the library is developed and tested with. In an Expo app,
+   `npx expo install` picks the ones of its SDK:
 
    | Package                                                                   | Version                         | For                                    |
    | ------------------------------------------------------------------------- | ------------------------------- | -------------------------------------- |
@@ -41,23 +45,26 @@ its own package. The default model is DocAligner FastViT-T8, `packages/models/do
    | `react-native-vision-camera-worklets`, `react-native-worklets`            | 5.2.5, 0.13.3                   | VisionCamera's frame output            |
    | `react-native-nitro-modules`, `react-native-nitro-image`                  | 0.37.2, 0.15.2                  | the native module and its still images |
    | `react-native-svg`                                                        | 15.16.0                         | the view's default overlay             |
+   | `expo-asset`                                                              | 58.0.21                         | the model as a file, `rn-scanner/expo` |
    | `onnxruntime-web`, `react-native-web`, `react-dom`, `@expo/metro-runtime` | 1.31.1, 0.21.4, 19.3.0, 58.0.19 | web only                               |
 
-2. The model file. It is not in git; the model package downloads it from this repository's GitHub
-   release and checks its sha256:
+   `onnxruntime-web` has to be exactly 1.31.1: the web worker is built for it.
 
-   ```sh
-   (cd packages/models/docaligner-fastvit-t8 && bun run fetch)
-   ```
-
-3. Metro bundles the model as an asset; on the web also the WebAssembly files:
+2. Metro bundles the model as an asset, and on the web also the files of the detector:
 
    ```js
    // metro.config.js
    const { getDefaultConfig } = require('expo/metro-config')
    const config = getDefaultConfig(__dirname)
-   config.resolver.assetExts.push('onnx', 'wasm')
+   config.resolver.assetExts.push('onnx', 'wasm', 'txt')
    module.exports = config
+   ```
+
+3. An app that uses it only on the web can leave its native part out of iOS and Android, in `package.json`. It
+   then imports the library only from `.web` files:
+
+   ```json
+   { "expo": { "autolinking": { "exclude": ["rn-scanner"] } } }
    ```
 
 4. Per platform:
@@ -67,9 +74,11 @@ its own package. The default model is DocAligner FastViT-T8, `packages/models/do
    - **iOS:** `pod install` runs `RnScanner.podspec`, which downloads ONNX Runtime 1.31.1 for iOS
      once (the NuGet package `Microsoft.ML.OnnxRuntime`, 160 MB) into
      `~/Library/Caches/rn-scanner` (or `$RNSCANNER_CACHE_DIR`), checks its sha256, and links it
-     statically. The app needs `NSCameraUsageDescription`. Not tested: an app that also links
-     another copy of ONNX Runtime (for example `onnxruntime-react-native`).
+     statically. The app needs `NSCameraUsageDescription`.
    - **Web:** see [Web](#web).
+
+   Not supported on iOS and Android: an app that also has `onnxruntime-react-native`, which brings a second copy
+   of ONNX Runtime.
 
 ONNX Runtime's telemetry is off by default on both native platforms; see
 [ONNX Runtime telemetry](#onnx-runtime-telemetry).
@@ -689,6 +698,7 @@ packages/rn-scanner/     the library package
 packages/models/*/       one package per model: manifest and license (the .onnx is a release asset)
 tools/benchmark/         accuracy and speed benchmarks, `model:fetch` and `model:check`
 apps/example/            Expo example app (iOS, Android, Web)
+tests/consumer/          an app that installs the packed library with npm, as users do
 docs/ADDING-A-MODEL.md   how to add a model package
 docs/superpowers/        design (specs/) and implementation plans (plans/)
 ```
@@ -712,6 +722,7 @@ bun run model:check packages/models/docaligner-fastvit-t8             # a model 
 bun run web:build                                                     # the web detector's worker, one per build of ONNX Runtime
 (cd packages/models/docaligner-lcnet100 && bun run fetch)             # the second model the next command uses
 bun run web:check [--webgpu] <browser binary>...                      # that worker in real browsers, headless
+bun run pack && bun run consumer                                      # the packages for npm, installed in an app of their own
 ```
 
 Contributions go through pull requests; read [AGENTS.md](AGENTS.md) first.

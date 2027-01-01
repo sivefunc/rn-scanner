@@ -1,9 +1,26 @@
 {
   "name": "rn-scanner",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.2.0-rc.1",
   "description": "Document scanner for React Native and the web, with an on-device corner model.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sivefunc/rn-scanner.git",
+    "directory": "packages/rn-scanner"
+  },
+  "homepage": "https://github.com/sivefunc/rn-scanner#readme",
+  "bugs": "https://github.com/sivefunc/rn-scanner/issues",
+  "keywords": [
+    "react-native",
+    "expo",
+    "document-scanner",
+    "document-detection",
+    "camera",
+    "onnx",
+    "nitro",
+    "web"
+  ],
+  "type": "module",
   "main": "./lib/index.js",
   "types": "./types/native/index.d.ts",
   "exports": {
@@ -42,7 +59,15 @@
     "ios/HybridAppleVisionDetector.hpp",
     "ios/HybridAppleVisionDetector.cpp",
     "ios/visionRunner.hpp",
-    "ios/visionRunner.mm"
+    "ios/visionRunner.mm",
+    "THIRD_PARTY_NOTICES",
+    "!**/*.test.*",
+    "!src/**/fixtures",
+    "!src/e2e.expected.ts",
+    "!cpp/tests",
+    "!cpp/core/tests",
+    "!cpp/core/tools",
+    "!cpp/core/wasm"
   ],
   "scripts": {
     "specs": "nitrogen"
@@ -82,5 +107,8 @@
     "react-native-vision-camera-worklets": "5.2.5",
     "react-native-worklets": "0.13.3",
     "typescript": "6.0.3"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
