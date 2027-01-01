@@ -5,9 +5,9 @@ import { type ModelManifest, parseManifest } from './manifest'
 import type { DetectorFallback, DetectorModel } from './types'
 
 /**
- * Where the web detector fetches its WebAssembly files from. Serve them as static assets of the app
- * (for example with Metro's asset loader and expo-asset) and pass their URLs. A browser downloads
- * `coreWasm` and one of the other three.
+ * Where the web detector downloads its files from. Serve them as static assets of the app and pass their
+ * URLs; an Expo app takes them ready from `rn-scanner/expo` (`webFiles`). A browser downloads `coreWasm` and,
+ * of the three builds of ONNX Runtime, one: its WebAssembly and the worker's script made with it.
  */
 export interface WebFiles {
   /** URL of `wasm/core.wasm` of this package (the C++ core). */
@@ -27,6 +27,12 @@ export interface WebFiles {
    * for the browsers that have none. The corners are the same.
    */
   readonly ortWasmCpu: string
+  /** URL of `wasm/worker.js.txt` of this package, the worker's script for `ortWasm` (432 KB). */
+  readonly worker: string
+  /** URL of `wasm/worker-jspi.js.txt`, the one for `ortWasmJspi` (138 KB). */
+  readonly workerJspi: string
+  /** URL of `wasm/worker-cpu.js.txt`, the one for `ortWasmCpu` (94 KB). */
+  readonly workerCpu: string
 }
 
 /**
@@ -71,7 +77,7 @@ export interface DetectorOptions {
    * runs on the CPU. Ignored on Android and the web.
    */
   readonly coreML?: boolean
-  /** Web only, and required there: the URLs of the WebAssembly files. Ignored on iOS and Android. */
+  /** Web only, and required there: the URLs of the detector's files. Ignored on iOS and Android. */
   readonly web?: WebFiles
   /**
    * A second model for when the main one finds nothing; none by default (see `FallbackModel`).

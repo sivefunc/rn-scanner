@@ -1,7 +1,13 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "types": ["bun"]
+    "types": ["bun"],
+    // The repository's own code reads the library's sources, also the ones the package does not export.
+    "paths": {
+      "rn-scanner": ["./packages/rn-scanner/src/index.ts"],
+      "rn-scanner/expo": ["./packages/rn-scanner/src/expo.ts"],
+      "rn-scanner/src/*": ["./packages/rn-scanner/src/*"]
+    }
   },
   "include": [
     "packages/*/src",

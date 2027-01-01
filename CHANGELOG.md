@@ -40,8 +40,18 @@ The packages are not published to npm: install them from this repository at a re
   and whenever the camera opens, which now and then leaves it out of focus.
 - **Browsers download less on the first visit, and start sooner.** They get the smallest build of ONNX Runtime
   that uses what they have: 14.8 MB instead of 29.5 without WebGPU, 17.9 MB with WebGPU and JavaScript Promise
-  Integration (Chrome 137, Firefox 153, Safari 27 and later). `WebFiles` has two new required URLs, `ortWasmCpu` and
-  `ortWasmJspi` (README, "The first download, and offline").
+  Integration (Chrome 137, Firefox 153, Safari 27 and later).
+- **Breaking, web: the detector's worker is a file the browser downloads, no longer part of the app's bundle.**
+  That takes 670 KB (170 compressed) off the bundle of every visitor; a browser downloads one script of 94 to
+  432 KB with the rest. `WebFiles` has five new required URLs: `ortWasmJspi`, `ortWasmCpu`, `worker`, `workerJspi`
+  and `workerCpu`. In an Expo app, take them all from the new `rn-scanner/expo`, and let Metro serve `.txt`:
+
+  ```ts
+  import { webFiles } from 'rn-scanner/expo' // web={webFiles}
+  // metro.config.js
+  config.resolver.assetExts.push('onnx', 'wasm', 'txt')
+  ```
+
 - **An automatic capture no longer waits for the focus first and for the hold after it.** The time a page is
   held still counts while only the lens is off, and on Android the camera is asked to focus on each page as
   soon as it is held, not after 1.5 s of blur. On a phone whose autofocus settles wrong as the camera opens, a

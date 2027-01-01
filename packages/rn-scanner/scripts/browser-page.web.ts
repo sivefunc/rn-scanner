@@ -80,6 +80,9 @@ async function run(): Promise<Report> {
       ortWasm: file('ort.wasm'),
       ortWasmJspi: file('ort-jspi.wasm'),
       ortWasmCpu: file('ort-cpu.wasm'),
+      worker: file('worker.js.txt'),
+      workerJspi: file('worker-jspi.js.txt'),
+      workerCpu: file('worker-cpu.js.txt'),
     },
   })
   const photo = await image('/notebook-on-desk.jpg')

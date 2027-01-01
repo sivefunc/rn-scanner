@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import type { WebFiles } from '../detectorModel'
 import { absoluteUrls } from './urls'
 
 describe('absoluteUrls', () => {
@@ -12,6 +13,9 @@ describe('absoluteUrls', () => {
       ortWasm: ort,
       ortWasmJspi: 'j',
       ortWasmCpu: '/cpu.wasm',
+      worker: 'w',
+      workerJspi: 'wj',
+      workerCpu: '/worker-cpu.js.txt',
     }
     const r = absoluteUrls('/assets/model.onnx', files, base)
     expect(r.modelUrl).toBe('http://localhost:8083/assets/model.onnx')
@@ -20,6 +24,7 @@ describe('absoluteUrls', () => {
     expect(r.files.ortWasm).toBe(`http://localhost:8083${ort}`)
     expect(r.files.ortWasmJspi).toBe('http://localhost:8083/some/j')
     expect(r.files.ortWasmCpu).toBe('http://localhost:8083/cpu.wasm')
+    expect(r.files.workerCpu).toBe('http://localhost:8083/worker-cpu.js.txt')
   })
 
   test('keeps absolute URLs', () => {
@@ -28,6 +33,9 @@ describe('absoluteUrls', () => {
       ortWasm: 'blob:http://x/1',
       ortWasmJspi: 'https://cdn.example/jspi.wasm',
       ortWasmCpu: 'https://cdn.example/cpu.wasm',
+      worker: 'https://cdn.example/w',
+      workerJspi: 'https://cdn.example/wj',
+      workerCpu: 'https://cdn.example/wc',
     }
     const r = absoluteUrls('data:application/octet-stream;base64,AA==', files, base)
     expect(r.files).toEqual(files)
@@ -35,7 +43,6 @@ describe('absoluteUrls', () => {
   })
 
   test('rejects what cannot be parsed', () => {
-    const files = { coreWasm: 'a', ortWasm: 'b', ortWasmJspi: 'c', ortWasmCpu: 'd' }
-    expect(() => absoluteUrls('m', files, 'not a base')).toThrow()
+    expect(() => absoluteUrls('m', {} as WebFiles, 'not a base')).toThrow()
   })
 })

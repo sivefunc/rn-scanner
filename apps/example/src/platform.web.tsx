@@ -2,7 +2,7 @@
 
 import { Asset } from 'expo-asset'
 import { useCallback, useEffect, useState } from 'react'
-import type { WebFiles, WebImage } from 'rn-scanner'
+import type { WebImage } from 'rn-scanner'
 
 /** A still image `detectImage` takes on this platform. */
 export type StillImage = WebImage
@@ -13,17 +13,6 @@ export async function loadImage(module: number): Promise<StillImage> {
   img.src = Asset.fromModule(module).uri
   await img.decode()
   return img
-}
-
-/**
- * The WebAssembly files of the web detector, served as assets by Metro (metro.config.js adds
- * `.wasm` to the asset extensions).
- */
-export const WEB_FILES: WebFiles = {
-  coreWasm: Asset.fromModule(require('rn-scanner/wasm/core.wasm')).uri,
-  ortWasm: Asset.fromModule(require('onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm')).uri,
-  ortWasmJspi: Asset.fromModule(require('onnxruntime-web/ort-wasm-simd-threaded.jspi.wasm')).uri,
-  ortWasmCpu: Asset.fromModule(require('onnxruntime-web/ort-wasm-simd-threaded.wasm')).uri,
 }
 
 /** The browser asks for the camera when a page opens it, so there is nothing to request first. */

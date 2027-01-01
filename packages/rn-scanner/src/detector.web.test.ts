@@ -4,12 +4,13 @@
 import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test'
 import { parseManifest } from './manifest'
 import type { DetectorModel, FrameResult } from './types'
+import * as ortBuild from './web/ortBuild.web'
 import type { WorkerRequest } from './web/protocol'
 
-// The prebuilt worker scripts are not needed (and may not be built): the Worker is a fake.
-mock.module('../wasm/worker-source.js', () => ({ default: 'with WebGPU' }))
-mock.module('../wasm/worker-source-cpu.js', () => ({ default: 'without WebGPU' }))
-mock.module('../wasm/worker-source-jspi.js', () => ({ default: 'with WebGPU and JSPI' }))
+/** What the server of the worker's scripts answers; each one is its own address. */
+let serve = async (url: string) => new Response(url)
+/** The scripts asked for. */
+let asked: string[] = []
 
 /** The fake worker of the detector under test: what it was sent, and a way to answer. */
 let latestWorker: FakeWorker | null = null
@@ -48,6 +49,7 @@ const saved = {
   Worker: globalThis.Worker,
   location: globalThis.location,
   createImageBitmap: globalThis.createImageBitmap,
+  fetch: globalThis.fetch,
 }
 beforeAll(() => {
   Object.assign(globalThis, {
@@ -55,6 +57,10 @@ beforeAll(() => {
     location: { href: 'https://example.test/' },
     createImageBitmap: async () => {
       throw new Error('broken image')
+    },
+    fetch: (url: string) => {
+      asked.push(url)
+      return serve(url)
     },
   })
 })
@@ -68,9 +74,12 @@ const FILES = {
   ortWasm: 'ort.wasm',
   ortWasmJspi: 'jspi.wasm',
   ortWasmCpu: 'cpu.wasm',
+  worker: 'worker.txt',
+  workerJspi: 'worker-jspi.txt',
+  workerCpu: 'worker-cpu.txt',
 }
 const frame = () => ({ close() {} }) as unknown as ImageBitmap
-const settle = () => new Promise((r) => setTimeout(r, 0))
+const settle = () => new Promise((r) => setTimeout(r, 5))
 
 async function detector() {
   const { createDocumentDetector } = await import('./detector.web')
@@ -130,34 +139,44 @@ describe('WebDocumentDetector.configure', () => {
 })
 
 describe('the ONNX Runtime build', () => {
+  // A copy: the mock changes the module itself.
+  const own = { ...ortBuild }
+  afterAll(() => {
+    mock.module('./web/ortBuild.web', () => own)
+  })
+  const AT = 'https://example.test/'
   type Module = typeof import('./detector.web')
   type Detector = ReturnType<Module['createDocumentDetector']>
   /** Runs `f` with a detector of another page, `page`, where `navigator.gpu` is `gpu`. */
   const onPage = async <T>(page: string, gpu: unknown, f: (d: Detector) => Promise<T>) => {
     Object.defineProperty(navigator, 'gpu', { value: gpu, configurable: true })
     try {
-      // Another module instance: a page asks the browser once.
+      // Other instances of the two modules that remember something for a whole page.
+      const fresh = await import(`./web/ortBuild.web?${page}`)
+      mock.module('./web/ortBuild.web', () => fresh)
       const module = (await import(`./detector.web?${page}`)) as Module
       return await f(module.createDocumentDetector())
     } finally {
       Reflect.deleteProperty(navigator, 'gpu')
     }
   }
-  /** The script and the file of the first worker of a page. */
+  /** The scripts a page asks for, and the file of ONNX Runtime its worker gets. */
   const build = (page: string, gpu: unknown) =>
     onPage(page, gpu, async (d) => {
+      asked = []
       const configured = d.configure(MODEL, 'a.onnx', FILES)
       await settle()
       const request = worker().sent[0]
       if (request?.type !== 'configure') throw new Error('no configure was sent')
-      const script = await (await fetch(worker().url)).text()
+      // The worker runs what the server sent.
+      expect(await (await saved.fetch(worker().url)).text()).toBe(asked[0] ?? '')
       d.release()
       await expect(configured).rejects.toThrow('released')
-      return [script, request.files.ortWasm]
+      return [asked.join(), request.files.ortWasm]
     })
 
   test('with WebGPU only where the browser gives an adapter', async () => {
-    const without = ['without WebGPU', 'https://example.test/cpu.wasm']
+    const without = [`${AT}worker-cpu.txt`, `${AT}cpu.wasm`]
     expect(await build('none', undefined)).toEqual(without)
     expect(await build('left-out', { requestAdapter: async () => null })).toEqual(without)
     expect(await build('broken', { requestAdapter: () => Promise.reject(new Error()) })).toEqual(
@@ -170,19 +189,39 @@ describe('the ONNX Runtime build', () => {
     const own = Object.getOwnPropertyDescriptor(WebAssembly, 'Suspending')
     Reflect.deleteProperty(WebAssembly, 'Suspending')
     try {
-      expect(await build('no-jspi', gpu)).toEqual(['with WebGPU', 'https://example.test/ort.wasm'])
+      expect(await build('no-jspi', gpu)).toEqual([`${AT}worker.txt`, `${AT}ort.wasm`])
       Object.defineProperty(WebAssembly, 'Suspending', { value: class {}, configurable: true })
-      expect(await build('jspi', gpu)).toEqual([
-        'with WebGPU and JSPI',
-        'https://example.test/jspi.wasm',
-      ])
+      expect(await build('jspi', gpu)).toEqual([`${AT}worker-jspi.txt`, `${AT}jspi.wasm`])
       // It is of no use without a GPU.
       const [script] = await build('jspi-only', undefined)
-      expect(script).toBe('without WebGPU')
+      expect(script).toBe(`${AT}worker-cpu.txt`)
     } finally {
       Reflect.deleteProperty(WebAssembly, 'Suspending')
       if (own) Object.defineProperty(WebAssembly, 'Suspending', own)
     }
+  })
+
+  test('a script that cannot be had fails the configure, and the next one asks again', async () => {
+    await onPage('no-script', undefined, async (d) => {
+      latestWorker = null
+      asked = []
+      const answer = serve
+      serve = async () => new Response('', { status: 404 })
+      try {
+        await expect(d.configure(MODEL, 'a.onnx', FILES)).rejects.toThrow(
+          'worker-cpu.txt: HTTP 404',
+        )
+        expect(latestWorker).toBeNull()
+      } finally {
+        serve = answer
+      }
+      const configured = d.configure(MODEL, 'a.onnx', FILES)
+      await settle()
+      worker().reply(worker().configureIds()[0] ?? 0, { coreVersion: '1', backend: 'wasm' })
+      await configured
+      expect(asked).toHaveLength(2)
+      d.release()
+    })
   })
 
   test('a release before the browser answers rejects at once, and no worker starts', async () => {

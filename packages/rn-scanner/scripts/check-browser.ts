@@ -33,39 +33,33 @@ const annotated: { width: number; height: number; quad: Quad } = (
 )['notebook-on-desk.jpg']
 
 /**
- * Makes the worker tell each time it has read a camera frame's own planes. It falls back to drawing the
- * frame without a word, and the corners are the same then.
+ * Goes before the worker's script, and makes the worker tell each time it has read a camera frame's own
+ * planes. It falls back to drawing the frame without a word, and the corners are the same then.
  */
-const tellPlanes: Bun.BunPlugin = {
-  name: 'tell when planes are read',
-  setup(build) {
-    build.onLoad({ filter: /worker-source[^/]*\.js$/ }, async ({ path }) => {
-      const { default: source } = (await import(path)) as { default: string }
-      const spy = `if (typeof VideoFrame === 'function') {
-        const { copyTo } = VideoFrame.prototype
-        const read = new BroadcastChannel('planes-read')
-        VideoFrame.prototype.copyTo = async function (...args) {
-          const layout = await copyTo.apply(this, args)
-          read.postMessage(null)
-          return layout
-        }
-      }\n`
-      return { contents: `export default ${JSON.stringify(spy + source)}`, loader: 'js' }
-    })
-  },
+const TELL_PLANES = `if (typeof VideoFrame === 'function') {
+  const { copyTo } = VideoFrame.prototype
+  const read = new BroadcastChannel('planes-read')
+  VideoFrame.prototype.copyTo = async function (...args) {
+    const layout = await copyTo.apply(this, args)
+    read.postMessage(null)
+    return layout
+  }
 }
+`
 
 const built = await Bun.build({
   entrypoints: [at('./browser-page.web.ts')],
   target: 'browser',
   format: 'esm',
-  plugins: [tellPlanes],
 })
 const script = await built.outputs[0]?.text()
 
 /** The files an app serves to the detector, by the names the page asks for. */
 const FILES: Record<string, string> = {
   'core.wasm': at('../wasm/core.wasm'),
+  'worker.js.txt': at('../wasm/worker.js.txt'),
+  'worker-jspi.js.txt': at('../wasm/worker-jspi.js.txt'),
+  'worker-cpu.js.txt': at('../wasm/worker-cpu.js.txt'),
   'ort.wasm': Bun.resolveSync('onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm', at('.')),
   'ort-jspi.wasm': Bun.resolveSync('onnxruntime-web/ort-wasm-simd-threaded.jspi.wasm', at('.')),
   'ort-cpu.wasm': Bun.resolveSync('onnxruntime-web/ort-wasm-simd-threaded.wasm', at('.')),
@@ -79,17 +73,24 @@ interface Setup {
   readonly webgpu: boolean
   /** JavaScript Promise Integration; the page hides it when false. */
   readonly jspi: boolean
-  /** Of `FILES`, the only ONNX Runtime the browser may download. */
+  /** Of `FILES`, the only ONNX Runtime the browser may download, and its worker's script. */
   readonly build: string
+  readonly worker: string
 }
 
 const webgpu = process.argv.includes('--webgpu')
 const SETUPS: Setup[] = webgpu
   ? [
-      { name: 'WebGPU and JSPI', webgpu, jspi: true, build: 'ort-jspi.wasm' },
-      { name: 'WebGPU', webgpu, jspi: false, build: 'ort.wasm' },
+      {
+        name: 'WebGPU and JSPI',
+        webgpu,
+        jspi: true,
+        build: 'ort-jspi.wasm',
+        worker: 'worker-jspi.js.txt',
+      },
+      { name: 'WebGPU', webgpu, jspi: false, build: 'ort.wasm', worker: 'worker.js.txt' },
     ]
-  : [{ name: 'no GPU', webgpu, jspi: true, build: 'ort-cpu.wasm' }]
+  : [{ name: 'no GPU', webgpu, jspi: true, build: 'ort-cpu.wasm', worker: 'worker-cpu.js.txt' }]
 
 const GPU_FLAGS = [
   '--enable-unsafe-webgpu',
@@ -186,13 +187,13 @@ async function check(browser: string, setup: Setup): Promise<boolean> {
   const asked: string[] = []
   const files = Bun.serve({
     port: 0,
-    fetch(request) {
+    async fetch(request) {
       const name = basename(new URL(request.url).pathname)
       asked.push(name)
-      const type = name.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream'
-      return new Response(Bun.file(FILES[name] ?? ''), {
+      const file = Bun.file(FILES[name] ?? '')
+      return new Response(name.endsWith('.txt') ? TELL_PLANES + (await file.text()) : file, {
         headers: {
-          'content-type': type,
+          'content-type': name.endsWith('.wasm') ? 'application/wasm' : 'text/plain',
           'access-control-allow-origin': '*',
           // Stale at once, as some hours later from a server that sends no `Cache-Control`.
           'cache-control': 'max-age=0',
@@ -218,12 +219,11 @@ async function check(browser: string, setup: Setup): Promise<boolean> {
       console.log(`  ${setup.name}, the files' server ${server}: ${outcome}`)
       if (wrong.length > 0) passed = false
     }
-    const engines = asked.filter((name) => name.startsWith('ort'))
+    const engines = asked.filter((name) => /^(ort|worker)/.test(name)).sort()
     // One build, once: a second visit asks a server that is stopped.
-    if (engines.join() === setup.build) return passed
-    console.log(
-      `  ONNX Runtime: expected ${setup.build}, downloaded ${engines.join(', ') || 'none'}`,
-    )
+    const expected = [setup.build, setup.worker].join(', ')
+    if (engines.join(', ') === expected) return passed
+    console.log(`  ONNX Runtime: expected ${expected}, downloaded ${engines.join(', ') || 'none'}`)
     return false
   } finally {
     await Promise.all([pages.stop(true), files.stop(true)])

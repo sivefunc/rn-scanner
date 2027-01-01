@@ -20,10 +20,9 @@ import type {
   Rect,
   WarpedImage,
 } from './types'
-import workerSource from '../wasm/worker-source.js'
-import cpuWorkerSource from '../wasm/worker-source-cpu.js'
-import jspiWorkerSource from '../wasm/worker-source-jspi.js'
+import { download } from './web/download'
 import { failure } from './web/engine'
+import { type OrtBuild, pickOrtBuild } from './web/ortBuild.web'
 import { absoluteUrls } from './web/urls'
 import type { Configured, RequestImage, WorkerMessage, WorkerRequest } from './web/protocol'
 
@@ -39,33 +38,26 @@ export interface HeldImage {
   holder: Worker | null
 }
 
-/** The worker's script as an object URL, made once per page (see scripts/build-worker.ts). */
-let workerUrl: string | null = null
+/** The worker's script as an object URL, once per page. */
+let workerUrl: Promise<string> | null = null
 
-/** A build of ONNX Runtime: the worker's script that has it, and which of `WebFiles` is its file. */
-interface OrtBuild {
-  readonly script: string
-  readonly file: Exclude<keyof WebFiles, 'coreWasm'>
-}
-
-let ortBuild: Promise<OrtBuild> | null = null
 /**
- * The smallest build of ONNX Runtime that uses what this browser has, picked once per page.
+ * Downloads the worker's script from `url` (a prebuilt file, see scripts/build-worker.ts), so the app's bundler
+ * never reads ONNX Runtime Web: Metro rejects its dynamic `import()`. It starts from a `blob:` URL, because
+ * a server sends a `.txt` with a type no browser runs, and may be on another origin. A page's Content
+ * Security Policy must allow `worker-src blob:`.
  *
- * `navigator.gpu` alone does not tell that there is WebGPU: it is there too on a phone whose GPU or
- * Android version the browser leaves out, and gives no adapter. With WebGPU, WebAssembly has to wait for
- * the GPU: a browser that lets it do so itself (JavaScript Promise Integration, `WebAssembly.Suspending`)
- * takes a build of little more than half the size.
+ * @throws (rejects) when it cannot be had; the next call tries again.
  */
-function pickOrtBuild(): Promise<OrtBuild> {
-  ortBuild ??= (async () => {
-    const adapter = await navigator.gpu?.requestAdapter().catch(() => null)
-    if (!adapter) return { script: cpuWorkerSource, file: 'ortWasmCpu' }
-    return 'Suspending' in WebAssembly
-      ? { script: jspiWorkerSource, file: 'ortWasmJspi' }
-      : { script: workerSource, file: 'ortWasm' }
-  })()
-  return ortBuild
+function workerScript(url: string): Promise<string> {
+  workerUrl ??= download(url)
+    .then((response) => response.text())
+    .then((code) => URL.createObjectURL(new Blob([code], { type: 'text/javascript' })))
+    .catch((e) => {
+      workerUrl = null
+      throw e
+    })
+  return workerUrl
 }
 
 /**
@@ -151,7 +143,7 @@ export class WebDocumentDetector {
    *
    * @param model     What the model expects, from its manifest (`loadDetector` builds it).
    * @param modelPath URL of the `.onnx` file; a relative URL is resolved against the page.
-   * @param files     URLs of the WebAssembly files (see `WebFiles`), resolved the same way.
+   * @param files     URLs of the detector's files (see `WebFiles`), resolved the same way.
    * @param fallback  A second model, loaded too, that runs when `model` finds nothing (see
    *                  `FallbackModel`); its URL is resolved the same way. None when unset.
    * @throws (rejects) when a file cannot be fetched or a model cannot be loaded.
@@ -164,7 +156,7 @@ export class WebDocumentDetector {
   ): Promise<void> {
     if (!files) {
       throw new Error(
-        'rn-scanner: on the web, pass the URLs of core.wasm and of ONNX Runtime Web (options.web)',
+        'rn-scanner: on the web, pass the URLs of its files (options.web; in Expo, webFiles of rn-scanner/expo)',
       )
     }
     // The worker's `blob:` URL is no base for relative URLs: resolve them against the page here.
@@ -178,10 +170,14 @@ export class WebDocumentDetector {
     // One answer for the whole page: the calls stay in order, and a worker never gets the other build's
     // file. Raced with the reply, which a `release` rejects: the browser may be slow to answer.
     const build = (await Promise.race([pickOrtBuild(), reply])) as OrtBuild
-    // Not when released since the browser answered: `reply` has rejected then.
+    const script = await Promise.race([workerScript(all[build.worker]), reply]).catch((e) => {
+      this.pending.delete(id)
+      throw e
+    })
+    // Not when released since the script came: `reply` has rejected then.
     if (this.pending.has(id)) {
-      this.worker ??= this.startWorker(build.script)
-      const files = { coreWasm: all.coreWasm, ortWasm: all[build.file] }
+      this.worker ??= this.startWorker(script as string)
+      const files = { coreWasm: all.coreWasm, ortWasm: all[build.wasm] }
       const request = { type: 'configure', id, model, modelUrl, files, fallback: second } as const
       this.worker.postMessage(request satisfies WorkerRequest)
     }
@@ -340,12 +336,8 @@ export class WebDocumentDetector {
     this.failAll(new Error(RELEASED))
   }
 
-  private startWorker(source: string): Worker {
-    // A module worker from the prebuilt script (`bun run web:build`), so the app's bundler never
-    // processes ONNX Runtime Web: Metro rejects its dynamic `import()`. A page's Content Security
-    // Policy must allow `worker-src blob:`.
-    workerUrl ??= URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
-    const worker = new Worker(workerUrl, { type: 'module' })
+  private startWorker(script: string): Worker {
+    const worker = new Worker(script, { type: 'module' })
     worker.onmessage = (event: MessageEvent<WorkerMessage>) => this.receive(event.data)
     // The worker catches the errors of its requests, so this is a failure of the worker itself
     // (its script did not load or start), after which it cannot run anything: it is dropped, and
