@@ -117,7 +117,8 @@ On npm since 0.2.0.
 
 - Not run on a real iPhone: live frames, photo capture, Apple Vision and `coreML` there are unchecked. On the
   simulator, an app with the packed library finds a page in still images and captures it.
-- Tested on one phone, a budget Android one, in the example app and in another app: 30 minutes with a page in view.
+- Tested on one phone, a budget Android one, in the example app and in another app. The 30-minute run had a small
+  printed card in view, not a full sheet.
 - The torch on the web is not checked on a real phone.
 - The default model loses pages that fill more than about half of the frame (docs/PROVIDERS.md).
 

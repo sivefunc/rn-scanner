@@ -343,14 +343,14 @@ same timings; memory there is not measured.
 ### Recorded runs
 
 All on a Samsung Galaxy A07 (SM-A075M, Android 16), release build, battery not charging, no page in
-view, except in the last one: a page in view.
+view, except in the last one: a small printed card in view, which the model takes for a page.
 
 | File                                               | What                                                                                               |
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `SM-A075M-docaligner-fastvit-t8.json`              | 120 s, 2026-12-14: version 2.0.0 of the model file, ONNX Runtime's threads sleep between operators |
 | `SM-A075M-docaligner-fastvit-t8-before-2.0.0.json` | 120 s, the same hour: the app as of 2026-12-02, version 1.0.0 of the model file, threads spinning  |
 | `SM-A075M-docaligner-fastvit-t8-soak30.json`       | 30 minutes, 2026-12-14, version 2.0.0, threads sleeping: no crash, same PID                        |
-| `SM-A075M-docaligner-fastvit-t8-page-soak30.json`  | 30 minutes, 2027-01-01, the code of 0.2.0, a printed page in view all the time: no crash, same PID |
+| `SM-A075M-docaligner-fastvit-t8-page-soak30.json`  | 30 minutes, 2027-01-01, the code of 0.2.0, a printed card in view all the time: no crash, same PID |
 
 - The two 120 s runs differ in CPU time, not reliably in speed: in three runs of each, taking turns,
   version 1.0.0's inference p50 went from 100 to 111 ms by itself and version 2.0.0's stayed within
@@ -361,7 +361,7 @@ view, except in the last one: a page in view.
 - The soak ended with the phone at 40.6 °C and the detection rate it began with. Memory rose by
   about 7 MB between its third and its last minutes, in a sawtooth, as in the soak of version 1.0.0
   (2026-12-02, in the git history).
-- The soak with a page found it in every detection of its first two minutes, 6.6 times a second. The phone
+- The soak with a card in view found it in every detection of its first two minutes, 6.6 times a second. The phone
   went from 34.5 to 43.2 °C and its battery from 54 to 45 %. Memory rose evenly by about 16 MB between its
   fourth and its last minute, to 211 MB. In two earlier ones (in the git history) it rose by about 19 MB, to
   219 (2027-01-01, plugged in), and by about 13 MB, to 251 (2026-12-22).
