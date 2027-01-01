@@ -124,6 +124,7 @@ function problems(report: Report): string[] {
     (report.backend === 'webgpu') === webgpu ? '' : `the model ran on ${report.backend}`,
     off(report.still) < 0.03 ? '' : `still image: corners ${off(report.still)} off`,
     off(report.frame) < 0.03 ? '' : `camera frame: corners ${off(report.frame)} off`,
+    off(report.planes) < 0.03 ? '' : `camera frame in YCbCr: corners ${off(report.planes)} off`,
     report.empty === null ? '' : 'a page on the photo without one',
     page.bytes === page.width * page.height * 4 && page.width > 300
       ? ''

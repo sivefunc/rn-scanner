@@ -9,7 +9,7 @@ import { describe, expect, test } from 'bun:test'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { InputSpec, InputTransform, Quad } from '../types'
-import type { Core } from './core'
+import type { Core, YuvPixels } from './core'
 import { loadCore } from './loadCore'
 
 const built = existsSync(fileURLToPath(new URL('../../wasm/core.wasm', import.meta.url)))
@@ -212,6 +212,85 @@ describe.skipIf(!built)('WebAssembly core', async () => {
     const half = core.measureQuad(quad, 1, 0.05, { x: 0, y: 0, w: 0.5, h: 1 })
     expect(half.coverage).toBeCloseTo(0.96, 5)
     expect(half.touchesEdge).toBe(true)
+  })
+
+  describe('a camera frame in YCbCr', () => {
+    const W = 96
+    const H = 128
+    /** Slow changes of color, which the halved chroma keeps; each channel goes its own way. */
+    const scene = new Uint8ClampedArray(W * H * 4)
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        scene.set([40 + x * 2, 30 + y, 200 - x - y / 2, 255], (y * W + x) * 4)
+      }
+    }
+    /** `scene` in the core's memory, laid out as `layout` and with `pad` bytes after each row. */
+    const inCore = (layout: 'NV12' | 'I420', videoRange: boolean, pad = 0): YuvPixels => {
+      const stride = W + pad
+      const step = layout === 'NV12' ? 2 : 1
+      const uvStride = (W / 2) * step + pad
+      const u = stride * H
+      const v = layout === 'NV12' ? u + 1 : u + uvStride * (H / 2)
+      const memory = core.yuvMemory(u + 2 * uvStride * H)
+      memory.fill(255)
+      const [black, gain, chroma] = videoRange ? [16, 219 / 255, 224 / 255] : [0, 1, 1]
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const [r = 0, g = 0, b = 0] = scene.subarray((y * W + x) * 4)
+          const luma = 0.299 * r + 0.587 * g + 0.114 * b
+          memory[y * stride + x] = Math.round(black + luma * gain)
+          const at = (y >> 1) * uvStride + (x >> 1) * step
+          memory[u + at] = Math.round(128 + ((b - luma) / 1.772) * chroma)
+          memory[v + at] = Math.round(128 + ((r - luma) / 1.402) * chroma)
+        }
+      }
+      const uv = { u, v, stride: uvStride, step } as const
+      return { width: W, height: H, y: { offset: 0, stride }, uv, videoRange }
+    }
+    // Values 0..1: the differences below are shares of the whole range.
+    const spec: InputSpec = {
+      width: 32,
+      height: 32,
+      layout: 'NCHW',
+      channels: 'BGR',
+      scale: 1 / 255,
+      mean: [0, 0, 0],
+      std: [1, 1, 1],
+      resize: 'letterbox',
+      pad: 114,
+    }
+    const expected = core.preprocessRgba(scene, W, H, spec)
+
+    test.each([
+      ['NV12', false, 0],
+      ['NV12', true, 0],
+      ['I420', false, 0],
+      ['I420', true, 32],
+      ['NV12', false, 32],
+    ] as const)(
+      '%s, video range %p, %i bytes of padding: the input of RGBA',
+      (layout, videoRange, pad) => {
+        const { tensor, transform } = core.preprocessYuv(inCore(layout, videoRange, pad), spec)
+        expect(maxAbsDiff(tensor, expected.tensor)).toBeLessThan(0.02)
+        expect(transform).toEqual(expected.transform)
+      },
+    )
+
+    test('shrunk, it is the same picture, and the limits of its luma keep their meaning', () => {
+      const region = { x: 0.1, y: 0.2, w: 0.5, h: 0.6 }
+      const whole = core.measureLuma(scene, W, H, region)
+      for (const layout of ['NV12', 'I420'] as const) {
+        const small = core.shrinkYuv(inCore(layout, true, 32), 96)
+        expect([small.width, small.height]).toEqual([72, 96])
+        const { tensor } = core.preprocessYuv(small, spec)
+        expect(maxAbsDiff(tensor, expected.tensor)).toBeLessThan(0.02)
+        const { brightness, glare } = core.measureLumaYuv(small, region)
+        expect(brightness).toBeCloseTo(whole.brightness, 2)
+        expect(glare).toBe(0)
+      }
+      const frame = inCore('I420', false)
+      expect(core.shrinkYuv(frame, 128)).toBe(frame)
+    })
   })
 
   test('measureLuma converts RGBA to BT.601 luma', () => {

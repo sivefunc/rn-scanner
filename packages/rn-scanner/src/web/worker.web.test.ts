@@ -36,12 +36,15 @@ mock.module('./engine', () => ({
   failure: (error: string) => ({ found: false, error }),
   createEngine: (_core: unknown, model: DetectorModel) => ({
     detectImage: async () => ({ found: true, detectedBy: model.outputName }),
-    // The size it was given, to compare with the one the result tells.
-    detectFrame: async ({ width, height }: { width: number; height: number }) => ({
+    // The size it was given, to compare with the one the result tells, and the planes if it had them.
+    detectFrame: async ({ width, height, uv }: { width: number; height: number; uv?: object }) => ({
       found: true,
       lookedAt: [width, height],
+      planes: uv,
       frame: { width, height, rotation: 0 },
     }),
+    yuvMemory: (bytes: number) => new Uint8Array(bytes),
+    shrinkYuv: (image: object, longest: number) => ({ ...image, height: longest }),
   }),
 }))
 
@@ -188,18 +191,24 @@ test('an image sent with a number is read once, until it is forgotten', async ()
   expect(await answer(24)).toMatchObject({ value: { found: false, error: expect.any(String) } })
 })
 
+/** The result of a camera frame with these members. */
+async function lookAt(members: object) {
+  posted.length = 0
+  let closed = 0
+  const frame = { close: () => closed++, ...members } as unknown as VideoFrame
+  const visible = { x: 0, y: 0, w: 1, h: 1 }
+  send({ type: 'frame', frame, timestampMs: 0, startedAt: 0, visible })
+  await Bun.sleep(5)
+  // A frame left open keeps its buffer from the camera, which has few.
+  expect(closed).toBe(1)
+  return posted.find((m) => m.type === 'frame')?.result
+}
+
 test('a camera frame is looked at with its long side at 1280, and tells its own size', async () => {
   configure(30, 'g')
   await answer(30)
-  /** The result of a camera frame of this size. */
-  const look = async (displayWidth: number, displayHeight: number) => {
-    posted.length = 0
-    const frame = { displayWidth, displayHeight, close() {} } as unknown as VideoFrame
-    const visible = { x: 0, y: 0, w: 1, h: 1 }
-    send({ type: 'frame', frame, timestampMs: 0, startedAt: 0, visible })
-    await Bun.sleep(5)
-    return posted.find((m) => m.type === 'frame')?.result
-  }
+  const look = (displayWidth: number, displayHeight: number) =>
+    lookAt({ displayWidth, displayHeight })
   expect(await look(1440, 1920)).toMatchObject({
     lookedAt: [960, 1280],
     frame: { width: 1440, height: 1920, rotation: 0 },
@@ -207,6 +216,44 @@ test('a camera frame is looked at with its long side at 1280, and tells its own 
   expect(await look(1920, 1080)).toMatchObject({ lookedAt: [1280, 720] })
   // Never enlarged.
   expect(await look(640, 480)).toMatchObject({ lookedAt: [640, 480] })
+})
+
+test("a camera frame's own planes are read where the core can convert them, else it is drawn", async () => {
+  configure(31, 'planes')
+  await answer(31)
+  const plane = (offset: number, stride: number) => ({ offset, stride })
+  const nv12 = {
+    format: 'NV12',
+    colorSpace: { matrix: 'smpte170m', fullRange: false },
+    visibleRect: { width: 1440, height: 1920 },
+    displayWidth: 1440,
+    displayHeight: 1920,
+    allocationSize: () => 8,
+    copyTo: async () => [plane(0, 1440), plane(100, 1440)],
+  }
+  expect(await lookAt(nv12)).toMatchObject({
+    planes: { u: 100, v: 101, stride: 1440, step: 2 },
+    frame: { width: 1440, height: 1920 },
+  })
+  const i420 = {
+    ...nv12,
+    format: 'I420',
+    copyTo: async () => [plane(0, 1440), plane(100, 720), plane(200, 720)],
+  }
+  expect(await lookAt(i420)).toMatchObject({ planes: { u: 100, v: 200, stride: 720, step: 1 } })
+  const drawn = { lookedAt: [960, 1280], planes: undefined }
+  for (const other of [
+    { format: 'BGRX' },
+    // Opaque: a frame only the GPU can read.
+    { format: null },
+    { colorSpace: { matrix: 'bt709', fullRange: false } },
+    { rotation: 90 },
+    { flip: true },
+    { visibleRect: { width: 1920, height: 1440 } },
+    { copyTo: () => Promise.reject(new Error('not readable')) },
+  ]) {
+    expect(await lookAt({ ...nv12, ...other })).toMatchObject(drawn)
+  }
 })
 
 test('the model runs on the threads asked for only on a cross-origin isolated page', async () => {

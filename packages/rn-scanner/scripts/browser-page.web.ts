@@ -15,6 +15,43 @@ async function image(url: string): Promise<HTMLImageElement> {
 
 const query = new URLSearchParams(globalThis.location.search)
 
+/** `photo` as most cameras give a frame: YCbCr 4:2:0, full range, BT.601. */
+function cameraFrame(photo: HTMLImageElement): VideoFrame {
+  const width = photo.naturalWidth & ~1
+  const height = photo.naturalHeight & ~1
+  const canvas = new OffscreenCanvas(width, height).getContext('2d')
+  if (!canvas) throw new Error('no 2D canvas')
+  canvas.drawImage(photo, 0, 0)
+  const { data } = canvas.getImageData(0, 0, width, height)
+  const size = width * height
+  // Clamped arrays round; a `Uint8Array` would cut the decimals off.
+  const planes = new Uint8ClampedArray((size * 3) / 2)
+  for (let i = 0; i < size; i++) {
+    const [r = 0, g = 0, b = 0] = data.subarray(i * 4, i * 4 + 3)
+    const luma = 0.299 * r + 0.587 * g + 0.114 * b
+    planes[i] = luma
+    const x = i % width
+    const y = (i - x) / width
+    if (x % 2 === 0 && y % 2 === 0) {
+      const at = size + (y / 2) * (width / 2) + x / 2
+      planes[at] = 128 + (b - luma) / 1.772
+      planes[at + size / 4] = 128 + (r - luma) / 1.402
+    }
+  }
+  return new VideoFrame(planes, {
+    format: 'I420',
+    codedWidth: width,
+    codedHeight: height,
+    timestamp: 0,
+    colorSpace: {
+      matrix: 'smpte170m',
+      primaries: 'smpte170m',
+      transfer: 'smpte170m',
+      fullRange: true,
+    },
+  })
+}
+
 async function run(): Promise<Report> {
   // The large files come from a server of their own, which the check can stop.
   const file = (name: string) => `${query.get('files')}/${name}`
@@ -35,19 +72,22 @@ async function run(): Promise<Report> {
   const still = await detector.detectImage(photo)
   const empty = await detector.detectImage(await image('/table-no-document.jpg'))
   // As a camera frame, which a browser without `VideoFrame` gives as a bitmap.
-  const bitmap = await createImageBitmap(photo)
-  const frame = await new Promise<FrameResult>((resolve, reject) => {
-    detector.setOnResult(resolve)
-    if (!detector.enqueue(bitmap)) reject(new Error('the detector took no camera frame'))
-  })
+  const found = (image: VideoFrame | ImageBitmap) =>
+    new Promise<FrameResult>((resolve, reject) => {
+      detector.setOnResult(resolve)
+      if (!detector.enqueue(image)) reject(new Error('the detector took no camera frame'))
+    })
+  const frame = await found(await createImageBitmap(photo))
+  const planes = typeof VideoFrame === 'function' ? await found(cameraFrame(photo)) : null
   // A detection that fails gives a result without corners, as a photo without a page does.
-  for (const { error } of [still, empty, frame]) if (error) throw new Error(error)
+  for (const { error } of [still, empty, frame, planes ?? frame]) if (error) throw new Error(error)
   if (!still.quad) throw new Error('no page found')
   const { width, height, buffer } = await detector.warpImage(photo, still.quad, 'color')
   return {
     backend: detector.backend,
     still: still.quad,
     frame: frame.quad,
+    planes: planes ? planes.quad : frame.quad,
     empty: empty.quad,
     page: { width, height, bytes: buffer.byteLength },
   }

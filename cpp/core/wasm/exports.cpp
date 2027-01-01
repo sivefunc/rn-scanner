@@ -6,6 +6,7 @@
 // TL.x, TL.y, TR.x, TR.y, BR.x, BR.y, BL.x, BL.y.
 #include <emscripten/emscripten.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -32,6 +33,57 @@ ImageView rgbaView(const uint8_t* rgba, int width, int height) {
   v.height = height;
   v.planes[0] = {rgba, width * 4, 4};
   return v;
+}
+
+ImageView yuvView(const uint8_t* y, int yStride, const uint8_t* u, const uint8_t* v, int uvStride,
+                  int uvStep, int width, int height) {
+  ImageView view{};
+  view.format = PixelFormat::Yuv420;
+  view.width = width;
+  view.height = height;
+  view.planes[0] = {y, yStride, 1};
+  view.planes[1] = {u, uvStride, uvStep};
+  view.planes[2] = {v, uvStride, uvStep};
+  return view;
+}
+
+// Shrinks one plane to `dstWidth` by `dstHeight` packed bytes, each the bilinear mix of the 4
+// samples around its center, as a canvas shrinks an image. `row` is scratch for one row of `src`,
+// `width * pixelStride` bytes: the two rows around a center are mixed into it first, which the
+// compiler does 16 bytes at a time. Positions are 16.16 fixed point, so a side has at most 32767
+// pixels.
+void shrinkPlane(const Plane& src, int width, int height, uint8_t* row, uint8_t* dst, int dstWidth,
+                 int dstHeight) {
+  const int stepX = static_cast<int>((static_cast<int64_t>(width) << 16) / dstWidth);
+  const int stepY = static_cast<int>((static_cast<int64_t>(height) << 16) / dstHeight);
+  const int step = src.pixelStride;
+  const int rowBytes = width * step;
+  for (int v = 0; v < dstHeight; ++v) {
+    const int y = std::clamp(v * stepY + stepY / 2 - 32768, 0, (height - 1) << 16);
+    const int line = y >> 16;
+    const uint8_t* top = src.data + static_cast<ptrdiff_t>(line) * src.rowStride;
+    const uint8_t* bottom = line + 1 < height ? top + src.rowStride : top;
+    const int fy = (y & 0xffff) >> 8;
+    for (int i = 0; i < rowBytes; ++i) {
+      row[i] = static_cast<uint8_t>((top[i] * (256 - fy) + bottom[i] * fy + 128) >> 8);
+    }
+    // The last column has no neighbour: it repeats, and so do the centers past it.
+    int x = std::max(stepX / 2 - 32768, 0);
+    for (int u = 0; u < dstWidth; ++u, x += stepX) {
+      const int left = std::min(x >> 16, width - 1);
+      const int right = std::min(left + 1, width - 1);
+      const int fx = (x & 0xffff) >> 8;
+      *dst++ =
+          static_cast<uint8_t>((row[left * step] * (256 - fx) + row[right * step] * fx + 128) >> 8);
+    }
+  }
+}
+
+void writeTransform(const InputTransform& t, float* out) {
+  out[0] = t.sx;
+  out[1] = t.sy;
+  out[2] = t.tx;
+  out[3] = t.ty;
 }
 
 // Writes 13 floats to `out` (the quad, the confidence, the 4 peaks), the layout src/web/core.ts
@@ -78,12 +130,33 @@ EMSCRIPTEN_KEEPALIVE void rns_preprocess_rgba(const uint8_t* rgba, int width, in
                        {std0, std1, std2},
                        static_cast<Resize>(resize),
                        static_cast<uint8_t>(pad)};
-  const InputTransform t =
-      preprocess(rgbaView(rgba, width, height), Rotation::R0, {cx, cy, cw, ch}, spec, out);
-  transformOut[0] = t.sx;
-  transformOut[1] = t.sy;
-  transformOut[2] = t.tx;
-  transformOut[3] = t.ty;
+  writeTransform(
+      preprocess(rgbaView(rgba, width, height), Rotation::R0, {cx, cy, cw, ch}, spec, out),
+      transformOut);
+}
+
+/// rns_preprocess_rgba() of a camera frame in full-range YCbCr 4:2:0 (`PixelFormat::Yuv420`): a Y
+/// plane, and a Cb and a Cr plane that share `uvStride` and `uvStep` (1 for planar, 2 for
+/// interleaved).
+EMSCRIPTEN_KEEPALIVE void rns_preprocess_yuv(const uint8_t* y, int yStride, const uint8_t* u,
+                                             const uint8_t* v, int uvStride, int uvStep, int width,
+                                             int height, float cx, float cy, float cw, float ch,
+                                             int specWidth, int specHeight, int layout,
+                                             int channels, float scale, float mean0, float mean1,
+                                             float mean2, float std0, float std1, float std2,
+                                             int resize, int pad, float* out, float* transformOut) {
+  const InputSpec spec{specWidth,
+                       specHeight,
+                       static_cast<Layout>(layout),
+                       static_cast<Channels>(channels),
+                       scale,
+                       {mean0, mean1, mean2},
+                       {std0, std1, std2},
+                       static_cast<Resize>(resize),
+                       static_cast<uint8_t>(pad)};
+  writeTransform(preprocess(yuvView(y, yStride, u, v, uvStride, uvStep, width, height),
+                            Rotation::R0, {cx, cy, cw, ch}, spec, out),
+                 transformOut);
 }
 
 /// decodeHeatmaps() with the transform sx, sy, tx, ty. Writes 13 floats to `out`: the quad (8),
@@ -132,6 +205,38 @@ EMSCRIPTEN_KEEPALIVE void rns_measure_luma(const uint8_t* rgba, int width, int h
     lumaPlane(rgbaView(rgba, width, height), luma);
     p = measureLuma({luma, width, 1}, width, height, Rotation::R0, {rx, ry, rw, rh});
   }
+  out[0] = p.brightness;
+  out[1] = p.glare;
+  out[2] = p.sharpness;
+}
+
+/// Shrinks a camera frame (planes as in rns_preprocess_yuv) to `dstWidth` by `dstHeight`, both even
+/// and positive: writes a packed planar frame, Y, Cb and Cr, `dstWidth * dstHeight * 3 / 2` bytes,
+/// to `dst`. `row` is caller-owned scratch of `(width + 1) * 2` bytes, so this per-frame call does
+/// not allocate.
+EMSCRIPTEN_KEEPALIVE void rns_shrink_yuv(const uint8_t* y, int yStride, const uint8_t* u,
+                                         const uint8_t* v, int uvStride, int uvStep, int width,
+                                         int height, uint8_t* row, uint8_t* dst, int dstWidth,
+                                         int dstHeight) {
+  const ImageView src = yuvView(y, yStride, u, v, uvStride, uvStep, width, height);
+  const int halfWidth = dstWidth / 2;
+  const int halfHeight = dstHeight / 2;
+  const int luma = dstWidth * dstHeight;
+  const int chromaWidth = (width + 1) / 2;
+  const int chromaHeight = (height + 1) / 2;
+  shrinkPlane(src.planes[0], width, height, row, dst, dstWidth, dstHeight);
+  shrinkPlane(src.planes[1], chromaWidth, chromaHeight, row, dst + luma, halfWidth, halfHeight);
+  shrinkPlane(src.planes[2], chromaWidth, chromaHeight, row, dst + luma + halfWidth * halfHeight,
+              halfWidth, halfHeight);
+}
+
+/// measureLuma() of the Y plane of a camera frame; `videoRange` 1 for codes 16..235, 0 for 0..255.
+/// Writes brightness, glare and sharpness to `out`.
+EMSCRIPTEN_KEEPALIVE void rns_measure_luma_yuv(const uint8_t* y, int yStride, int width, int height,
+                                               int videoRange, float rx, float ry, float rw,
+                                               float rh, float* out) {
+  const Photometrics p = measureLuma({y, yStride, 1}, width, height, Rotation::R0, {rx, ry, rw, rh},
+                                     videoRange != 0 ? LumaRange::Video : LumaRange::Full);
   out[0] = p.brightness;
   out[1] = p.glare;
   out[2] = p.sharpness;
