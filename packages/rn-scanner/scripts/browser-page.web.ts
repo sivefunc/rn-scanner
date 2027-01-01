@@ -52,6 +52,20 @@ function cameraFrame(photo: HTMLImageElement): VideoFrame {
   })
 }
 
+/** Whether this browser gives the planes of a `cameraFrame`, and so the worker has to read them. */
+async function showsPlanes(photo: HTMLImageElement): Promise<boolean> {
+  if (typeof VideoFrame !== 'function') return false
+  const frame = cameraFrame(photo)
+  try {
+    await frame.copyTo(new Uint8Array(frame.allocationSize()))
+    return frame.format === 'I420' && frame.colorSpace.matrix === 'smpte170m'
+  } catch {
+    return false
+  } finally {
+    frame.close()
+  }
+}
+
 async function run(): Promise<Report> {
   // The large files come from a server of their own, which the check can stop.
   const file = (name: string) => `${query.get('files')}/${name}`
@@ -78,7 +92,13 @@ async function run(): Promise<Report> {
       if (!detector.enqueue(image)) reject(new Error('the detector took no camera frame'))
     })
   const frame = await found(await createImageBitmap(photo))
+  // `check-browser.ts` makes the worker tell. It may be heard after the result.
+  const told = new Promise<boolean>((resolve) => {
+    new BroadcastChannel('planes-read').onmessage = () => resolve(true)
+    setTimeout(() => resolve(false), 20_000)
+  })
   const planes = typeof VideoFrame === 'function' ? await found(cameraFrame(photo)) : null
+  const planesRead = (await showsPlanes(photo)) ? await told : null
   // A detection that fails gives a result without corners, as a photo without a page does.
   for (const { error } of [still, empty, frame, planes ?? frame]) if (error) throw new Error(error)
   if (!still.quad) throw new Error('no page found')
@@ -88,6 +108,7 @@ async function run(): Promise<Report> {
     still: still.quad,
     frame: frame.quad,
     planes: planes ? planes.quad : frame.quad,
+    planesRead,
     empty: empty.quad,
     page: { width, height, bytes: buffer.byteLength },
   }
