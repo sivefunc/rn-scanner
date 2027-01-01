@@ -213,7 +213,7 @@ async function load(
   let backend: Configured['backend']
   try {
     // One after the other: the build for JavaScript Promise Integration never finishes two at once
-    // (1.31.1, https://github.com/sivefunc/rn-scanner/pull/PRNUMBER).
+    // (1.31.1, https://github.com/sivefunc/rn-scanner/pull/58).
     const main = await createSession(new Uint8Array(modelBytes))
     sessions.push(main.session)
     const second = fallbackBytes ? await createSession(new Uint8Array(fallbackBytes)) : null

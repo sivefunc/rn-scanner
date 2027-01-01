@@ -391,7 +391,7 @@ The files are downloaded on first use, and the browser keeps them:
 
 JSPI is JavaScript Promise Integration: WebAssembly waits for the GPU by itself. Without it, ONNX Runtime
 needs a larger build to do so. On a budget phone the `ortWasmJspi` build was ready in two thirds of the time and
-Chrome took less than half the memory ([measurements](https://github.com/sivefunc/rn-scanner/pull/PRNUMBER)).
+Chrome took less than half the memory ([measurements](https://github.com/sivefunc/rn-scanner/pull/58)).
 
 What the server sends decides how long that takes, and how the next visit goes:
 
