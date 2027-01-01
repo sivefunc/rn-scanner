@@ -520,7 +520,8 @@ output the four corners as numbers with a presence score (`coords`, for example
 - On the web a Web Worker holds the same core (WebAssembly) and ONNX Runtime Web (WebGPU when the
   browser has it, else WebAssembly). Each new video frame (`requestVideoFrameCallback`) is
   transferred to it as a `VideoFrame` while it is idle; the result comes back to the same
-  TypeScript decision layer.
+  TypeScript decision layer. The core reads the camera's own YCbCr planes, as on iOS and Android, where the
+  browser shows them; else the frame is drawn on a canvas and read as RGBA.
 - ONNX Runtime's official builds for Android and iOS contain a telemetry client. rn-scanner turns
   it off unless the app opts in when it builds; see [ONNX Runtime telemetry](#onnx-runtime-telemetry).
 
