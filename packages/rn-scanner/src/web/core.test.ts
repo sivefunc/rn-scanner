@@ -259,7 +259,12 @@ describe.skipIf(!built)('WebAssembly core', async () => {
       resize: 'letterbox',
       pad: 114,
     }
-    const expected = core.preprocessRgba(scene, W, H, spec)
+    const expected = () => core.preprocessRgba(scene, W, H, spec)
+    /**
+     * Largest difference allowed. Besides the rounding of both conversions, in video range the chroma comes
+     * out 255 / 219 times as large, not 255 / 224 (`preprocessYuv`): 2 % of a color's distance from gray.
+     */
+    const limit = (videoRange: boolean) => (videoRange ? 0.03 : 0.02)
 
     test.each([
       ['NV12', false, 0],
@@ -271,8 +276,8 @@ describe.skipIf(!built)('WebAssembly core', async () => {
       '%s, video range %p, %i bytes of padding: the input of RGBA',
       (layout, videoRange, pad) => {
         const { tensor, transform } = core.preprocessYuv(inCore(layout, videoRange, pad), spec)
-        expect(maxAbsDiff(tensor, expected.tensor)).toBeLessThan(0.02)
-        expect(transform).toEqual(expected.transform)
+        expect(maxAbsDiff(tensor, expected().tensor)).toBeLessThan(limit(videoRange))
+        expect(transform).toEqual(expected().transform)
       },
     )
 
@@ -283,7 +288,7 @@ describe.skipIf(!built)('WebAssembly core', async () => {
         const small = core.shrinkYuv(inCore(layout, true, 32), 96)
         expect([small.width, small.height]).toEqual([72, 96])
         const { tensor } = core.preprocessYuv(small, spec)
-        expect(maxAbsDiff(tensor, expected.tensor)).toBeLessThan(0.02)
+        expect(maxAbsDiff(tensor, expected().tensor)).toBeLessThan(limit(true))
         const { brightness, glare } = core.measureLumaYuv(small, region)
         expect(brightness).toBeCloseTo(whole.brightness, 2)
         expect(glare).toBe(0)
