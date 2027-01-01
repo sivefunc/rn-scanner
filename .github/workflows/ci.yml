@@ -103,9 +103,24 @@ jobs:
           tools/benchmark/src/check.test.ts tools/benchmark/src/docquad.test.ts
         env:
           REQUIRE_MODEL: '1'
-      # The web detector's worker (one script with the core and ONNX Runtime Web), then the example
-      # app's web build, which bundles it with the model and the .wasm files as assets.
+      # The web detector's worker (the core and ONNX Runtime Web, with and without WebGPU), then that
+      # worker in real browsers: Chromium 92 (2021), the oldest one the library is checked in, and the
+      # Chrome and Firefox of the runner image.
       - run: bun run web:build
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: chromium
+        with:
+          path: ~/chromium-92
+          key: chromium-linux-885264
+      - name: Fetch Chromium 92
+        if: steps.chromium.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSLo chromium.zip https://commondatastorage.googleapis.com/chromium-browser-snapshots/Linux_x64/885264/chrome-linux.zip
+          echo 'a865de2180a0328e47a0ad0f3e104e1c19553457606133e284cce69d0038c55f  chromium.zip' | sha256sum -c
+          unzip -q chromium.zip -d ~/chromium-92
+          rm chromium.zip
+      - run: bun run web:check ~/chromium-92/chrome-linux/chrome google-chrome firefox
+      # The example app's web build, which bundles the worker with the model and the .wasm files as assets.
       - run: bunx expo export --platform web
         working-directory: apps/example
   # The example app's debug APK, built for the two 64-bit ABIs. Every native library in it must have

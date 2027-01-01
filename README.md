@@ -19,7 +19,7 @@ detection. Each platform runs the same C++ core and the same model by default.
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | Android                        | Emulator (API 36, arm64). A budget Android phone: self-test equal to the reference, live outline on the page with the phone held upright, in landscape and flat over the page (5 to 6.6 detections a second), capture, 30 minutes of live camera without a crash, with a page in view and without | Other phones; that a page captured with the phone flat comes out the right way up |
 | iOS                            | Simulator: self-test equal to the reference, replay, capture                                                                                                                                                                                                                                      | A real iPhone: live camera frames, photo capture                                  |
-| Web                            | Chromium: self-test equal to the reference (WebGPU), replay outline                                                                                                                                                                                                                               | A webcam (Live camera and Scanner tabs), the WebAssembly-only backend             |
+| Web                            | Chromium: self-test equal to the reference (WebGPU), replay outline. CI: Chromium 92 (2021), Chrome and Firefox find the page of a photo, also without a connection                                                                                                                               | A webcam (Live camera and Scanner tabs), the WebAssembly-only backend             |
 | Apple Vision provider (opt-in) | macOS's Vision framework (`bun run native:test`): still images, crops, camera frames in each orientation                                                                                                                                                                                          | A real iPhone; the iOS simulator's Vision cannot be used (see below)              |
 
 "Self-test equal to the reference": the example app's Self-test tab runs the detector on a test
@@ -401,8 +401,8 @@ What the server sends decides how long that takes, and how the next visit goes:
   `Cache-Control: public, max-age=31536000, immutable`.
 
 Without a connection the detector takes the copies the browser keeps, however old, so an app whose page
-opens offline has its scanner too, after one visit with the scanner open. Checked in Chromium and Firefox
-with the server stopped.
+opens offline has its scanner too, after one visit with the scanner open. CI checks it in Chromium 92,
+Chrome and Firefox with the server stopped.
 
 The browser drops those copies when its cache fills up with other sites. An app with a service worker can
 keep them longer: answer the requests for these files from Cache Storage, and delete them there when
@@ -649,6 +649,7 @@ bun run wasm:build && bun run wasm:test                               # C++ core
 bun test packages/rn-scanner/src/e2e.test.ts                          # photo → corners with the model
 bun run model:check packages/models/docaligner-fastvit-t8             # a model package's checks
 bun run web:build                                                     # the web detector's worker, with and without WebGPU
+bun run web:check <browser binary>...                                 # that worker in real browsers, headless
 ```
 
 Contributions go through pull requests; read [AGENTS.md](AGENTS.md) first.
