@@ -120,13 +120,19 @@ export interface ScannerViewBaseProps<I> {
    */
   readonly autoCapture?: ScannerOptions['autoCapture']
   /**
-   * Default true: asks the camera to focus on the page when it is held still but stays blurred for
-   * 1.5 s, and again every 4 s until it is sharp. The camera's own autofocus can settle at a wrong
-   * distance and stay there, and a blurred page is never captured by itself. On the web also whenever
-   * the camera opens, since Chrome's may stay out of focus from the start; Safari and Firefox let no
-   * page focus the camera, and there it does nothing.
+   * When to ask the camera to focus. Its own autofocus can settle at a wrong distance and stay there,
+   * and a blurred page is never captured by itself.
+   *
+   * - `true`, the default: before a page is captured, and whenever it stays blurred. On Android once for
+   *   each page, as soon as it is held still, so that the scan runs during the countdown; on the web each
+   *   time the camera opens. On iOS only when it stays blurred.
+   * - `'blurred'`: only when a page held still stays blurred for 1.5 s, and again every 4 s until it is
+   *   sharp.
+   * - `false`: never.
+   *
+   * Safari and Firefox let no page focus the camera, and there it does nothing.
    */
-  readonly refocus?: boolean
+  readonly refocus?: boolean | 'blurred'
   /** Quality limits for `ready` (see `ScannerOptions.quality`). Default `'balanced'`. */
   readonly quality?: ScannerOptions['quality']
   /** The look of captured pages. Default `'color'`. */
@@ -303,17 +309,19 @@ export function useScannerCore<I>(
 }
 
 /**
- * Asks the camera to focus on the page when it stays blurred (see `createRefocus`), while `enabled`.
+ * Asks the camera to focus on the page (see `createRefocus`), unless `refocus` is false.
  *
+ * @param onHold  Whether it is also asked as soon as the page is held still, sharp or not.
  * @param focusAt Makes the camera focus at a point of the view. When it fails, or finds nothing, nothing
  *                changes: it is asked again.
  */
 export function useRefocus(
   { failing, viewQuad }: ScannerState,
-  enabled: boolean,
+  refocus: ScannerViewProps<unknown>['refocus'],
+  onHold: boolean,
   focusAt: (x: number, y: number) => Promise<void>,
 ) {
-  const refocus = useMemo(createRefocus, [])
+  const rule = useMemo(() => createRefocus(onHold), [onHold])
   const seen = useRef<ScannerState['failing'] | null>(null)
   const latestFocusAt = useRef(focusAt)
   latestFocusAt.current = focusAt
@@ -322,12 +330,12 @@ export function useRefocus(
     // state, array included: the page may be gone, so that neither asks nor counts as blurred.
     if (failing === seen.current) return
     seen.current = failing
-    if (!refocus.update(failing, performance.now()) || !enabled || !viewQuad) return
-    refocus.asked(performance.now())
+    if (!rule.update(failing, performance.now()) || refocus === false || !viewQuad) return
+    rule.asked(performance.now())
     const x = viewQuad.reduce((sum, p) => sum + p.x, 0) / 4
     const y = viewQuad.reduce((sum, p) => sum + p.y, 0) / 4
     latestFocusAt.current(x, y).catch(() => {})
-  }, [refocus, failing, viewQuad, enabled])
+  }, [rule, failing, viewQuad, refocus])
 }
 
 /**

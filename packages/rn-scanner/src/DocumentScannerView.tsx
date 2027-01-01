@@ -3,7 +3,7 @@
 // receives pages. The parts shared with the web are in scannerView.tsx.
 
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Platform, StyleSheet, View } from 'react-native'
 import { type Image, NativeNitroImage } from 'react-native-nitro-image'
 import { callback } from 'react-native-nitro-modules'
 import {
@@ -126,7 +126,10 @@ function CameraScanner(props: DocumentScannerViewProps) {
       }),
     [],
   )
-  useRefocus(state, refocus, async (x, y) => {
+  // Not on iOS, where a request also holds the exposure for 5 s (below), and nobody has seen an autofocus
+  // that needs it.
+  const onHold = refocus === true && Platform.OS === 'android'
+  useRefocus(state, refocus, onHold, async (x, y) => {
     if (!controller?.device.supportsFocusMetering) return
     const point = previewView.current?.createMeteringPoint(x, y)
     // Focus only: metering the exposure on white paper would darken the image. `locked` is what starts a

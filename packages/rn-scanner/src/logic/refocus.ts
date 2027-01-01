@@ -2,8 +2,9 @@
 // that it is focused and stay there while nothing in the scene moves: the page is found and held
 // still, but never sharp enough to capture (seen on a Galaxy A07, tools/benchmark/README.md,
 // "Captures"). Other scanners focus where the user taps (FairScan, CameraPreview.kt) or on the
-// center before every photo (MakeACopy, CameraFragment.java `captureImage`); asking only when the
-// measured sharpness stays low is this library's own rule.
+// center before every photo (MakeACopy, CameraFragment.java `captureImage`). Asking when the measured
+// sharpness stays low is this library's own rule, and so is asking before every photo while the user
+// already holds still for it, so that the scan takes no time of its own.
 
 import type { Guidance } from './guidance'
 
@@ -29,22 +30,28 @@ export interface Refocus {
 /**
  * Creates the rule: true once the page has been `blurred` for 1.5 s without moving, then every 4 s
  * while it stays so. Blur of a page that moves is not the lens's fault and does not count.
+ *
+ * @param onHold Also true, once for each page that comes into view, as soon as nothing but blur is wrong
+ *               with it: the scan then runs while the countdown does (`AutoCapture.update`, `held`).
  */
-export function createRefocus(): Refocus {
+export function createRefocus(onHold = false): Refocus {
   let since: number | null = null
   let askedMs = Number.NEGATIVE_INFINITY
+  /** The page in view has been focused on. */
+  let met = false
   return {
     update(failing, tMs) {
+      if (failing.includes('no-document')) met = false
       const still = !failing.includes('moving') && !failing.includes('hold-still')
-      if (!still || !failing.includes('blurred')) {
-        since = null
-        return false
-      }
-      since ??= tMs
-      return tMs - since >= BLURRED_MS && tMs - askedMs >= RETRY_MS
+      if (still && failing.includes('blurred')) since ??= tMs
+      else since = null
+      const stuck = since !== null && tMs - since >= BLURRED_MS
+      const first = onHold && !met && failing.every((problem) => problem === 'blurred')
+      return (stuck || first) && tMs - askedMs >= RETRY_MS
     },
     asked(tMs) {
       askedMs = tMs
+      met = true
     },
   }
 }

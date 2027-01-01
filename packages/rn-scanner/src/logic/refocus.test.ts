@@ -3,8 +3,8 @@ import type { Guidance } from './guidance'
 import { createRefocus } from './refocus'
 
 /** The times, every 100 ms up to `endMs`, at which the rule asks for focus. */
-function asks(failingAt: (tMs: number) => Guidance[], endMs: number): number[] {
-  const refocus = createRefocus()
+function asks(failingAt: (tMs: number) => Guidance[], endMs: number, onHold = false): number[] {
+  const refocus = createRefocus(onHold)
   const times: number[] = []
   for (let t = 0; t <= endMs; t += 100) {
     if (!refocus.update(failingAt(t), t)) continue
@@ -47,4 +47,23 @@ test('a request that could not be made does not start the 4 s', () => {
   refocus.asked(1600)
   expect(refocus.update(['blurred'], 5500)).toBe(false)
   expect(refocus.update(['blurred'], 5600)).toBe(true)
+})
+
+test('with `onHold` each page is focused once, as soon as it is held, sharp or not', () => {
+  const view = (t: number): Guidance[] => {
+    if (t < 500 || (t >= 6000 && t < 7000)) return ['no-document']
+    if (t < 1000) return ['partial']
+    if (t < 1200) return ['moving']
+    return []
+  }
+  expect(asks(view, 10_000, true)).toEqual([1200, 7000])
+  expect(asks(() => ['blurred'], 1000, true)).toEqual([0])
+  expect(asks(() => ['too-dark'], 10_000, true)).toEqual([])
+})
+
+test('with `onHold` a page that stays blurred is still asked for again, never within 4 s', () => {
+  expect(asks(() => ['blurred'], 9000, true)).toEqual([0, 4000, 8000])
+  // A page that comes and goes does not keep the lens moving.
+  const flicker = (t: number): Guidance[] => (t % 1000 < 500 ? [] : ['no-document'])
+  expect(asks(flicker, 9000, true)).toEqual([0, 4000, 8000])
 })
