@@ -24,12 +24,19 @@ export const DEFAULT_SENSITIVITY = 0.7
  */
 const MIN_GRACE_MS = 500
 
+/**
+ * How long after the last blurred detection a page is captured, at the earliest, milliseconds. The page
+ * stops counting as blurred before the lens is there: on a budget phone the sharpness came to 95 % of its
+ * last value about 375 ms after the last blurred detection.
+ */
+const SHARP_AGAIN_MS = 400
+
 /** One tick's answer from {@link AutoCapture.update}. */
 export interface AutoCaptureResult {
   /** The state after this update. */
   readonly state: CaptureState
   /**
-   * 0..1: how far the countdown is (time spent `ready` / holdMs); 1 while `capturing`, 0
+   * 0..1: how far the countdown is (time the page was held / holdMs); 1 while `capturing`, 0
    * otherwise.
    */
   readonly progress: number
@@ -43,20 +50,24 @@ export interface AutoCaptureResult {
  */
 export interface AutoCapture {
   /**
-   * Feeds the current guidance at `tMs`. A countdown starts on a `ready` and counts only the time
-   * between consecutive `ready` updates; it fires, once, on the `ready` that brings that time to
-   * `holdMs`, and the state then stays `capturing` until {@link done}. Other guidance pauses the
-   * countdown (nothing is counted, nothing is lost) until it reaches the grace period (500 ms,
-   * longer with a slow detector) since the last `ready`, which cancels it (back to `locking`, or
-   * `searching` for `no-document`). A `ready` the grace period or more after the previous one,
-   * after a pause in the updates for instance, starts a new countdown.
+   * Feeds the current guidance at `tMs`. A countdown counts only the time between consecutive updates
+   * in which the page is `held`; it fires, once, on a `ready` when that time has reached `holdMs`, and the
+   * state then stays `capturing` until {@link done}. Any other update pauses the countdown (nothing is
+   * counted, nothing is lost) until it reaches the grace period (500 ms, longer with a slow detector)
+   * since the page was last held, which cancels it (back to `locking`, or `searching` for `no-document`).
+   * A page held again the grace period or more after the last time, after a pause in the updates for
+   * instance, starts a new countdown.
    *
    * `fresh` is false when the detector found nothing in this update and `primary` is the one of
    * the previous detection, repeated. The time still counts, but such an update never fires: the
    * capture waits for the next `ready` that comes from a detection (its progress is 1 until
    * then).
+   *
+   * `held` is true when the user does all that is asked of them: on a `ready`, its default, and also on a
+   * page that is only `blurred`, which is for the lens to put right. The time counts then, so nobody holds
+   * still twice, but the capture waits until 400 ms after the last of the blur.
    */
-  update(primary: Guidance, tMs: number, fresh?: boolean): AutoCaptureResult
+  update(primary: Guidance, tMs: number, fresh?: boolean, held?: boolean): AutoCaptureResult
   /** The current state, as the last update or call left it. */
   readonly state: CaptureState
   /**
@@ -102,10 +113,12 @@ export function createAutoCapture(): AutoCapture {
   const pace = createPace(MIN_GRACE_MS)
 
   let state: CaptureState = 'searching'
-  /** Milliseconds counted toward the hold: only time between consecutive `ready` updates. */
-  let readyMs = 0
-  let lastReady = 0
-  let lastWasReady = false
+  /** Milliseconds counted toward the hold: only time between consecutive updates with the page held. */
+  let heldMs = 0
+  let lastHeld = 0
+  let lastWasHeld = false
+  /** When the page was last blurred in this countdown; null when it has not been. */
+  let blurredAt: number | null = null
   /** Length of the cooldown, and its start: null until the first update after `done`. */
   let cooldownMs = 0
   let cooldownSince: number | null = null
@@ -120,7 +133,7 @@ export function createAutoCapture(): AutoCapture {
     get state() {
       return state
     },
-    update(primary, tMs, fresh = true) {
+    update(primary, tMs, fresh = true, held = primary === 'ready') {
       const graceMs = pace.observe(tMs)
       if (state === 'capturing') return result(1)
       if (state === 'paused') return result(0)
@@ -129,26 +142,29 @@ export function createAutoCapture(): AutoCapture {
         if (tMs - cooldownSince < cooldownMs) return result(0)
         state = 'searching'
       }
-      const recent = state === 'countdown' && tMs - lastReady < graceMs
-      if (primary !== 'ready') {
-        lastWasReady = false
-        if (recent) return result(Math.min(1, readyMs / holdMs))
+      const recent = state === 'countdown' && tMs - lastHeld < graceMs
+      if (!held) {
+        lastWasHeld = false
+        if (recent) return result(Math.min(1, heldMs / holdMs))
         state = primary === 'no-document' ? 'searching' : 'locking'
         return result(0)
       }
       if (!recent) {
         state = 'countdown'
-        readyMs = 0
-      } else if (lastWasReady) {
-        readyMs += tMs - lastReady
+        heldMs = 0
+        blurredAt = null
+      } else if (lastWasHeld) {
+        heldMs += tMs - lastHeld
       }
-      lastReady = tMs
-      lastWasReady = true
-      if (readyMs >= holdMs && fresh) {
+      lastHeld = tMs
+      lastWasHeld = true
+      if (primary !== 'ready') blurredAt = tMs
+      const sharp = blurredAt === null || tMs - blurredAt >= SHARP_AGAIN_MS
+      if (heldMs >= holdMs && fresh && sharp) {
         state = 'capturing'
         return result(1, true)
       }
-      return result(Math.min(1, readyMs / holdMs))
+      return result(Math.min(1, heldMs / holdMs))
     },
     done(rearmAfterMs, taken = true) {
       if (state !== 'capturing') return

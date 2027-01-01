@@ -307,7 +307,9 @@ export function createScanner(): Scanner {
       let fire = false
       let autoCapture = INITIAL_SCANNER_STATE.autoCapture
       if (enabled) {
-        const r = capture.update(next.guidance, tMs, fresh)
+        // Blur alone is the lens's: the user already holds the page right.
+        const held = next.quad !== null && next.failing.every((problem) => problem === 'blurred')
+        const r = capture.update(next.guidance, tMs, fresh, held)
         autoCapture = { state: r.state, progress: r.progress }
         fire = r.fire
       } else {

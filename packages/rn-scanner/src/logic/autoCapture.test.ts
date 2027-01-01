@@ -54,6 +54,26 @@ describe('createAutoCapture', () => {
     expect(firedAt).toBe(HOLD + 60)
   })
 
+  test('the time counts while only the lens is off, and the capture waits for it to settle', () => {
+    const machine = createAutoCapture()
+    machine.setSensitivity(1)
+    const fires: number[] = []
+    // Held from 0 on, blurred from 100 to 900: the hold of 600 ms is over before the page is sharp.
+    for (let t = 0; t <= 2000; t += 100) {
+      const blurred = t >= 100 && t <= 900
+      if (machine.update(blurred ? 'blurred' : 'ready', t, true, true).fire) fires.push(t)
+    }
+    expect(fires).toEqual([1300])
+  })
+
+  test('a page that never gets sharp is never captured', () => {
+    const machine = createAutoCapture()
+    for (let t = 0; t <= 10_000; t += 100) {
+      expect(machine.update('blurred', t, true, true).fire).toBe(false)
+    }
+    expect(machine.state).toBe('countdown')
+  })
+
   test('scattered ready updates among other problems never fire', () => {
     // 30 Hz, glare on every update but one every 450 ms: each gap is within the grace period, so the
     // countdown stays alive, but no time between two ready updates is ever counted.
