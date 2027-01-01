@@ -38,8 +38,8 @@ export interface HeldImage {
   holder: Worker | null
 }
 
-/** The worker's script as an object URL, once per page. */
-let workerUrl: Promise<string> | null = null
+/** The worker's scripts as object URLs, by the address each came from: kept for the whole page. */
+const workerUrls = new Map<string, Promise<string>>()
 
 /**
  * Downloads the worker's script from `url` (a prebuilt file, see scripts/build-worker.ts), so the app's bundler
@@ -50,14 +50,17 @@ let workerUrl: Promise<string> | null = null
  * @throws (rejects) when it cannot be had; the next call tries again.
  */
 function workerScript(url: string): Promise<string> {
-  workerUrl ??= download(url)
+  const kept = workerUrls.get(url)
+  if (kept) return kept
+  const script = download(url)
     .then((response) => response.text())
     .then((code) => URL.createObjectURL(new Blob([code], { type: 'text/javascript' })))
     .catch((e) => {
-      workerUrl = null
+      workerUrls.delete(url)
       throw e
     })
-  return workerUrl
+  workerUrls.set(url, script)
+  return script
 }
 
 /**

@@ -5,8 +5,7 @@ All notable changes to this project are listed here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Versions before 1.0 may change the API
 in a minor version.
 
-The packages are not published to npm: install them from this repository at a release tag (README,
-"Install").
+The packages are on npm since 0.2.0.
 
 ## [Unreleased]
 

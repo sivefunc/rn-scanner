@@ -53,11 +53,16 @@ changing it.
 - Stacked PRs merge bottom-up with merge commits (not squash or rebase, which would duplicate the
   lower commits in the PRs above). Merged branches are deleted, so the next PR retargets to `main`.
 - A release: bump the version in `packages/rn-scanner/package.json` and
-  `packages/rn-scanner/cpp/core/include/rnscanner/version.hpp` (the same number), add its section to
-  `CHANGELOG.md`, run the 30-minute soak on a budget Android phone (`tools/benchmark/README.md`, "Device
-  speed and memory") with the release's code, merge, then tag `v<version>` on `main`. The tag starts
-  CI's `android` and `ios` jobs; the GitHub release, with the changelog section, is created only when
-  both pass. Nothing is published to npm yet (the packages are `private`).
+  `packages/rn-scanner/cpp/core/include/rnscanner/version.hpp` (the same number), turn `CHANGELOG.md`'s
+  Unreleased section into its own, run the 30-minute soak on a budget Android phone
+  (`tools/benchmark/README.md`, "Device speed and memory") with the release's code, merge, then tag
+  `v<version>` on `main`. The tag runs every CI job; when all pass, `release` publishes to npm and creates
+  the GitHub release. A candidate (`0.2.0-rc.1`) goes the same way without the soak, as npm's `next`, and
+  its notes are the Unreleased section.
+- npm takes the packages only from that job (trusted publishing): there is no token. A package new to npm is
+  published once by hand by the maintainer, as a candidate, then `npm trust github <package> --file ci.yml --repo
+sivefunc/rn-scanner --allow-publish`; CI has to publish it within two days of that, or npm forgets it. A
+  published version cannot be replaced: fix it with the next one.
 - `.coderabbit.yaml` holds the review rules per path; keep it in sync with this file.
 - Docs move with the code: the last task of every plan, and any PR that adds a command, a package
   or a workflow rule, updates `README.md` (what works, layout, commands) and this file.
@@ -86,6 +91,7 @@ them on the PR. Its `js`, `cpp` and `wasm` jobs run `fmt:check` and the rows bel
 | `bun run wasm:build` / `wasm:test`          | Core with Emscripten 7.0.5 (same version as CI); C++ suite and wrapper tests on it                                                                                                                                                                                                                                 |
 | `bun run web:build`                         | The web detector's worker, a script per build of ONNX Runtime (`wasm/worker*.js.txt`); needs `wasm:build` first                                                                                                                                                                                                    |
 | `bun run lib:build`                         | Compiles `packages/rn-scanner` for npm: `lib/` and the types of each platform. The repository itself runs on the sources, through `paths` in the tsconfig files                                                                                                                                                    |
+| `bun run pack` / `consumer`                 | The two packages for npm in `dist/`, with their contents checked (`publint`, `attw` and `scripts/pack.ts`); then installed with npm in a copy of `tests/consumer`: strict type check and web build. Needs `wasm:build`                                                                                             |
 | `bun run web:check [--webgpu] <browser>...` | The built worker in real browsers, headless; a second visit has the server of the model and WebAssembly files stopped (the page is still served). CI runs it on Chromium 92, Chrome and Firefox, and on Chrome with `--webgpu`. After a change to the worker or to ONNX Runtime, run both on a computer with a GPU |
 | `bun run model:fetch <model package>`       | Download the model from the manifest's `url`, check its sha256 (`bun run fetch` in a package does it)                                                                                                                                                                                                              |
 | `bun run model:check <model package>`       | Whether a model package is ready for a PR: manifest, sha256, shapes, smoke and empty-scene checks                                                                                                                                                                                                                  |

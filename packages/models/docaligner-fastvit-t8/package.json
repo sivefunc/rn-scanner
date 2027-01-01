@@ -1,14 +1,26 @@
 {
   "name": "rn-scanner-model-docaligner-fastvit-t8",
-  "version": "2.0.0",
-  "private": true,
+  "version": "2.0.0-rc.1",
   "description": "DocAligner FastViT-T8 document corner model (ONNX) and its manifest, for rn-scanner.",
   "license": "(MIT AND Apache-2.0)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sivefunc/rn-scanner.git",
+    "directory": "packages/models/docaligner-fastvit-t8"
+  },
+  "homepage": "https://github.com/sivefunc/rn-scanner#models",
+  "keywords": [
+    "rn-scanner",
+    "document-detection",
+    "onnx",
+    "docaligner"
+  ],
   "type": "module",
   "files": [
     "manifest.json",
     "fastvit_t8_h_e_bifpn_256_fp16_weights.onnx",
     "LICENSE",
+    "LICENSE-MIT",
     "NOTICE",
     "README.md"
   ],
@@ -19,5 +31,8 @@
   "scripts": {
     "fetch": "bun ../../../tools/benchmark/src/fetch.ts .",
     "prepack": "bun ../../../tools/benchmark/src/fetch.ts ."
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

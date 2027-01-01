@@ -19,6 +19,8 @@
     "web:build": "bun packages/rn-scanner/scripts/build-worker.ts",
     "lib:build": "bun packages/rn-scanner/scripts/build-lib.ts",
     "web:check": "bun packages/rn-scanner/scripts/check-browser.ts",
+    "pack": "bun scripts/pack.ts",
+    "consumer": "bun scripts/consumer.ts",
     "wasm:test": "bun packages/rn-scanner/wasm/core_tests.js && REQUIRE_WASM=1 bun test packages/rn-scanner/src/web",
     "bench": "bun tools/benchmark/src/run.ts",
     "bench:fetch": "bun tools/benchmark/src/run.ts --fetch",
@@ -27,6 +29,8 @@
     "providers:report": "bun tools/benchmark/src/providers.ts"
   },
   "devDependencies": {
-    "@types/bun": "1.5.0"
+    "@arethetypeswrong/cli": "0.18.6",
+    "@types/bun": "1.5.0",
+    "publint": "0.3.25"
   }
 }

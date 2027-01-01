@@ -11,7 +11,8 @@ TEST_CASE("filePath: a URI gives its path, decoded") {
   // iOS after an over-the-air update.
   CHECK(filePath("file:///var/mobile/Library/Application%20Support/.expo-internal/a.onnx") ==
         "/var/mobile/Library/Application Support/.expo-internal/a.onnx");
-  CHECK(filePath("file:///a/Andr%C3%A9/m.onnx") == "/a/Andr\xC3\xA9/m.onnx");
+  CHECK(filePath("file:///a/canci%C3%B3n/m.onnx") == "/a/canci\xC3\xB3n/m.onnx");
+  CHECK(filePath("file://localhost/data/model.onnx") == "/data/model.onnx");
 }
 
 TEST_CASE("filePath: a plain path is not touched, nor is a % that escapes nothing") {
