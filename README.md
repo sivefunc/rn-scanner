@@ -405,8 +405,9 @@ opens offline has its scanner too, after one visit with the scanner open. Checke
 with the server stopped.
 
 The browser drops those copies when its cache fills up with other sites. An app with a service worker can
-keep them for good: answer the requests for these files from Cache Storage, and delete them there when
-their URL changes. Chrome keeps the compiled code then too.
+keep them longer: answer the requests for these files from Cache Storage, and delete them there when
+their URL changes. Chrome keeps the compiled code then too. The browser may still clear them when the
+device runs out of space, unless it grants the app `navigator.storage.persist()`.
 
 ### The photo on the web
 
