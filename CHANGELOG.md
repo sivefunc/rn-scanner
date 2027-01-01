@@ -42,6 +42,11 @@ The packages are not published to npm: install them from this repository at a re
   that uses what they have: 14.8 MB instead of 29.5 without WebGPU, 17.9 MB with WebGPU and JavaScript Promise
   Integration (Chrome 137, Firefox 153, Safari 27 and later). `WebFiles` has two new required URLs, `ortWasmCpu` and
   `ortWasmJspi` (README, "The first download, and offline").
+- **An automatic capture no longer waits for the focus first and for the hold after it.** The time a page is
+  held still counts while only the lens is off, and on Android the camera is asked to focus on each page as
+  soon as it is held, not after 1.5 s of blur. On a phone whose autofocus settles wrong as the camera opens, a
+  page was there after 3.0 s instead of 5.7; with an autofocus that works nothing changes. `refocus: 'blurred'`
+  asks only when a page stays blurred.
 - On the web a second model (`fallback`) is loaded after the first, not beside it.
 - **The web detector loads without a connection** from the copies the browser keeps, also once they are stale.
 - **The web's live search and captures are quicker.** Pixels are read through the GPU, frames are looked at

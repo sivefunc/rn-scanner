@@ -307,7 +307,7 @@ export function createScanner(): Scanner {
       let fire = false
       let autoCapture = INITIAL_SCANNER_STATE.autoCapture
       if (enabled) {
-        const r = capture.update(next.guidance, tMs, fresh)
+        const r = capture.update(next.guidance, tMs, fresh, next.failing)
         autoCapture = { state: r.state, progress: r.progress }
         fire = r.fire
       } else {

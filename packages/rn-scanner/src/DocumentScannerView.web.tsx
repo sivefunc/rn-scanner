@@ -70,7 +70,7 @@ async function applyTorch(track: MediaStreamTrack, on: boolean): Promise<void> {
 
 /**
  * Plays the camera in `video` while `active`, asking for frames of `width` x `height`, and gives the size
- * they have once known. With `refocus` it focuses again as the camera opens. The torch
+ * they have once known. With `refocus` true it focuses again as the camera opens. The torch
  * stays as asked for when the camera restarts, as on iOS and Android. Failures (no permission, no
  * camera, an insecure page, no torch, a camera that goes away) go to `onError`.
  */
@@ -78,7 +78,7 @@ function useCameraStream(
   video: HTMLVideoElement | null,
   active: boolean,
   { width, height }: Size,
-  refocus: boolean,
+  refocus: ScannerViewProps<WebImage>['refocus'],
   onError: (error: Error) => void,
 ) {
   const [preview, setPreview] = useState<Size | undefined>(undefined)
@@ -129,7 +129,7 @@ function useCameraStream(
           // Now and then Chrome's autofocus settles wrong as the camera opens, and stays there: on a budget
           // phone after 7 of 13 openings in one stretch, and after none of 39 later. The page may then be
           // too blurred to be found, and `useRefocus` needs one.
-          if (t && latestRefocus.current) focusAgain(t).catch(() => {})
+          if (t && latestRefocus.current === true) focusAgain(t).catch(() => {})
           video.srcObject = s
           video.play().catch(() => {})
         },
@@ -200,7 +200,7 @@ function CameraScanner(props: ModelViewProps) {
   )
   // The whole picture: a point of the browser's camera also moves its exposure, and white paper would
   // darken the image.
-  useRefocus(state, refocus, focus)
+  useRefocus(state, refocus, false, focus)
 
   return (
     <View style={[containerStyle, style]} onLayout={onLayout}>

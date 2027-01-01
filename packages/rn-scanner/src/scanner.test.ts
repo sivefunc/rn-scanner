@@ -166,6 +166,18 @@ describe('createScanner', () => {
       ).toBe('ready')
     })
 
+    test('the lens going off while the page is held does not start the hold again', () => {
+      const scanner = createScanner()
+      const fires: number[] = []
+      for (let t = 0; t <= 3000; t += 200) {
+        // Out of focus from 400 to 1400 ms, as a camera that focuses wrong, and is asked, just after it opens.
+        const photo = { brightness: 0.6, glare: 0, sharpness: t >= 400 && t <= 1400 ? 20 : 500 }
+        if (scanner.push(result(t, true, { photo })).fire) fires.push(t)
+      }
+      // 400 ms after the last blur: the 1020 ms of hold were over by then.
+      expect(fires).toEqual([1800])
+    })
+
     test('a page with less on it is only blurred for some seconds, or not after an empty view', () => {
       expect(
         after([

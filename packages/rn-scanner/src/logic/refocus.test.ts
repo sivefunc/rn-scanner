@@ -3,11 +3,11 @@ import type { Guidance } from './guidance'
 import { createRefocus } from './refocus'
 
 /** The times, every 100 ms up to `endMs`, at which the rule asks for focus. */
-function asks(failingAt: (tMs: number) => Guidance[], endMs: number): number[] {
+function asks(failingAt: (tMs: number) => Guidance[], endMs: number, onHold = false): number[] {
   const refocus = createRefocus()
   const times: number[] = []
   for (let t = 0; t <= endMs; t += 100) {
-    if (!refocus.update(failingAt(t), t)) continue
+    if (!refocus.update(failingAt(t), t, onHold)) continue
     refocus.asked(t)
     times.push(t)
   }
@@ -47,4 +47,33 @@ test('a request that could not be made does not start the 4 s', () => {
   refocus.asked(1600)
   expect(refocus.update(['blurred'], 5500)).toBe(false)
   expect(refocus.update(['blurred'], 5600)).toBe(true)
+})
+
+test('with `onHold` each page is focused once, as soon as it is held, sharp or not', () => {
+  const view = (t: number): Guidance[] => {
+    if (t < 500 || (t >= 6000 && t < 7000)) return ['no-document']
+    if (t < 1000) return ['partial']
+    if (t < 1200) return ['moving']
+    return []
+  }
+  expect(asks(view, 10_000, true)).toEqual([1200, 7000])
+  expect(asks(() => ['blurred'], 1000, true)).toEqual([0])
+  expect(asks(() => ['too-dark'], 10_000, true)).toEqual([])
+})
+
+test('with `onHold` a page that stays blurred is still asked for again, never within 4 s', () => {
+  expect(asks(() => ['blurred'], 9000, true)).toEqual([0, 4000, 8000])
+  // A page that comes and goes does not keep the lens moving.
+  const flicker = (t: number): Guidance[] => (t % 1000 < 500 ? [] : ['no-document'])
+  expect(asks(flicker, 9000, true)).toEqual([0, 4000, 8000])
+})
+
+test('`onHold` turned on later keeps what was asked before', () => {
+  const refocus = createRefocus()
+  expect(refocus.update(['blurred'], 0)).toBe(false)
+  expect(refocus.update(['blurred'], 1500)).toBe(true)
+  refocus.asked(1500)
+  expect(refocus.update([], 6000, true)).toBe(false)
+  refocus.update(['no-document'], 6100, true)
+  expect(refocus.update([], 6200, true)).toBe(true)
 })
