@@ -160,9 +160,7 @@ function useCameraStream(
     [updateTorch],
   )
 
-  const focus = useCallback(async () => {
-    if (track.current) await focusAgain(track.current)
-  }, [])
+  const focus = useCallback(async () => (track.current ? focusAgain(track.current) : false), [])
 
   return { preview, setTorch, focus }
 }

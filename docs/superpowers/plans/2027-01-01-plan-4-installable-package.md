@@ -233,14 +233,14 @@ expect(filePath('/data/100%25/a.onnx')).toBe('/data/100%25/a.onnx') // a path, n
 
 ### Task 5: Release 0.2.0 on npm
 
-**Files:** both packages' `package.json` (`private` goes, `publishConfig.access` is `public`),
+**Files:** the package's `package.json` (`private` goes, `publishConfig.access` is `public`),
 `packages/rn-scanner/cpp/core/include/rnscanner/version.hpp`, `CHANGELOG.md`, `README.md`, `AGENTS.md`
 ("A release"), `.github/workflows/ci.yml`, `tools/benchmark/results/device/`
 
 - [ ] **Step 1:** Version `0.2.0-rc.1`, PR, merge, tag. CI's `android` and `ios` jobs pass on the tag with the
       packed files.
 - [ ] **Step 2:** The maintainer signs in to npm on this computer once (`npm login`, in the browser, with two
-      factors), and `npm publish --tag next` sends the two packages CI packed for that tag.
+      factors), and `npm publish --tag next` sends the package CI packed for that tag.
 - [ ] **Step 3:** `npm trust github rn-scanner --file ci.yml --repo sivefunc/rn-scanner --allow-publish`. npm forgets it if
       CI does not publish within two days: a tag `v0.2.0-rc.2` right after it. Then, in the package's settings,
       publishing with tokens not allowed.
@@ -251,11 +251,11 @@ expect(filePath('/data/100%25/a.onnx')).toBe('/data/100%25/a.onnx') // a path, n
 - [ ] **Step 6:** Version 0.2.0 in both places; the changelog's Unreleased section becomes 0.2.0, with the
       breaking changes and the lines to copy. Merge, tag `v0.2.0`.
 - [ ] **Step 7:** CI's `release` job, on a tag `v*` and after every other job passes, publishes the
-      packages whose version npm does not have yet (`latest`, or `next` for a candidate) with provenance, and
-      creates the GitHub release with the changelog section and the `.tgz` files. The default model's release
+      package if npm does not have its version yet (`latest`, or `next` for a candidate) with provenance, and
+      creates the GitHub release with the changelog section and the `.tgz` file. The default model's release
       gets its LICENSE and NOTICE.
 - [ ] **Step 8:** In an empty folder: `npm install rn-scanner`, `npm audit signatures`. Expected: the
-      signature and the provenance of both packages verified.
+      signature and the provenance of the package verified.
 
 ---
 

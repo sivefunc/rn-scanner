@@ -3,6 +3,7 @@
 import { report } from './diagnostics'
 import { measureQuadIn, visibleRegion } from './logic'
 import { createScanLog } from './logic/summary'
+import { resultError } from './resultError'
 import { subscribeToResults } from './resultListeners'
 import type { Scanner, ScannerInput, ScannerOptions, ScannerState } from './scanner'
 import type { Rect } from './types'
@@ -38,7 +39,8 @@ const regions = new WeakMap<object, Rect>()
  * has one visible region, the last one set: brightness, and what a model with `crop:
  * 'visible-preview'` sees, follow that one.
  *
- * Stopping it reports how the scan went (`scan-ended`, diagnostics.ts).
+ * Stopping it reports how the scan went (`scan-ended`, diagnostics.ts), once the capture still running has ended, so
+ * that it counts. Each detector a scanner looks through has a report of its own.
  */
 export function connectScanner(
   scanner: Scanner,
@@ -47,6 +49,11 @@ export function connectScanner(
   setState: (state: ScannerState) => void,
 ): () => void {
   const log = createScanLog(performance.now())
+  let capturing = false
+  let stoppedMs: number | null = null
+  const reportEnd = () => {
+    if (stoppedMs !== null && !capturing) report({ type: 'scan-ended', ...log.summary(stoppedMs) })
+  }
   const stop = subscribeToResults(detector, (result) => {
     // The part of the frame the preview shows, so a page cut off by its edge is `partial`. It
     // follows the view and the frame size, which only the first result tells.
@@ -71,7 +78,10 @@ export function connectScanner(
     const { state: next, fire, ticket } = scanner.push(measured, options())
     setState(next)
     const { guidance, autoCapture } = next
-    log.update(result, { guidance, capture: autoCapture.state }, performance.now())
+    // Waiting for the model is not looking at frames.
+    if (result.error === undefined || resultError(result)) {
+      log.update(result, { guidance, capture: autoCapture.state }, performance.now())
+    }
     if (!fire) return
     let outcome: Promise<unknown>
     try {
@@ -79,19 +89,21 @@ export function connectScanner(
     } catch (e) {
       outcome = Promise.reject(e)
     }
+    capturing = true
+    const ended = (taken: boolean) => {
+      capturing = false
+      log.captured(taken)
+      setState(scanner.done(ticket, taken))
+      reportEnd()
+    }
     outcome.then(
-      () => {
-        log.captured(true)
-        setState(scanner.done(ticket, true))
-      },
-      () => {
-        log.captured(false)
-        setState(scanner.done(ticket, false))
-      },
+      () => ended(true),
+      () => ended(false),
     )
   })
   return () => {
     stop()
-    report({ type: 'scan-ended', ...log.summary(performance.now()) })
+    stoppedMs = performance.now()
+    reportEnd()
   }
 }

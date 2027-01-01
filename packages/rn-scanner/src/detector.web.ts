@@ -9,7 +9,7 @@ import {
   type WebFiles,
 } from './detectorModel'
 import type { LoadedFile } from './diagnostics'
-import { ScannerError, scannerError } from './errors'
+import { messageOf, ScannerError, scannerError } from './errors'
 import { type LoadDetails, loadNames, observeLoad } from './loading'
 import type { ModelManifest } from './manifest'
 import { NOT_LOADED, RELEASED, WORKER_FAILED } from './resultError'
@@ -23,7 +23,7 @@ import type {
   Rect,
   WarpedImage,
 } from './types'
-import { download, downloaded } from './web/download'
+import { connectionLost, download, downloaded } from './web/download'
 import { failure } from './web/engine'
 import { type OrtBuild, pickOrtBuild } from './web/ortBuild.web'
 import { absoluteUrls } from './web/urls'
@@ -56,7 +56,11 @@ function workerScript(url: string): Promise<string> {
   const kept = workerUrls.get(url)
   if (kept) return kept
   const script = download(url)
-    .then((response) => response.text())
+    .then((response) =>
+      response.text().catch((e) => {
+        throw connectionLost(url, e)
+      }),
+    )
     .then((code) => URL.createObjectURL(new Blob([code], { type: 'text/javascript' })))
     .catch((e) => {
       workerUrls.delete(url)
@@ -360,7 +364,12 @@ export class WebDocumentDetector {
   }
 
   private startWorker(script: string): Worker {
-    const worker = new Worker(script, { type: 'module' })
+    let worker: Worker
+    try {
+      worker = new Worker(script, { type: 'module' })
+    } catch (e) {
+      throw new ScannerError('worker-failed', `${WORKER_FAILED}: ${messageOf(e)}`, e)
+    }
     worker.onmessage = (event: MessageEvent<WorkerMessage>) => this.receive(event.data)
     // The worker catches the errors of its requests, so this is a failure of the worker itself
     // (its script did not load or start), after which it cannot run anything: it is dropped, and

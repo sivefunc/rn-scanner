@@ -85,7 +85,7 @@ export interface AppleVisionDetectorProps {
   /** Ignored: allowed so an app can switch `provider` without changing the other props. */
   readonly manifest?: ModelManifest
   /** Ignored, as `manifest`. */
-  readonly modelPath?: string
+  readonly modelPath?: string | null | undefined
   /** Ignored, as `manifest`. */
   readonly fallback?: FallbackModel
   /** Ignored, as `manifest`. */

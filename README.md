@@ -339,7 +339,7 @@ export function MyWebScanner({ modelPath, stream }: { modelPath: string; stream:
   const [view, setView] = useState({ width: 0, height: 0 })
   const { state } = useDocumentScanner(detector, { view: { ...view, mode: 'cover' } })
   const [track] = stream.getVideoTracks()
-  useRefocus(state, async () => track && focusAgain(track))
+  useRefocus(state, async () => (track ? focusAgain(track) : false))
   const video = useCallback(
     (v: HTMLVideoElement | null) => {
       if (!v) return
@@ -411,7 +411,9 @@ addDiagnosticsListener((event) => {
 Events have no image, no corner and nothing of what the page says. A failure has a `code` that stays the same between
 versions (`ScannerErrorCode`), for example `model-missing`, `model-open`, `download-refused`, `worker-failed`,
 `capture-photo` or `camera-denied`. The errors the library throws and hands to `onError` are `ScannerError`s with the
-same code, and `useDocumentDetector` returns it as `errorCode`.
+same code, and `useDocumentDetector` returns it as `errorCode`. One exception: for a manifest that is not valid,
+`loadDetector` throws a `ManifestError`, which has the `field` and no code; the event and `errorCode` say
+`manifest-invalid`.
 
 ### Where the time goes
 

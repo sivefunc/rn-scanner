@@ -17,6 +17,10 @@ export function downloaded(file: LoadedFile['file'], url: string): LoadedFile | 
   return { file, ms: Math.round(entry.duration), networkBytes: told ? entry.transferSize : null }
 }
 
+/** The error of a request without an answer, or whose file stopped half way. */
+export const connectionLost = (url: string, e: unknown): ScannerError =>
+  new ScannerError('download-failed', `cannot fetch ${url}: ${messageOf(e)}`, e)
+
 /**
  * Fetches `url` as the page would. Without a connection, the copy the browser keeps from an earlier visit
  * counts, however old: an app that opens offline then has its scanner too, as on iOS and Android.
@@ -36,8 +40,8 @@ export async function download(
 ): Promise<Response> {
   const response = await fetch(url, init).catch((e) => {
     if (init.signal?.aborted) throw e
-    return fetch(url, { ...init, cache: 'force-cache' }).catch(() => {
-      throw new ScannerError('download-failed', `cannot fetch ${url}: ${messageOf(e)}`, e)
+    return fetch(url, { ...init, cache: 'force-cache' }).catch((again) => {
+      throw init.signal?.aborted ? again : connectionLost(url, e)
     })
   })
   if (!response.ok) {
@@ -50,4 +54,12 @@ export async function download(
     )
   }
   return response
+}
+
+/** The bytes of `url`. @throws as `download`, also when the connection is lost half way. */
+export async function downloadBytes(url: string, signal: AbortSignal): Promise<ArrayBuffer> {
+  const response = await download(url, { signal })
+  return response.arrayBuffer().catch((e) => {
+    throw signal.aborted ? e : connectionLost(url, e)
+  })
 }

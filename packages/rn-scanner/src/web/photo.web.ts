@@ -134,8 +134,9 @@ export async function photoBeyond(
     if (pixels(image) > pixels(frame)) {
       return { image, photoMs: taken - started, decodeMs: performance.now() - taken }
     }
+    const { width, height } = image // A closed image has no size.
     image.close()
-    skipped(`the photo is no larger than the video frame: ${image.width}x${image.height}`)
+    skipped(`the photo is no larger than the video frame: ${width}x${height}`)
   } catch (e) {
     skipped(messageOf(e))
   }

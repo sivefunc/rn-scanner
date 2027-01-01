@@ -139,13 +139,15 @@ function CameraScanner(props: DocumentScannerViewProps) {
   // that needs it.
   const onHold = refocus === true && Platform.OS === 'android'
   const focusAt = async (x: number, y: number) => {
-    if (!controller?.device.supportsFocusMetering) return
+    if (!controller?.device.supportsFocusMetering) return false
     const point = previewView.current?.createMeteringPoint(x, y)
     // Focus only: metering the exposure on white paper would darken the image. `locked` is what starts a
     // scan on Android: with the default, CameraX 1.7 moves the focus area and leaves the lens where it is
     // (`FocusMeteringControl.kt`, a locking mode without AF). The camera goes back to its continuous
     // autofocus 5 s later (VisionCamera's `autoResetAfter`); on iOS the exposure is held for those 5 s too.
-    if (point) await controller.focusTo(point, { modes: ['AF'], adaptiveness: 'locked' })
+    if (!point) return false
+    await controller.focusTo(point, { modes: ['AF'], adaptiveness: 'locked' })
+    return true
   }
   useRefocus(state, focusAt, { enabled: refocus !== false, onHold })
 

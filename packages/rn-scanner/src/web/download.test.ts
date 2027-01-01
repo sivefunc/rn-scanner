@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { afterAll, afterEach, expect, spyOn, test } from 'bun:test'
-import { download } from './download'
+import { download, downloadBytes } from './download'
 
 const { signal } = new AbortController()
 const offline = new TypeError('Failed to fetch')
@@ -42,6 +42,26 @@ test('a download that was stopped is not started again', async () => {
   }) as unknown as typeof fetch)
   await expect(download('https://x.test/m.onnx', { signal: stop.signal })).rejects.toThrow()
   expect(caches()).toEqual([undefined])
+})
+
+test('one that was stopped while looking in the cache is stopped, not failed', async () => {
+  const stop = new AbortController()
+  fetching.mockRejectedValueOnce(offline).mockImplementationOnce((async () => {
+    stop.abort()
+    throw stop.signal.reason
+  }) as unknown as typeof fetch)
+  await expect(download('https://x.test/m.onnx', { signal: stop.signal })).rejects.toMatchObject({
+    name: 'AbortError',
+  })
+})
+
+test('a connection lost half way is a failed download', async () => {
+  const half = new ReadableStream({ start: (c) => c.error(new TypeError('connection lost')) })
+  fetching.mockResolvedValue(new Response(half))
+  await expect(downloadBytes('https://x.test/m.onnx', signal)).rejects.toMatchObject({
+    code: 'download-failed',
+    message: 'cannot fetch https://x.test/m.onnx: connection lost',
+  })
 })
 
 test('a web page in place of a file is an error that names the file', async () => {
