@@ -121,8 +121,6 @@ export class WebDocumentDetector {
     { resolve: (value: unknown) => void; reject: (error: Error) => void }
   >()
   private onResult: ((result: FrameResult) => void) | null = null
-  /** Counts the calls of `release`: one while `configure` waits for `hasWebGPU` ends that `configure`. */
-  private releases = 0
   private visible: Rect = WHOLE
 
   /**
@@ -161,25 +159,22 @@ export class WebDocumentDetector {
     // The worker's `blob:` URL is no base for relative URLs: resolve them against the page here.
     const base = globalThis.location.href
     const { modelUrl, files: all } = absoluteUrls(modelPath, files, base)
-    // One answer for the whole page: the calls stay in order, and a worker never gets the other build's file.
-    const { releases } = this
-    const gpu = await hasWebGPU()
-    if (this.releases !== releases) throw new Error(RELEASED)
-    this.worker ??= this.startWorker(gpu ? workerSource : cpuWorkerSource)
-    const value = (await this.request(
-      {
-        type: 'configure',
-        id: 0,
-        model,
-        modelUrl,
-        files: { coreWasm: all.coreWasm, ortWasm: gpu ? all.ortWasm : all.ortWasmCpu },
-        fallback: fallback && {
-          ...fallback,
-          modelPath: new URL(fallback.modelPath, base).href,
-        },
-      },
-      [],
-    )) as Configured
+    const second = fallback && { ...fallback, modelPath: new URL(fallback.modelPath, base).href }
+    const id = this.nextId++
+    const reply = new Promise<unknown>((resolve, reject) => {
+      this.pending.set(id, { resolve, reject })
+    })
+    // One answer for the whole page: the calls stay in order, and a worker never gets the other build's
+    // file. Raced with the reply, which a `release` rejects: the browser may be slow to answer.
+    const gpu = await Promise.race([hasWebGPU(), reply])
+    // Not when released since the browser answered: `reply` has rejected then.
+    if (this.pending.has(id)) {
+      this.worker ??= this.startWorker(gpu ? workerSource : cpuWorkerSource)
+      const files = { coreWasm: all.coreWasm, ortWasm: gpu ? all.ortWasm : all.ortWasmCpu }
+      const request = { type: 'configure', id, model, modelUrl, files, fallback: second } as const
+      this.worker.postMessage(request satisfies WorkerRequest)
+    }
+    const value = (await reply) as Configured
     // The worker replaces its model only for the newest configure and rejects the others, so a
     // reply that resolves is the model the worker now runs.
     this.coreVersion = value.coreVersion
@@ -327,7 +322,6 @@ export class WebDocumentDetector {
    * an error). `configure` may be called again afterwards.
    */
   release(): void {
-    this.releases++
     this.worker?.terminate()
     this.worker = null
     this.configured = false

@@ -124,15 +124,22 @@ describe('WebDocumentDetector.configure', () => {
 })
 
 describe('the ONNX Runtime build', () => {
-  /** The script and the file of a page's first worker, where `navigator.gpu` is `gpu`. */
-  const build = async (page: string, gpu: unknown) => {
+  type Module = typeof import('./detector.web')
+  type Detector = ReturnType<Module['createDocumentDetector']>
+  /** Runs `f` with a detector of another page, `page`, where `navigator.gpu` is `gpu`. */
+  const onPage = async <T>(page: string, gpu: unknown, f: (d: Detector) => Promise<T>) => {
     Object.defineProperty(navigator, 'gpu', { value: gpu, configurable: true })
     try {
-      // Another module instance: a page asks once.
-      const { createDocumentDetector } = (await import(
-        `./detector.web?${page}`
-      )) as typeof import('./detector.web')
-      const d = createDocumentDetector()
+      // Another module instance: a page asks the browser once.
+      const module = (await import(`./detector.web?${page}`)) as Module
+      return await f(module.createDocumentDetector())
+    } finally {
+      Reflect.deleteProperty(navigator, 'gpu')
+    }
+  }
+  /** The script and the file of the first worker of a page. */
+  const build = (page: string, gpu: unknown) =>
+    onPage(page, gpu, async (d) => {
       const configured = d.configure(MODEL, 'a.onnx', FILES)
       await settle()
       const request = worker().sent[0]
@@ -141,10 +148,7 @@ describe('the ONNX Runtime build', () => {
       d.release()
       await expect(configured).rejects.toThrow('released')
       return [script, request.files.ortWasm]
-    } finally {
-      Reflect.deleteProperty(navigator, 'gpu')
-    }
-  }
+    })
 
   test('with WebGPU only where the browser gives an adapter', async () => {
     const without = ['without WebGPU', 'https://example.test/cpu.wasm']
@@ -159,13 +163,21 @@ describe('the ONNX Runtime build', () => {
     ])
   })
 
-  test('a release before the browser answers starts no worker', async () => {
-    const d = await detector()
+  test('a release before the browser answers rejects at once, and no worker starts', async () => {
     latestWorker = null
-    const configured = d.configure(MODEL, 'a.onnx', FILES)
-    d.release()
-    await expect(configured).rejects.toThrow('released')
-    expect(latestWorker).toBeNull()
+    // Of a browser that never answers, and of one that answers as the detector is released.
+    for (const [page, adapter] of [
+      ['silent', new Promise(() => {})],
+      ['late', Promise.resolve(null)],
+    ] as const) {
+      await onPage(page, { requestAdapter: () => adapter }, async (d) => {
+        const configured = d.configure(MODEL, 'a.onnx', FILES)
+        d.release()
+        await expect(configured).rejects.toThrow('released')
+        await settle()
+        expect(latestWorker).toBeNull()
+      })
+    }
   })
 })
 
