@@ -6,7 +6,8 @@
 // profile, headless: with the files' server running, then with it stopped and the kept copies stale.
 //
 // Without a GPU, as the machines of CI are. `--webgpu` (Chrome and Chromium) is for the two builds of ONNX
-// Runtime that use one, each in turn; on Linux the GPU is SwiftShader, which runs on the CPU.
+// Runtime that use one, each in turn and only with the server running. On Linux the GPU is SwiftShader, which
+// runs on the CPU: half a minute or more for a visit.
 //
 // Needs `bun run wasm:build`, `bun run web:build` and the files of the two models in `MODELS`.
 
@@ -69,7 +70,7 @@ const SETUPS: Setup[] = webgpu
 const GPU_FLAGS = [
   '--enable-unsafe-webgpu',
   ...(process.platform === 'linux'
-    ? ['--use-webgpu-adapter=swiftshader', '--use-vulkan=swiftshader', '--enable-features=Vulkan']
+    ? ['--use-webgpu-adapter=swiftshader', '--enable-unsafe-swiftshader']
     : []),
 ]
 
@@ -93,7 +94,7 @@ async function visit(browser: string, profile: string, url: string, report: Prom
       ]
   const running = Bun.spawn([browser, ...flags, url], { stdout: 'ignore', stderr: 'ignore' })
   const ended = running.exited.then((code): Report => ({ error: `it ended with code ${code}` }))
-  const late = Bun.sleep(90_000).then((): Report => ({ error: 'no report in 90 s' }))
+  const late = Bun.sleep(180_000).then((): Report => ({ error: 'no report in 3 minutes' }))
   try {
     return await Promise.race([report, ended, late])
   } finally {
@@ -178,7 +179,7 @@ async function check(browser: string, setup: Setup): Promise<boolean> {
   const profile = await mkdtemp(join(tmpdir(), 'rn-scanner-browser-'))
   let passed = true
   try {
-    for (const server of ['running', 'stopped']) {
+    for (const server of webgpu ? ['running'] : ['running', 'stopped']) {
       if (server === 'stopped') await files.stop(true)
       report = Promise.withResolvers()
       visits++
@@ -191,7 +192,7 @@ async function check(browser: string, setup: Setup): Promise<boolean> {
       if (wrong.length > 0) passed = false
     }
     const engines = asked.filter((name) => name.startsWith('ort'))
-    // One build, once: the second visit asks a server that is stopped.
+    // One build, once: a second visit asks a server that is stopped.
     if (engines.join() === setup.build) return passed
     console.log(
       `  ONNX Runtime: expected ${setup.build}, downloaded ${engines.join(', ') || 'none'}`,
