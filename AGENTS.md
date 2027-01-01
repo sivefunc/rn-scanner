@@ -53,10 +53,10 @@ changing it.
 - Stacked PRs merge bottom-up with merge commits (not squash or rebase, which would duplicate the
   lower commits in the PRs above). Merged branches are deleted, so the next PR retargets to `main`.
 - A release: bump the version in `packages/rn-scanner/package.json` and
-  `packages/rn-scanner/cpp/core/include/rnscanner/version.hpp` (the same number), add its section to `CHANGELOG.md`, run
-  the 30-minute soak on a budget Android phone (`tools/benchmark/README.md`, "Device speed and
-  memory") with the release's code, merge, then tag `v<version>` on `main`. The tag starts CI's
-  `android` and `ios` jobs; the GitHub release, with the changelog section, is created only when
+  `packages/rn-scanner/cpp/core/include/rnscanner/version.hpp` (the same number), add its section to
+  `CHANGELOG.md`, run the 30-minute soak on a budget Android phone (`tools/benchmark/README.md`, "Device
+  speed and memory") with the release's code, merge, then tag `v<version>` on `main`. The tag starts
+  CI's `android` and `ios` jobs; the GitHub release, with the changelog section, is created only when
   both pass. Nothing is published to npm yet (the packages are `private`).
 - `.coderabbit.yaml` holds the review rules per path; keep it in sync with this file.
 - Docs move with the code: the last task of every plan, and any PR that adds a command, a package
@@ -116,9 +116,9 @@ Gotchas:
 - `bun fmt` runs a package.json script named `fmt` if one exists; the scripts pass `--no-script`.
 - Local build directories (`build/`, `build-wasm/`, `build-native/`) are git-ignored, but `bun fmt --check` with no
   path also scans them when they exist; check your own files or delete those directories.
-- The parity reference tensors in `packages/rn-scanner/src/web/fixtures/` come from the native
-  build (`packages/rn-scanner/cpp/core/tools/parity_fixture.cpp`); regenerate them only when preprocessing changes on
-  purpose (see that folder's README).
+- The parity reference tensors in `packages/rn-scanner/src/web/fixtures/` come from the native build
+  (`packages/rn-scanner/cpp/core/tools/parity_fixture.cpp`); regenerate them only when preprocessing
+  changes on purpose (see that folder's README).
 - The web example and the browser load the worker from one of `wasm/worker-source*.js`, the one with the
   build of ONNX Runtime the browser can use (one script cannot hold several: each of its threads would
   start them all): after changing anything under `packages/rn-scanner/src/web/` that the worker imports, run `bun run web:build`

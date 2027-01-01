@@ -48,7 +48,7 @@ jobs:
       - run: cmake --build build-native
       - run: ctest --test-dir build-native --output-on-failure
       - run: >-
-          find cpp packages/rn-scanner/cpp packages/rn-scanner/android/src packages/rn-scanner/ios -name '*.hpp' -o -name '*.cpp' -o -name '*.mm'
+          find packages/rn-scanner/cpp packages/rn-scanner/android/src packages/rn-scanner/ios -name '*.hpp' -o -name '*.cpp' -o -name '*.mm'
           | xargs clang-format-18 --dry-run -Werror
   # The native module's host tests on macOS, where they include the Apple Vision runner
   # (ios/visionRunner.mm) on the real framework; `cpp` runs the others with sanitizers.
