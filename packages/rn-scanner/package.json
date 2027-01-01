@@ -28,7 +28,6 @@
     "android/src",
     "RnScanner.podspec",
     "ios/onnxruntime.rb",
-    "ios/core",
     "ios/HybridAppleVisionDetector.hpp",
     "ios/HybridAppleVisionDetector.cpp",
     "ios/visionRunner.hpp",

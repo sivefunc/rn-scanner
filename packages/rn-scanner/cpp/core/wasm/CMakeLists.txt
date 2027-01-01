@@ -1,6 +1,6 @@
 # The core compiled to WebAssembly with Emscripten, plus the doctest suite compiled the same way.
 #
-#   emcmake cmake -S cpp/core/wasm -B build-wasm -G Ninja && cmake --build build-wasm
+#   emcmake cmake -S packages/rn-scanner/cpp/core/wasm -B build-wasm -G Ninja && cmake --build build-wasm
 #
 # Writes packages/rn-scanner/wasm/core.{js,wasm} (the module loaded by src/web/core.ts) and
 # packages/rn-scanner/wasm/core_tests.{js,wasm} (run with `bun packages/rn-scanner/wasm/core_tests.js`).
@@ -22,7 +22,7 @@ set(RNSCANNER_BUILD_TESTS ON CACHE BOOL "" FORCE)
 set(RNSCANNER_WERROR ON CACHE BOOL "" FORCE)
 add_subdirectory(.. core)
 
-set(RNSCANNER_WASM_OUT ${CMAKE_CURRENT_SOURCE_DIR}/../../../packages/rn-scanner/wasm)
+set(RNSCANNER_WASM_OUT ${CMAKE_CURRENT_SOURCE_DIR}/../../../wasm)
 
 # Browsers only (a page or a worker): with `node` in the list Emscripten adds a branch that imports
 # `node:module`, which bundlers for the web cannot resolve. Bun and Node load it too when the caller

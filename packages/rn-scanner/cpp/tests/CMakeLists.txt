@@ -7,7 +7,7 @@ project(rnscanner_native_tests LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-add_subdirectory(../../../../cpp/core "${CMAKE_CURRENT_BINARY_DIR}/rnscanner_core")
+add_subdirectory(../core "${CMAKE_CURRENT_BINARY_DIR}/rnscanner_core")
 
 # Same test framework and version as the core's tests (cpp/core/CMakeLists.txt).
 include(FetchContent)
@@ -23,7 +23,7 @@ FetchContent_MakeAvailable(doctest)
 
 add_executable(
   rnscanner_native_tests
-  ../../../../cpp/core/tests/main.cpp frameAdapter_test.cpp visionQuad_test.cpp lifecycle_test.cpp
+  ../core/tests/main.cpp frameAdapter_test.cpp visionQuad_test.cpp lifecycle_test.cpp
   fallbackPolicy_test.cpp
   ../frameAdapter.cpp ../visionQuad.cpp ../FrameMailbox.cpp)
 target_include_directories(rnscanner_native_tests PRIVATE ..)
@@ -41,7 +41,7 @@ add_test(NAME rnscanner_native_tests COMMAND rnscanner_native_tests)
 # image). Objective-C++ with ARC, as CocoaPods compiles it.
 if(APPLE)
   enable_language(OBJCXX)
-  add_executable(rnscanner_vision_tests ../../../../cpp/core/tests/main.cpp visionRunner_test.mm
+  add_executable(rnscanner_vision_tests ../core/tests/main.cpp visionRunner_test.mm
                                         ../../ios/visionRunner.mm ../visionQuad.cpp)
   target_include_directories(rnscanner_vision_tests PRIVATE .. ../../ios)
   target_include_directories(rnscanner_vision_tests SYSTEM PRIVATE ${doctest_SOURCE_DIR})

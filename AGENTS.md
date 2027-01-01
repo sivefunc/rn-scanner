@@ -53,7 +53,7 @@ changing it.
 - Stacked PRs merge bottom-up with merge commits (not squash or rebase, which would duplicate the
   lower commits in the PRs above). Merged branches are deleted, so the next PR retargets to `main`.
 - A release: bump the version in `packages/rn-scanner/package.json` and
-  `cpp/core/include/rnscanner/version.hpp` (the same number), add its section to `CHANGELOG.md`, run
+  `packages/rn-scanner/cpp/core/include/rnscanner/version.hpp` (the same number), add its section to `CHANGELOG.md`, run
   the 30-minute soak on a budget Android phone (`tools/benchmark/README.md`, "Device speed and
   memory") with the release's code, merge, then tag `v<version>` on `main`. The tag starts CI's
   `android` and `ios` jobs; the GitHub release, with the changelog section, is created only when
@@ -117,7 +117,7 @@ Gotchas:
 - Local build directories (`build/`, `build-wasm/`, `build-native/`) are git-ignored, but `bun fmt --check` with no
   path also scans them when they exist; check your own files or delete those directories.
 - The parity reference tensors in `packages/rn-scanner/src/web/fixtures/` come from the native
-  build (`cpp/core/tools/parity_fixture.cpp`); regenerate them only when preprocessing changes on
+  build (`packages/rn-scanner/cpp/core/tools/parity_fixture.cpp`); regenerate them only when preprocessing changes on
   purpose (see that folder's README).
 - The web example and the browser load the worker from one of `wasm/worker-source*.js`, the one with the
   build of ONNX Runtime the browser can use (one script cannot hold several: each of its threads would
@@ -171,8 +171,7 @@ Gotchas:
   `pod install` in `ios/` and `xcodebuild` (see CI's `ios` job). `pod install` reads
   `RnScanner.podspec`, which downloads ONNX Runtime from NuGet once into
   `~/Library/Caches/rn-scanner` (or `$RNSCANNER_CACHE_DIR`) and extracts it into
-  `packages/rn-scanner/ios/onnxruntime/` (git-ignored). The module's C++ core comes in through the
-  one-line wrappers in `packages/rn-scanner/ios/core/`: a new core source file needs a wrapper.
+  `packages/rn-scanner/ios/onnxruntime/` (git-ignored).
 - macOS file systems ignore case, and CocoaPods links the pod's headers under `RnScanner/`. A core
   header whose name matches one of the module's headers (for example the generated
   `Photometrics.hpp`) is shadowed by it on iOS: `<rnscanner/photometrics.hpp>` resolved to the Nitro

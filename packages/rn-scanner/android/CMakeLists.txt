@@ -6,12 +6,8 @@ project(RnScanner LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# The C++ core (cpp/core of this repository), built from source as a static library. In an app
-# this directory is reached through a node_modules symlink, so `..` climbs from its real path
-# (CMake shortens `..` by text, before resolving symlinks).
-file(REAL_PATH "${CMAKE_CURRENT_SOURCE_DIR}" RNSCANNER_ANDROID_DIR)
-add_subdirectory("${RNSCANNER_ANDROID_DIR}/../../../cpp/core"
-                 "${CMAKE_CURRENT_BINARY_DIR}/rnscanner_core")
+# The C++ core (cpp/core of this package), built from source as a static library.
+add_subdirectory(../cpp/core "${CMAKE_CURRENT_BINARY_DIR}/rnscanner_core")
 set_target_properties(rnscanner_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 add_library(RnScanner SHARED src/main/cpp/cpp-adapter.cpp ../cpp/HybridDocumentDetector.cpp

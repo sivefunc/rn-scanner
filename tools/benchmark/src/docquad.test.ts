@@ -2,7 +2,7 @@
 // scripts/convert: the converted model, its letterbox manifest and the heatmap decoder together
 // give the page's corners in the right place and order. A missing Sigmoid or swapped channels in
 // the converter would still give a quad, only a wrong one. A pixel-centre error moves corners by far
-// less than the bound here: cpp/core/tests/decode_test.cpp pins that convention. Needs
+// less than the bound here: packages/rn-scanner/cpp/core/tests/decode_test.cpp pins that convention. Needs
 // `bun run wasm:build` and the model file (`bun run model:fetch packages/models/makeacopy-docquad`);
 // skipped without them, unless REQUIRE_MODEL is set (as in CI).
 
