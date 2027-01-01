@@ -146,6 +146,8 @@ jobs:
       - run: bun run wasm:build
       - run: bun run pack
       - run: bun run consumer
+      # As the release does it, without sending anything: it must not fail for the first time on a tag.
+      - run: scripts/publish.sh --dry-run
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages
@@ -260,15 +262,7 @@ jobs:
       - name: Publish to npm the version, unless it has it
         run: |
           ls "dist/rn-scanner-${GITHUB_REF_NAME#v}.tgz"
-          for file in dist/*.tgz; do
-            package=$(tar -xzOf "$file" package/package.json | jq -r '"\(.name)@\(.version)"')
-            if npm view "$package" version > /dev/null 2>&1; then
-              echo "$package is on npm already"
-              continue
-            fi
-            case "${package##*@}" in *-*) tag=next ;; *) tag=latest ;; esac
-            npm publish "$file" --tag "$tag"
-          done
+          scripts/publish.sh
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}

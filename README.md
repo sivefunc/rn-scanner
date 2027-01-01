@@ -311,6 +311,10 @@ export function MyScanner({ modelPath, onPage }: { modelPath: string; onPage: (p
 
 - The camera must use `orientationSource="interface"`, so frames are upright relative to the
   screen.
+- Both hooks re-render the component that calls them at every detection, about five times a second on a
+  budget phone. Keep them in a small component of their own, apart from what is expensive to draw. In an app
+  with a Skia overlay on the same screen, every detection drew it again and the graphics memory of a Galaxy
+  A07 grew by about 6 MB a second, to over 400 MB; with the hooks apart it stayed at 25 MB.
 - When the preview stream's aspect differs from the frames' (the frames are 4:3), pass its size
   as `view.preview`, or `viewQuad` is offset; `DocumentScannerView` reads it from its own preview
   output.
