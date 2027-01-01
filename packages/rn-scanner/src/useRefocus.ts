@@ -22,11 +22,12 @@ export interface RefocusOptions {
  * @param state   The state of `useDocumentScanner`, which needs its `view` option.
  * @param focusAt Makes the camera focus at a point of the view, in its pixels. On the web,
  *                `() => focusAgain(track)` (`rn-scanner/web`). When it fails, or finds nothing, nothing
- *                changes: it is asked again.
+ *                changes: it is asked again. It resolves to false when it could not ask the camera, which is
+ *                then not reported as a refocus.
  */
 export function useRefocus(
   { failing, viewQuad }: ScannerState,
-  focusAt: (x: number, y: number) => Promise<void>,
+  focusAt: (x: number, y: number) => Promise<unknown>,
   { enabled = true, onHold = false }: RefocusOptions = {},
 ): void {
   const rule = useMemo(createRefocus, [])
@@ -43,7 +44,7 @@ export function useRefocus(
     const x = viewQuad.reduce((sum, p) => sum + p.x, 0) / 4
     const y = viewQuad.reduce((sum, p) => sum + p.y, 0) / 4
     latestFocusAt.current(x, y).then(
-      () => report({ type: 'refocus' }),
+      (asked) => asked !== false && report({ type: 'refocus' }),
       (e: unknown) => report({ type: 'refocus', message: messageOf(e) }),
     )
   }, [rule, failing, viewQuad, enabled, onHold])

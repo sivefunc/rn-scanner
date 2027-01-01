@@ -1,7 +1,7 @@
 // The first download, before the camera opens.
 
 import type { FallbackModel, WebFiles } from '../detectorModel'
-import { download } from './download'
+import { connectionLost, download } from './download'
 import { pickOrtBuild } from './ortBuild.web'
 import { absoluteUrls } from './urls'
 
@@ -35,7 +35,9 @@ export async function preloadDetector(options: PreloadOptions): Promise<void> {
     urls.map(async (url) => {
       const { body } = await download(url, { priority: 'low', ...(signal ? { signal } : {}) })
       // To its end, and thrown away: the browser keeps only what was downloaded whole.
-      await body?.pipeTo(new WritableStream())
+      await body?.pipeTo(new WritableStream()).catch((e) => {
+        throw signal?.aborted ? e : connectionLost(url, e)
+      })
     }),
   )
 }

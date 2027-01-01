@@ -8,6 +8,8 @@ import {
 } from './scanner'
 import type { Quad, Rect } from './types'
 import { connectScanner, type ResultSource } from './connectScanner'
+import { addDiagnosticsListener, type DiagnosticEvent } from './diagnostics'
+import { NOT_LOADED } from './resultError'
 
 const PAGE: Quad = [
   { x: 0.2, y: 0.2 },
@@ -152,6 +154,38 @@ describe('connectScanner', () => {
       await settle()
       expect(state.autoCapture.state).toBe(expected)
     }
+  })
+
+  test('the report waits for the capture that is running, and does not count the wait for the model', async () => {
+    const reports: DiagnosticEvent[] = []
+    const remove = addDiagnosticsListener((event) => {
+      if (event.type === 'scan-ended') reports.push(event)
+    })
+    let finish = () => {}
+    let calls = 0
+    const options: ScannerOptions = {
+      onCapture: () => {
+        calls++
+        return new Promise<void>((r) => {
+          finish = r
+        })
+      },
+    }
+    const d = fakeDetector()
+    const stop = connectScanner(
+      createScanner(),
+      d.detector,
+      () => options,
+      () => {},
+    )
+    d.emit({ ...result(0), found: false, quad: null, error: NOT_LOADED })
+    untilFired(d.emit, () => calls, 33)
+    stop()
+    expect(reports).toEqual([])
+    finish()
+    await settle()
+    remove()
+    expect(reports).toMatchObject([{ captures: 1, failures: 0 }])
   })
 
   // A view that shows the middle 52 % of the frame's width, so PAGE (x 0.2 to 0.8) does not fit in it.

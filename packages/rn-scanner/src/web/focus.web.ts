@@ -12,11 +12,12 @@ const HOLD_MS = 100
  * Not `focusMode: 'single-shot'`: Chrome on Android accepts it and starts no search
  * (`VideoCaptureCamera2.java` sets no AF trigger), so the lens stays where it is.
  *
+ * @returns Whether the camera was asked.
  * @throws (rejects) when the camera refuses one of the two, or the track has ended.
  */
-export async function focusAgain(track: MediaStreamTrack, holdMs = HOLD_MS): Promise<void> {
+export async function focusAgain(track: MediaStreamTrack, holdMs = HOLD_MS): Promise<boolean> {
   const { focusMode = [] } = (track.getCapabilities?.() ?? {}) as { focusMode?: readonly string[] }
-  if (!focusMode.includes('manual') || !focusMode.includes('continuous')) return
+  if (!focusMode.includes('manual') || !focusMode.includes('continuous')) return false
   const ask = (mode: string) =>
     track.applyConstraints({ advanced: [{ focusMode: mode } as MediaTrackConstraintSet] })
   try {
@@ -26,4 +27,5 @@ export async function focusAgain(track: MediaStreamTrack, holdMs = HOLD_MS): Pro
     // Whatever happened, the lens must not stay held.
     await ask('continuous')
   }
+  return true
 }

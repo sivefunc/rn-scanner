@@ -14,7 +14,7 @@ import { coded, messageOf, scannerError, withCode } from '../errors'
 import { NOT_LOADED } from '../resultError'
 import type { DetectorModel, FrameResult } from '../types'
 import { instantiateCore, type YuvPixels } from './core'
-import { download, downloaded } from './download'
+import { downloadBytes, downloaded } from './download'
 import {
   checkModelShapes,
   createEngine,
@@ -166,10 +166,6 @@ function inTurn<T>(f: () => Promise<T>): Promise<T> {
   return run
 }
 
-async function fetchBytes(url: string, signal: AbortSignal): Promise<ArrayBuffer> {
-  return (await download(url, { signal })).arrayBuffer()
-}
-
 /**
  * Threads for ONNX Runtime's WebAssembly: the `wanted` ones where the browser allows them, else one.
  * They share memory, which needs a cross-origin isolated page (two response headers, see the README),
@@ -229,10 +225,10 @@ function downloadAll({ modelUrl, files, fallback }: ConfigureRequest, signal: Ab
   // URL here), and a download that fails can be tried again with another `configure`.
   return Promise.all([
     ortModule ?? compileWasm(files.ortWasm, signal),
-    fetchBytes(files.coreWasm, signal),
-    fetchBytes(modelUrl, signal),
+    downloadBytes(files.coreWasm, signal),
+    downloadBytes(modelUrl, signal),
     // The second model is fetched and loaded only when a fallback is set: it costs its memory.
-    fallback ? fetchBytes(fallback.modelPath, signal) : null,
+    fallback ? downloadBytes(fallback.modelPath, signal) : null,
   ])
 }
 

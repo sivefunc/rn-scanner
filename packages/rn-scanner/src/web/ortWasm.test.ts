@@ -27,8 +27,12 @@ test('compiles the file whatever MIME type the server gives it, streaming when i
   }
 })
 
-test('a file that is not there says so', async () => {
+test('a file that is not there, or is not WebAssembly, says so', async () => {
   await expect(compiled(EMPTY, 'text/html', 404)).rejects.toThrow('HTTP 404')
+  const other = new Uint8Array([1, 2, 3, 4])
+  for (const type of ['application/wasm', 'application/octet-stream']) {
+    await expect(compiled(other, type)).rejects.toMatchObject({ code: 'wasm-failed' })
+  }
 })
 
 test('only the instantiation without bytes gets the module, and only once', async () => {

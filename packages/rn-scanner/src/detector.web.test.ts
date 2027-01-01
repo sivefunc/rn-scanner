@@ -87,6 +87,24 @@ async function detector() {
 }
 
 describe('WebDocumentDetector.configure', () => {
+  test('a worker the browser does not let start is the worker, not the model', async () => {
+    const d = await detector()
+    Object.assign(globalThis, {
+      Worker: class {
+        constructor() {
+          throw new DOMException('blocked by the policy', 'SecurityError')
+        }
+      },
+    })
+    try {
+      await expect(d.configure(MODEL, 'a.onnx', FILES)).rejects.toMatchObject({
+        code: 'worker-failed',
+      })
+    } finally {
+      Object.assign(globalThis, { Worker: FakeWorker })
+    }
+  })
+
   test('a failed configure keeps the model loaded before, which runs meanwhile', async () => {
     const d = await detector()
     const first = d.configure(MODEL, 'a.onnx', FILES)

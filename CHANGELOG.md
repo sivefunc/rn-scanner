@@ -5,7 +5,7 @@ All notable changes to this project are listed here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Versions before 1.0 may change the API
 in a minor version.
 
-The packages are on npm since 0.2.0.
+On npm since 0.2.0.
 
 ## [Unreleased]
 
@@ -21,6 +21,9 @@ The packages are on npm since 0.2.0.
 - **Benchmark:** the device run times the way from the camera to the screen and the CPU time of every
   thread, the capture run every step of a capture, and `profile.ts` the default model operator by
   operator on the phone.
+- **`npx rn-scanner model [name]`:** downloads a model into the app, checks its sha256 and puts its license next to it.
+  The library has the manifest of every model (`rn-scanner/models/<name>`), so there is one package to install and an app
+  carries only the model it uses.
 - **Diagnostics: `addDiagnosticsListener`.** One listener hears what loads and on what it runs, what fails and why, and
   how each scan and capture went, for the app's own logs and error tracking (README, "When something fails"). What
   failed has a code (`ScannerErrorCode`), also in the errors thrown (`ScannerError`) and as `errorCode` of
@@ -36,8 +39,9 @@ The packages are on npm since 0.2.0.
 
 ### Changed
 
-- **The packages contain compiled JavaScript and type declarations**, and say in `exports` what is public. Imports
+- **The package contains compiled JavaScript and type declarations**, and says in `exports` what is public. Imports
   such as `rn-scanner/src/...` no longer work.
+- **`modelPath` may be null or undefined** while the app does not have the file yet: the detector waits for it.
 - **`modelPath` also takes a `file://` URI** on iOS and Android, as expo-asset gives it. Its path is decoded: after an
   over-the-air update on iOS it contains `Application%20Support`, and an app that only removed `file://` had no
   detector then.

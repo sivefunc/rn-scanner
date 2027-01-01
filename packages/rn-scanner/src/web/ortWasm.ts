@@ -2,8 +2,8 @@
 // keep the compiled code for the next visit, and handed to ONNX Runtime, which takes only bytes or a URL.
 
 import type { Env } from 'onnxruntime-web'
-import { coded } from '../errors'
-import { download } from './download'
+import { scannerError } from '../errors'
+import { connectionLost, download } from './download'
 
 /**
  * Compiles the WebAssembly file at `url`.
@@ -17,11 +17,15 @@ import { download } from './download'
 export async function compileWasm(url: string, signal: AbortSignal): Promise<WebAssembly.Module> {
   const response = await download(url, { signal })
   const type = response.headers.get('content-type')?.trim().toLowerCase()
-  return coded('wasm-failed', async () =>
-    type === 'application/wasm'
+  try {
+    return await (type === 'application/wasm'
       ? WebAssembly.compileStreaming(response)
-      : WebAssembly.compile(await response.arrayBuffer()),
-  )
+      : WebAssembly.compile(await response.arrayBuffer()))
+  } catch (e) {
+    if (signal.aborted) throw e
+    // A connection lost half way is the request's TypeError; a file that is not WebAssembly, a CompileError.
+    throw e instanceof TypeError ? connectionLost(url, e) : scannerError(e, 'wasm-failed')
+  }
 }
 
 /**

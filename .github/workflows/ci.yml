@@ -257,7 +257,7 @@ jobs:
         with:
           name: packages
           path: dist
-      - name: Publish to npm the versions it does not have
+      - name: Publish to npm the version, unless it has it
         run: |
           ls "dist/rn-scanner-${GITHUB_REF_NAME#v}.tgz"
           for file in dist/*.tgz; do

@@ -2,6 +2,7 @@
 import { Asset } from 'expo-asset'
 import { useCallback, useEffect, useState } from 'react'
 import { webFiles } from 'rn-scanner/expo'
+import manifest from 'rn-scanner/models/docaligner-fastvit-t8'
 import {
   focusAgain,
   type Guidance,
@@ -12,16 +13,13 @@ import {
   useRefocus,
 } from 'rn-scanner/web'
 
-const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
-const MODEL = Asset.fromModule(
-  require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp16_weights.onnx'),
-).uri
+const MODEL = Asset.fromModule(require('./assets/models/docaligner-fastvit-t8.onnx')).uri
 
 const SAYS: Partial<Record<Guidance, string>> = { 'too-far': 'Move closer', ready: 'Hold still' }
 
 function MyWebScanner({ modelPath, stream }: { modelPath: string; stream: MediaStream }) {
   const { detector, frameOutput, error } = useDocumentDetector({
-    manifest: MANIFEST,
+    manifest,
     modelPath,
     web: webFiles,
   })

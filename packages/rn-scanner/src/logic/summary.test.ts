@@ -27,7 +27,7 @@ test('tells how a scan went, step by step', () => {
     countdownsLost: 1,
     captures: 1,
     capturesFailed: 0,
-    detectionMs: { p50: 100, p95: 100 },
+    detectionMs: { p50: 100, p95: 300 },
   })
 })
 

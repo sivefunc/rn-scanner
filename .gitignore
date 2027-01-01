@@ -13,6 +13,7 @@ packages/rn-scanner/wasm/*
 # What npm gets, compiled by `bun run lib:build`.
 packages/rn-scanner/lib/
 packages/rn-scanner/types/
+packages/rn-scanner/models/
 
 # Working notes of local agent tooling; never part of the repository.
 .superpowers/

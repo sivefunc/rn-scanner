@@ -23,7 +23,7 @@ export interface ScanSummary {
   /** Automatic captures taken, and those that failed. */
   readonly captures: number
   readonly capturesFailed: number
-  /** `DetectionTimings.totalMs`: the median, and the one 95 % were faster than. */
+  /** `DetectionTimings.totalMs`: the median, and the one 95 % did not pass. */
   readonly detectionMs: { readonly p50: number; readonly p95: number } | null
 }
 
@@ -98,7 +98,7 @@ export function createScanLog(startMs: number): ScanLog {
     },
     summary(nowMs) {
       const sorted = [...times].sort((a, b) => a - b)
-      const at = (share: number) => sorted[Math.floor(share * (sorted.length - 1))] ?? 0
+      const at = (share: number) => sorted[Math.ceil(share * sorted.length) - 1] ?? 0
       const ended = { ...guidanceMs }
       if (told) {
         ended[told.guidance] = Math.round((ended[told.guidance] ?? 0) + nowMs - told.sinceMs)

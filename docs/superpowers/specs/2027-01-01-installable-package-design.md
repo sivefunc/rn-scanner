@@ -28,8 +28,7 @@ A web app with its own camera screen (its own `<video>`, shutter and guide) also
 
 **Goals**
 
-- `npm install rn-scanner rn-scanner-model-docaligner-fastvit-t8` gives an app the scanner on iOS, Android
-  and the web.
+- `npm install rn-scanner` and `npx rn-scanner model` give an app the scanner on iOS, Android and the web.
 - CI installs what would be published in an app outside the repository, on every pull request.
 - Every published version can be traced to the commit and the CI run that made it.
 - On the web an app that never opens the camera downloads no worker script.
@@ -129,11 +128,14 @@ published by hand, `0.2.0-rc.1` under the tag `next`, which is also what the fir
 
 The GitHub release carries the changelog section and the same two `.tgz` files.
 
-**Which models.** The default one. The other three are published when somebody asks for one.
+**Which models.** All of them, as manifests. The first candidate had the default model in a package of its own; the
+maintainer asked for a better way on the same day. The library now has each model's manifest (link, sha256, license),
+and a command of the package downloads the file into the app and checks it, as `setup-skia-web` of React Native Skia
+does with its WebAssembly. One package to install, every model the same way, and no download while the app runs.
 
 **Licenses.** The package gets its `LICENSE` and `THIRD_PARTY_NOTICES` (ONNX Runtime Web inside the worker
-scripts, Emscripten's runtime inside them too). The model package gets the MIT text it declares and does not
-have. The release with the default model's file also gets its LICENSE and NOTICE (Apache-2.0, section 4).
+scripts, Emscripten's runtime inside them too). The command puts each model's license
+and notice next to its file (Apache-2.0, section 4).
 
 ## 4. Breaking changes
 
