@@ -35,7 +35,9 @@ async function run(): Promise<Report> {
     detector.setOnResult(resolve)
     if (!detector.enqueue(bitmap)) reject(new Error('the detector took no camera frame'))
   })
-  if (!still.quad) throw new Error(still.error ?? 'no page found')
+  // A detection that fails gives a result without corners, as a photo without a page does.
+  for (const { error } of [still, empty, frame]) if (error) throw new Error(error)
+  if (!still.quad) throw new Error('no page found')
   const { width, height, buffer } = await detector.warpImage(photo, still.quad, 'color')
   return {
     backend: detector.backend,

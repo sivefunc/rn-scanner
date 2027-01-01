@@ -142,15 +142,17 @@ async function check(browser: string): Promise<boolean> {
   const profile = await mkdtemp(join(tmpdir(), 'rn-scanner-browser-'))
   let passed = true
   try {
-    for (const connection of ['with a connection', 'without one']) {
-      if (connection === 'without one') await files.stop(true)
+    for (const server of ['running', 'stopped']) {
+      if (server === 'stopped') await files.stop(true)
       report = Promise.withResolvers()
       visits++
       const url = `http://localhost:${pages.port}/?visit=${visits}&files=${filesUrl}`
       const result = await visit(browser, profile, url, report.promise)
       const wrong = problems(result)
       const engine = 'error' in result ? '' : ` (${result.backend})`
-      console.log(`  ${connection}${engine}: ${wrong.length > 0 ? wrong.join('; ') : 'ok'}`)
+      console.log(
+        `  the files' server ${server}${engine}: ${wrong.length > 0 ? wrong.join('; ') : 'ok'}`,
+      )
       if (wrong.length > 0) passed = false
     }
     const engines = asked.filter((name) => name.startsWith('ort'))
