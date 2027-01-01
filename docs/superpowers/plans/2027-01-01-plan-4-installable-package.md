@@ -241,10 +241,9 @@ expect(filePath('/data/100%25/a.onnx')).toBe('/data/100%25/a.onnx') // a path, n
       packed files.
 - [ ] **Step 2:** The maintainer signs in to npm on this computer once (`npm login`, in the browser, with two
       factors), and `npm publish --tag next` sends the two packages CI packed for that tag.
-- [ ] **Step 3:** `npm trust github` for each package, for `ci.yml` of this repository. npm forgets it if CI does
-      not publish that package within two days. So right after it: a tag `v0.2.0-rc.2` with the model's package
-      at 2.0.0, which CI publishes as the stable version the README's install command takes. Then, in each
-      package's settings, publishing with tokens not allowed.
+- [ ] **Step 3:** `npm trust github rn-scanner --file ci.yml --repo sivefunc/rn-scanner --allow-publish`. npm forgets it if
+      CI does not publish within two days: a tag `v0.2.0-rc.2` right after it. Then, in the package's settings,
+      publishing with tokens not allowed.
 - [ ] **Step 4:** The candidate runs in the apps that wait for it. What they find is fixed here, with one more
       candidate per round, published by CI.
 - [ ] **Step 5:** The 30-minute run on the budget phone with this code, a page in view. Pass: `soak.passed` is

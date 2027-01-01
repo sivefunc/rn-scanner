@@ -59,10 +59,9 @@ changing it.
   `v<version>` on `main`. The tag runs every CI job; when all pass, `release` publishes to npm and creates
   the GitHub release. A candidate (`0.2.0-rc.1`) goes the same way without the soak, as npm's `next`, and
   its notes are the Unreleased section.
-- npm takes the packages only from that job (trusted publishing): there is no token. A package new to npm is
-  published once by hand by the maintainer, as a candidate, then `npm trust github <package> --file ci.yml --repo
-sivefunc/rn-scanner --allow-publish`; CI has to publish it within two days of that, or npm forgets it. A
-  published version cannot be replaced: fix it with the next one.
+- npm takes the package only from that job (trusted publishing, set up with `npm trust github`): there is no token.
+  A published version cannot be replaced: fix it with the next one. The models are not on npm: the package has their
+  manifests, and `npx rn-scanner model` downloads a file from its link and checks it.
 - `.coderabbit.yaml` holds the review rules per path; keep it in sync with this file.
 - Docs move with the code: the last task of every plan, and any PR that adds a command, a package
   or a workflow rule, updates `README.md` (what works, layout, commands) and this file.
@@ -90,8 +89,8 @@ them on the PR. Its `js`, `cpp` and `wasm` jobs run `fmt:check` and the rows bel
 | `bun run native:test`                       | Native module's platform-free C++, host build + doctest; on macOS also the Apple Vision runner                                                                                                                                                                                                                     |
 | `bun run wasm:build` / `wasm:test`          | Core with Emscripten 7.0.5 (same version as CI); C++ suite and wrapper tests on it                                                                                                                                                                                                                                 |
 | `bun run web:build`                         | The web detector's worker, a script per build of ONNX Runtime (`wasm/worker*.js.txt`); needs `wasm:build` first                                                                                                                                                                                                    |
-| `bun run lib:build`                         | Compiles `packages/rn-scanner` for npm: `lib/` and the types of each platform. The repository itself runs on the sources, through `paths` in the tsconfig files                                                                                                                                                    |
-| `bun run pack` / `consumer`                 | The two packages for npm in `dist/`, with their contents checked (`publint`, `attw` and `scripts/pack.ts`); then installed with npm in a copy of `tests/consumer`: strict type check and web build. Needs `wasm:build`                                                                                             |
+| `bun run lib:build`                         | Compiles `packages/rn-scanner` for npm: `lib/`, the types of each platform, and `models/` with the manifest of every model. The repository itself runs on the sources, through `paths` in the tsconfig files                                                                                                       |
+| `bun run pack` / `consumer`                 | The package for npm in `dist/`, with its contents checked (`publint`, `attw` and `scripts/pack.ts`); then installed with npm in a copy of `tests/consumer`, with the model from `npx rn-scanner model`: strict type check and web build. Needs `wasm:build`                                                        |
 | `bun run web:check [--webgpu] <browser>...` | The built worker in real browsers, headless; a second visit has the server of the model and WebAssembly files stopped (the page is still served). CI runs it on Chromium 92, Chrome and Firefox, and on Chrome with `--webgpu`. After a change to the worker or to ONNX Runtime, run both on a computer with a GPU |
 | `bun run model:fetch <model package>`       | Download the model from the manifest's `url`, check its sha256 (`bun run fetch` in a package does it)                                                                                                                                                                                                              |
 | `bun run model:check <model package>`       | Whether a model package is ready for a PR: manifest, sha256, shapes, smoke and empty-scene checks                                                                                                                                                                                                                  |

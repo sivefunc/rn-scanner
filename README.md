@@ -29,10 +29,13 @@ photo and compares its corners with the ones the web pipeline gives on desktop (
 ## Install
 
 ```sh
-npm install rn-scanner rn-scanner-model-docaligner-fastvit-t8
+npm install rn-scanner
+npx rn-scanner model # the default model, into assets/models
 ```
 
-The library and its default model, which is a package of its own; [Models](#models) has the others. It needs
+The second command downloads the model that finds the page (6.7 MB), checks its sha256 and puts it in the app's folder,
+with its license: commit it, or run the command in `postinstall`. The app bundles it, so nothing is downloaded from here
+while it runs. `npx rn-scanner models` lists the others, and [Models](#models) compares them. The library needs
 React Native's New Architecture, and an app with native code of its own: a development build in Expo, not
 Expo Go.
 
@@ -96,9 +99,9 @@ needs camera permission (VisionCamera's `useCameraPermission`).
 import { useAssets } from 'expo-asset'
 import { DocumentScannerView, type Page } from 'rn-scanner'
 import { webFiles } from 'rn-scanner/expo' // undefined on iOS and Android
+import manifest from 'rn-scanner/models/docaligner-fastvit-t8'
 
-const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
-const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp16_weights.onnx')
+const MODEL = require('./assets/models/docaligner-fastvit-t8.onnx')
 
 export function Scan({ onPage }: { onPage: (page: Page) => void }) {
   const [assets] = useAssets(MODEL)
@@ -107,7 +110,7 @@ export function Scan({ onPage }: { onPage: (page: Page) => void }) {
   return (
     <DocumentScannerView
       style={{ flex: 1 }}
-      manifest={MANIFEST}
+      manifest={manifest}
       modelPath={modelPath}
       web={webFiles}
       onCapture={onPage}
@@ -182,7 +185,7 @@ const fallback = useMemo(
   () => ({ manifest: FALLBACK_MANIFEST, modelPath: fallbackPath, afterMisses: 5 }),
   [fallbackPath],
 )
-return <DocumentScannerView manifest={MANIFEST} modelPath={modelPath} fallback={fallback} />
+return <DocumentScannerView manifest={manifest} modelPath={modelPath} fallback={fallback} />
 ```
 
 The same `fallback` goes in the options of `useDocumentDetector` and `loadDetector` (type
@@ -264,12 +267,11 @@ import {
   useDocumentDetector,
   useDocumentScanner,
 } from 'rn-scanner'
-
-const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
+import manifest from 'rn-scanner/models/docaligner-fastvit-t8'
 
 export function MyScanner({ modelPath, onPage }: { modelPath: string; onPage: (p: Page) => void }) {
   const { detector, frameOutput, result, error } = useDocumentDetector({
-    manifest: MANIFEST,
+    manifest,
     modelPath,
   })
   const photoOutput = usePhotoOutput({ targetResolution: photoResolution('document') })
@@ -281,7 +283,7 @@ export function MyScanner({ modelPath, onPage }: { modelPath: string; onPage: (p
     // rejection (the capture failed) re-arms it instead, so the page is tried again.
     onCapture: () => {
       const live = state.quad && result ? { quad: state.quad, frame: result.frame } : null
-      const detectorId = `${MANIFEST.id}@${MANIFEST.version}`
+      const detectorId = `${manifest.id}@${manifest.version}`
       return capturePage(photoOutput, detector, { filter: 'color', detectorId, live }).then(
         onPage,
         (e: Error) => {
@@ -327,12 +329,11 @@ code with the web's types, and only in web files:
 import { useCallback, useState } from 'react'
 import { webFiles } from 'rn-scanner/expo'
 import { focusAgain, useDocumentDetector, useDocumentScanner, useRefocus } from 'rn-scanner/web'
-
-const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
+import manifest from 'rn-scanner/models/docaligner-fastvit-t8'
 
 export function MyWebScanner({ modelPath, stream }: { modelPath: string; stream: MediaStream }) {
   const { detector, frameOutput, error } = useDocumentDetector({
-    manifest: MANIFEST,
+    manifest,
     modelPath,
     web: webFiles,
   })
@@ -363,11 +364,10 @@ export function MyWebScanner({ modelPath, stream }: { modelPath: string; stream:
 ```ts
 import { Images } from 'react-native-nitro-image'
 import { loadDetector } from 'rn-scanner'
-
-const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
+import manifest from 'rn-scanner/models/docaligner-fastvit-t8'
 
 export async function findPage(modelPath: string, photoPath: string) {
-  const detector = await loadDetector(MANIFEST, modelPath)
+  const detector = await loadDetector(manifest, modelPath)
   try {
     const image = await Images.loadFromFileAsync(photoPath)
     const result = await detector.detectImage(image)
@@ -565,15 +565,16 @@ how the page treats other sites, so try the whole app with them:
 
 ## Models
 
-A model is a package with its manifest; the `.onnx` file is downloaded from the manifest's `url` and
-checked by sha256. The detector takes any of them, and every one runs the same way on iOS, Android
-and the web. [docs/PROVIDERS.md](docs/PROVIDERS.md) compares them: accuracy on 1,000 public pictures
+The library has the manifest of each model: its link, sha256 and license, and what it takes and gives.
+`npx rn-scanner model <name>` downloads the file into the app (`--to <folder>`, default `assets/models`), and
+`import manifest from 'rn-scanner/models/<name>'` is its manifest. The detector takes any of them, also one of your own
+with a manifest like these, and every one runs the same way on iOS, Android and the web. [docs/PROVIDERS.md](docs/PROVIDERS.md) compares them: accuracy on 1,000 public pictures
 (`bun run bench`), on SmartDoc 2015 and
 synthetic scenes (also with large pages and pages cut by the frame), speed and memory on a budget
 Android phone, licenses and training data. It is generated from `tools/benchmark/results/` (see
 `tools/benchmark/README.md`).
 
-| Package                                                              | Output    | Role                           |
+| Model                                                                | Output    | Role                           |
 | -------------------------------------------------------------------- | --------- | ------------------------------ |
 | [`docaligner-fastvit-t8`](packages/models/docaligner-fastvit-t8)     | `heatmap` | Default                        |
 | [`docaligner-lcnet100`](packages/models/docaligner-lcnet100)         | `heatmap` | Optional                       |
@@ -752,7 +753,7 @@ bun run model:check packages/models/docaligner-fastvit-t8             # a model 
 bun run web:build                                                     # the web detector's worker, one per build of ONNX Runtime
 (cd packages/models/docaligner-lcnet100 && bun run fetch)             # the second model the next command uses
 bun run web:check [--webgpu] <browser binary>...                      # that worker in real browsers, headless
-bun run pack && bun run consumer                                      # the packages for npm, installed in an app of their own
+bun run pack && bun run consumer                                      # the package for npm, installed in an app of its own
 ```
 
 Contributions go through pull requests; read [AGENTS.md](AGENTS.md) first.

@@ -159,7 +159,8 @@ Every field of `manifest.json` (validated by `parseManifest` in
 
 The other files, copied from the T8 package and edited:
 
-- `package.json`: name `rn-scanner-model-<id>`, `private`, `files` and `exports` listing the
+- `package.json`, for the repository's own tools and example (it is not published: npm gets the manifest and the
+  license inside `rn-scanner`, and `npx rn-scanner model <id>` downloads the file): name `rn-scanner-model-<id>`, `private`, `files` and `exports` listing the
   manifest and the `.onnx`, and the `fetch` and `prepack` scripts (`bun ../../../tools/benchmark/src/fetch.ts .`).
 - `LICENSE`: the weights license text.
 - `NOTICE`: who made the model, where the file comes from (URL and upstream commit), whether it

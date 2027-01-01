@@ -9,16 +9,17 @@ device: no photo leaves it.
 - **Swappable detector.** A model is a package; the default one is DocAligner FastViT-T8.
 
 ```sh
-npm install rn-scanner rn-scanner-model-docaligner-fastvit-t8
+npm install rn-scanner
+npx rn-scanner model # the default model, into assets/models
 ```
 
 ```tsx
 import { useAssets } from 'expo-asset'
 import { DocumentScannerView, type Page } from 'rn-scanner'
 import { webFiles } from 'rn-scanner/expo' // undefined on iOS and Android
+import manifest from 'rn-scanner/models/docaligner-fastvit-t8'
 
-const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
-const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp16_weights.onnx')
+const MODEL = require('./assets/models/docaligner-fastvit-t8.onnx')
 
 export function Scan({ onPage }: { onPage: (page: Page) => void }) {
   const [assets] = useAssets(MODEL)
@@ -27,7 +28,7 @@ export function Scan({ onPage }: { onPage: (page: Page) => void }) {
   return (
     <DocumentScannerView
       style={{ flex: 1 }}
-      manifest={MANIFEST}
+      manifest={manifest}
       modelPath={modelPath}
       web={webFiles}
       onCapture={onPage}

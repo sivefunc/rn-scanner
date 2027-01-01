@@ -23,6 +23,9 @@
   "type": "module",
   "main": "./lib/index.js",
   "types": "./types/native/index.d.ts",
+  "bin": {
+    "rn-scanner": "./bin/rn-scanner.js"
+  },
   "exports": {
     ".": {
       "types": "./types/native/index.d.ts",
@@ -36,12 +39,18 @@
       "types": "./types/native/expo.d.ts",
       "default": "./lib/expo.js"
     },
+    "./models/*": {
+      "types": "./models/*.d.ts",
+      "default": "./models/*.js"
+    },
     "./wasm/*": "./wasm/*",
     "./package.json": "./package.json"
   },
   "files": [
+    "bin",
     "lib",
     "types",
+    "models",
     "src",
     "cpp",
     "wasm/core.wasm",
@@ -110,5 +119,8 @@
   },
   "publishConfig": {
     "access": "public"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
