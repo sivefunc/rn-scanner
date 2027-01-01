@@ -23,7 +23,7 @@ import {
   type Size,
   type Stabilizer,
 } from './logic'
-import type { Detection, Photometrics, Quad, QuadMetrics } from './types'
+import type { DetectionTimings, Detection, Photometrics, Quad, QuadMetrics } from './types'
 
 /**
  * What the scanner reads of a `FrameResult` (which satisfies it): the detection, its quality
@@ -43,6 +43,9 @@ export interface ScannerInput {
     readonly timestampMs: number
     readonly mirrored: boolean
   }
+  /** For the diagnostics only. */
+  readonly error?: string
+  readonly timings?: Pick<DetectionTimings, 'totalMs'>
 }
 
 /** What the app draws and shows. Updated with every detection result. */

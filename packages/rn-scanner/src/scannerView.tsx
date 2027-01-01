@@ -21,11 +21,13 @@ import {
 } from 'react-native'
 import { createCaptureRunner } from './captureRunner'
 import type { FallbackModel, WebFiles } from './detectorModel'
+import { report } from './diagnostics'
+import { ScannerError, type ScannerErrorCode } from './errors'
 import type { Size } from './logic'
 import type { ModelManifest } from './manifest'
 import { Overlay, type OverlayStyle } from './Overlay'
 import type { CaptureOptions, CaptureSettings, Page } from './page'
-import { resultError } from './resultError'
+import { resultError, resultErrorCode } from './resultError'
 import type { ScannerOptions, ScannerState } from './scanner'
 import type { FrameResult, PageFilter } from './types'
 import { type ScannerDetector, useDocumentScanner } from './useDocumentScanner'
@@ -167,6 +169,12 @@ export interface ScannerViewBaseProps<I> {
 /** `e` as an Error. */
 export const toError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)))
 
+/** Reports an error of the view's camera and hands it to the app. */
+export function cameraFailed(error: ScannerError, onError: (error: Error) => void): void {
+  report({ type: 'camera-failed', code: error.code, message: error.message })
+  onError(error)
+}
+
 const NO_IMAGES: readonly never[] = []
 const NO_TORCH = () => {}
 
@@ -175,6 +183,7 @@ export interface Source {
   readonly detector: ScannerDetector
   readonly result: FrameResult | null
   readonly error: string | null
+  readonly errorCode: ScannerErrorCode | null
   /** Size of the stream the preview shows, when known (see `ScannerOptions.view.preview`). */
   readonly preview: Size | undefined
   /** Makes a page from the camera's photo or the replay image on show. */
@@ -198,7 +207,7 @@ export function useViewSize() {
  */
 export function useScannerCore<I>(
   props: ScannerViewProps<I>,
-  { detector, result, error, preview, takePage, setTorch }: Source,
+  { detector, result, error, errorCode, preview, takePage, setTorch }: Source,
   size: Size,
 ) {
   const {
@@ -296,13 +305,13 @@ export function useScannerCore<I>(
     )
   }, [state, runner])
   useEffect(() => {
-    if (error) latest.current.onError?.(new Error(error))
-  }, [error])
+    if (error) latest.current.onError?.(new ScannerError(errorCode ?? 'model-open', error))
+  }, [error, errorCode])
   // A model that fails gives the same error on every frame: reported when it starts, and again only
   // if the detector worked in between.
   const failing = resultError(result)
   useEffect(() => {
-    if (failing) latest.current.onError?.(new Error(failing))
+    if (failing) latest.current.onError?.(new ScannerError(resultErrorCode(failing), failing))
   }, [failing])
 
   return state
@@ -320,7 +329,12 @@ export function useReplayScanner<
   D extends ScannerDetector & { detectImage(image: I): Promise<FrameResult> },
 >(
   props: ScannerViewProps<I> & { readonly replay: readonly I[] },
-  { detector, result, error }: Pick<Source, 'result' | 'error'> & { readonly detector: D },
+  {
+    detector,
+    result,
+    error,
+    errorCode,
+  }: Pick<Source, 'result' | 'error' | 'errorCode'> & { readonly detector: D },
   pageFromImage: (image: I, detector: D, options: CaptureOptions) => Promise<Page>,
 ) {
   const { replay, isActive = true, onError } = props
@@ -346,7 +360,7 @@ export function useReplayScanner<
   // size of the image on show would be the one before it.
   const state = useScannerCore(
     props,
-    { detector, result, error, preview: undefined, takePage, setTorch: NO_TORCH },
+    { detector, result, error, errorCode, preview: undefined, takePage, setTorch: NO_TORCH },
     size,
   )
   return { current, state, onLayout }

@@ -46,7 +46,7 @@
     },
     "packages/models/docaligner-fastvit-t8": {
       "name": "rn-scanner-model-docaligner-fastvit-t8",
-      "version": "2.0.0-rc.1",
+      "version": "2.0.0",
     },
     "packages/models/docaligner-lcnet050": {
       "name": "rn-scanner-model-docaligner-lcnet050",
@@ -62,7 +62,7 @@
     },
     "packages/rn-scanner": {
       "name": "rn-scanner",
-      "version": "0.2.0-rc.1",
+      "version": "0.2.0-rc.2",
       "devDependencies": {
         "@types/react": "19.3.4",
         "expo-asset": "58.0.21",

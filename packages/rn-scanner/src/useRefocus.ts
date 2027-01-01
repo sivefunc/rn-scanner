@@ -1,6 +1,8 @@
 // The refocus rule as a hook, for `DocumentScannerView` and for an app with its own camera screen.
 
 import { useEffect, useMemo, useRef } from 'react'
+import { report } from './diagnostics'
+import { messageOf } from './errors'
 import { createRefocus } from './logic'
 import type { ScannerState } from './scanner'
 
@@ -40,6 +42,9 @@ export function useRefocus(
     rule.asked(performance.now())
     const x = viewQuad.reduce((sum, p) => sum + p.x, 0) / 4
     const y = viewQuad.reduce((sum, p) => sum + p.y, 0) / 4
-    latestFocusAt.current(x, y).catch(() => {})
+    latestFocusAt.current(x, y).then(
+      () => report({ type: 'refocus' }),
+      (e: unknown) => report({ type: 'refocus', message: messageOf(e) }),
+    )
   }, [rule, failing, viewQuad, enabled, onHold])
 }

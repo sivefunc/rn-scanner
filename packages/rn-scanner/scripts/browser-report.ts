@@ -8,6 +8,8 @@ export type Report =
   | { readonly error: string }
   | {
       /** What ran the model. */
+      /** The build and the files of the `load-finished` event. */
+      readonly told: string
       readonly backend: 'webgpu' | 'wasm' | null
       /** The corners on the photo with a page, as a still image and as a camera frame. */
       readonly still: Quad

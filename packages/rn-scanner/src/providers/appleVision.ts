@@ -4,6 +4,7 @@
 import { useCallback, useMemo } from 'react'
 import { Platform } from 'react-native'
 import { NitroModules } from 'react-native-nitro-modules'
+import { observeLoad } from '../loading'
 import type { AppleVisionDetector } from '../specs/AppleVisionDetector.nitro'
 import { type DocumentDetectorState, useFrameDetector } from '../useDocumentDetector'
 
@@ -24,6 +25,14 @@ export const DEFAULT_MIN_CONFIDENCE = 0.8
 export function createAppleVisionDetector(): AppleVisionDetector {
   if (Platform.OS !== 'ios') throw new Error('Apple Vision is only available on iOS')
   return NitroModules.createHybridObject<AppleVisionDetector>('AppleVisionDetector')
+}
+
+/** Starts `detector` and reports it (`addDiagnosticsListener`). */
+export function startVision(detector: AppleVisionDetector, minConfidence: number): Promise<void> {
+  return observeLoad({ detector: 'apple-vision' }, async () => {
+    await detector.start(minConfidence)
+    return { backend: 'vision', version: Platform.Version.toString() }
+  })
 }
 
 /** Options of `useAppleVisionDetector`. */
@@ -47,6 +56,6 @@ export function useAppleVisionDetector({
   minConfidence = DEFAULT_MIN_CONFIDENCE,
 }: UseAppleVisionDetectorOptions = {}): AppleVisionDetectorState {
   const detector = useMemo(() => createAppleVisionDetector(), [])
-  const start = useCallback(() => detector.start(minConfidence), [detector, minConfidence])
+  const start = useCallback(() => startVision(detector, minConfidence), [detector, minConfidence])
   return { detector, ...useFrameDetector(detector, start) }
 }

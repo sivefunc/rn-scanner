@@ -1,5 +1,7 @@
 // What a capture produces and how it is configured, on every platform.
 
+import { report } from './diagnostics'
+import { ScannerError, scannerError } from './errors'
 import {
   DEFAULT_REDETECT_MARGIN,
   findPageQuad,
@@ -71,6 +73,8 @@ export interface Page {
    * URL (`blob:`), like `originalUri`.
    */
   readonly croppedUri: string
+  /** Width and height of the whole photo, in pixels. */
+  readonly originalSize: Size
   /** Corners TL, TR, BR, BL of the page in the photo, normalized 0..1 in the upright photo. */
   readonly quad: Quad
   /** The look applied to `croppedUri`. */
@@ -151,6 +155,26 @@ export interface CaptureOptions extends CaptureSettings {
 }
 
 /**
+ * Runs a capture and reports how it ended.
+ *
+ * @throws (rejects) ScannerError when it fails.
+ */
+export async function observeCapture(run: () => Promise<Page>): Promise<Page> {
+  const start = performance.now()
+  try {
+    const page = await run()
+    const { detectorId: detector, quadSource, originalSize, timings } = page
+    report({ type: 'capture-finished', detector, quadSource, ...originalSize, timings })
+    return page
+  } catch (e) {
+    const error = scannerError(e, 'capture-photo')
+    const { code, message } = error
+    report({ type: 'capture-failed', ms: Math.round(performance.now() - start), code, message })
+    throw error
+  }
+}
+
+/**
  * `Page.detectorId` of a capture: the fallback model's id when the quad came from it (found on
  * the photo by the fallback, or the live quad of a frame the fallback answered), else the main
  * model's.
@@ -197,7 +221,7 @@ export async function findPage(
     async (crop) => {
       const r = await detect(crop)
       find = addTimings(find, r.timings)
-      if (r.error) throw new Error(r.error)
+      if (r.error) throw new ScannerError('capture-search', r.error)
       if (r.found) byFallback = r.fallback
       return r.found ? r.quad : null
     },

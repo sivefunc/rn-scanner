@@ -2,6 +2,7 @@
 // of `fixtures/`. It posts what it found to `/report`.
 
 import { loadDetector } from '../src/detector.web'
+import { addDiagnosticsListener, type DiagnosticEvent } from '../src/diagnostics'
 import { parseManifest } from '../src/manifest'
 import type { FrameResult } from '../src/types'
 import type { Report } from './browser-report'
@@ -72,6 +73,8 @@ async function run(): Promise<Report> {
   // A browser without JavaScript Promise Integration, for the library: no Chrome flag turns it off.
   if (query.has('no-jspi')) Reflect.deleteProperty(WebAssembly, 'Suspending')
   const [manifest, second] = (await (await fetch('/manifests.json')).json()).map(parseManifest)
+  const events: DiagnosticEvent[] = []
+  addDiagnosticsListener((event) => events.push(event))
   const detector = await loadDetector(manifest, file('model.onnx'), {
     // Two models in one ONNX Runtime; this one runs on the photo without a page.
     fallback: { manifest: second, modelPath: file('second.onnx') },
@@ -106,7 +109,9 @@ async function run(): Promise<Report> {
   for (const { error } of [still, empty, frame, planes ?? frame]) if (error) throw new Error(error)
   if (!still.quad) throw new Error('no page found')
   const { width, height, buffer } = await detector.warpImage(photo, still.quad, 'color')
+  const loaded = events.find((event) => event.type === 'load-finished')
   return {
+    told: loaded ? `${loaded.build} ${loaded.files?.map(({ file }) => file).join()}` : 'nothing',
     backend: detector.backend,
     still: still.quad,
     frame: frame.quad,

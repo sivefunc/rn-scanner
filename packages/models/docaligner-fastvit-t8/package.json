@@ -1,6 +1,6 @@
 {
   "name": "rn-scanner-model-docaligner-fastvit-t8",
-  "version": "2.0.0-rc.1",
+  "version": "2.0.0",
   "description": "DocAligner FastViT-T8 document corner model (ONNX) and its manifest, for rn-scanner.",
   "license": "(MIT AND Apache-2.0)",
   "repository": {

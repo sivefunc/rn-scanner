@@ -2,6 +2,7 @@
 // keep the compiled code for the next visit, and handed to ONNX Runtime, which takes only bytes or a URL.
 
 import type { Env } from 'onnxruntime-web'
+import { coded } from '../errors'
 import { download } from './download'
 
 /**
@@ -16,9 +17,11 @@ import { download } from './download'
 export async function compileWasm(url: string, signal: AbortSignal): Promise<WebAssembly.Module> {
   const response = await download(url, { signal })
   const type = response.headers.get('content-type')?.trim().toLowerCase()
-  return type === 'application/wasm'
-    ? WebAssembly.compileStreaming(response)
-    : WebAssembly.compile(await response.arrayBuffer())
+  return coded('wasm-failed', async () =>
+    type === 'application/wasm'
+      ? WebAssembly.compileStreaming(response)
+      : WebAssembly.compile(await response.arrayBuffer()),
+  )
 }
 
 /**

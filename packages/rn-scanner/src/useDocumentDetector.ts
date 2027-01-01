@@ -8,8 +8,10 @@ import {
   type Frame,
   useFrameOutput,
 } from 'react-native-vision-camera'
-import { createDocumentDetector } from './detector'
-import { type DetectorOptions, detectorFallback, detectorModel } from './detectorModel'
+import { createDocumentDetector, loadInto } from './detector'
+import type { DetectorOptions } from './detectorModel'
+import type { ScannerError, ScannerErrorCode } from './errors'
+import { loadError } from './loading'
 import type { ModelManifest } from './manifest'
 import { subscribeToResults } from './resultListeners'
 import type { DocumentDetector } from './specs/DocumentDetector.nitro'
@@ -48,6 +50,8 @@ export interface DocumentDetectorState {
   readonly result: FrameResult | null
   /** Why the model could not be loaded (invalid manifest, missing file, ...); null otherwise. */
   readonly error: string | null
+  /** What kind of failure `error` is, for the app's own words and reports; null without one. */
+  readonly errorCode: ScannerErrorCode | null
 }
 
 /**
@@ -66,12 +70,11 @@ export function useDocumentDetector({
 }: UseDocumentDetectorOptions): DocumentDetectorState {
   const detector = useMemo(() => createDocumentDetector(), [])
   const start = useCallback(() => {
-    const options = { ...(threads === undefined ? {} : { threads }), ...(coreML ? { coreML } : {}) }
-    return detector.configure(
-      detectorModel(manifest, options),
-      modelPath,
-      detectorFallback(fallback, options),
-    )
+    return loadInto(detector, manifest, modelPath, {
+      ...(threads === undefined ? {} : { threads }),
+      ...(coreML ? { coreML } : {}),
+      ...(fallback ? { fallback } : {}),
+    })
   }, [detector, manifest, modelPath, threads, coreML, fallback])
   return { detector, ...useFrameDetector(detector, start) }
 }
@@ -90,7 +93,7 @@ export function useFrameDetector(
   start: () => unknown,
 ): Omit<DocumentDetectorState, 'detector'> {
   const [result, setResult] = useState<FrameResult | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [failed, setFailed] = useState<ScannerError | null>(null)
 
   useEffect(() => {
     let active = true
@@ -100,8 +103,8 @@ export function useFrameDetector(
     Promise.resolve()
       .then(() => (active ? start() : undefined))
       .then(
-        () => active && setError(null),
-        (e: unknown) => active && setError(e instanceof Error ? e.message : String(e)),
+        () => active && setFailed(null),
+        (e: unknown) => active && setFailed(loadError(e)),
       )
     return () => {
       active = false
@@ -126,5 +129,6 @@ export function useFrameDetector(
   )
   const frameOutput = useFrameOutput({ ...FRAME_OUTPUT_OPTIONS, onFrame })
 
-  return { frameOutput, result, error }
+  const { message = null, code = null } = failed ?? {}
+  return { frameOutput, result, error: message, errorCode: code }
 }

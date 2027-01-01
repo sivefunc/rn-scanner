@@ -9,10 +9,12 @@
 
 import * as ort from 'onnxruntime-web'
 import factory from '../../wasm/core.js'
+import type { LoadedFile } from '../diagnostics'
+import { coded, messageOf, scannerError, withCode } from '../errors'
 import { NOT_LOADED } from '../resultError'
 import type { DetectorModel, FrameResult } from '../types'
 import { instantiateCore, type YuvPixels } from './core'
-import { download } from './download'
+import { download, downloaded } from './download'
 import {
   checkModelShapes,
   createEngine,
@@ -184,6 +186,7 @@ function wasmThreads(wanted: number): number {
  */
 async function createSession(modelBytes: Uint8Array) {
   const backends = 'gpu' in navigator ? (['webgpu', 'wasm'] as const) : (['wasm'] as const)
+  let slowerBecause: string | undefined
   let lastError: unknown
   for (const backend of backends) {
     try {
@@ -191,12 +194,13 @@ async function createSession(modelBytes: Uint8Array) {
         executionProviders: [backend],
         graphOptimizationLevel: 'all',
       })
-      return { session, backend }
+      return { session, backend, slowerBecause }
     } catch (e) {
+      slowerBecause = messageOf(e)
       lastError = e
     }
   }
-  throw lastError
+  throw scannerError(lastError, 'model-open')
 }
 
 /** `RunModel` of the engine for `session`: feeds the input, reads the outputs `model` names. */
@@ -236,6 +240,7 @@ function downloadAll({ modelUrl, files, fallback }: ConfigureRequest, signal: Ab
 async function load(
   { id, model, fallback }: ConfigureRequest,
   [ortCompiled, coreWasm, modelBytes, fallbackBytes]: Downloads,
+  files: readonly LoadedFile[],
 ): Promise<Configured> {
   if (id !== newestConfigure) throw new Error(SUPERSEDED)
   // Read once, when the first model starts ONNX Runtime: a later model in this worker keeps it.
@@ -244,10 +249,10 @@ async function load(
     ortModule = ortCompiled
     startFromModule(ort.env.wasm, ortModule)
   }
-  const core = await instantiateCore(factory, coreWasm)
+  const core = await coded('wasm-failed', () => instantiateCore(factory, coreWasm))
   const sessions: ort.InferenceSession[] = []
   let next: Engine
-  let backend: Configured['backend']
+  let ran: Pick<Configured, 'backend' | 'slowerBecause'>
   try {
     // One after the other: the build for JavaScript Promise Integration never finishes two at once
     // (1.31.1, https://github.com/sivefunc/rn-scanner/pull/58).
@@ -255,10 +260,13 @@ async function load(
     sessions.push(main.session)
     const second = fallbackBytes ? await createSession(new Uint8Array(fallbackBytes)) : null
     if (second) sessions.push(second.session)
-    checkModelShapes(model, main.session.inputMetadata, main.session.outputMetadata)
-    if (fallback && second) {
-      checkModelShapes(fallback.model, second.session.inputMetadata, second.session.outputMetadata)
-    }
+    await coded('model-unusable', () => {
+      checkModelShapes(model, main.session.inputMetadata, main.session.outputMetadata)
+      if (fallback && second) {
+        const { inputMetadata, outputMetadata } = second.session
+        checkModelShapes(fallback.model, inputMetadata, outputMetadata)
+      }
+    })
     if (id !== newestConfigure) throw new Error(SUPERSEDED)
     // Built before anything is replaced: when it throws, the new sessions are released and the
     // previous engine keeps running.
@@ -274,7 +282,8 @@ async function load(
           }
         : undefined,
     )
-    backend = main.backend
+    const { backend, slowerBecause } = main
+    ran = { backend, ...(slowerBecause === undefined ? {} : { slowerBecause }) }
   } catch (e) {
     await Promise.all(sessions.map((s) => s.release().catch(() => {})))
     throw e
@@ -284,13 +293,11 @@ async function load(
   engine = next
   // Requests run one at a time, so no detection is using the previous sessions now.
   await Promise.all(previous.map((s) => s.release().catch(() => {})))
-  return { coreVersion: core.version, backend }
+  return { coreVersion: core.version, ...ran, files }
 }
 
 const post = (message: WorkerMessage, transfer: Transferable[] = []) =>
   self.postMessage(message, { transfer })
-
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /** Downloads beside the other requests, then loads in turn. Answers the request. */
 async function configure(request: ConfigureRequest): Promise<void> {
@@ -299,10 +306,22 @@ async function configure(request: ConfigureRequest): Promise<void> {
   downloads.abort()
   downloads = new AbortController()
   try {
-    const files = await downloadAll(request, downloads.signal)
-    post({ type: 'reply', id, value: await inTurn(() => load(request, files)) })
+    const first = ortModule === null
+    const { modelUrl, files: urls, fallback } = request
+    const contents = await downloadAll(request, downloads.signal)
+    const files = [
+      downloaded('model', modelUrl),
+      downloaded('core', urls.coreWasm),
+      first ? downloaded('onnxruntime', urls.ortWasm) : null,
+      fallback ? downloaded('fallback', fallback.modelPath) : null,
+    ].filter((file) => file !== null)
+    post({ type: 'reply', id, value: await inTurn(() => load(request, contents, files)) })
   } catch (e) {
-    post({ type: 'reply', id, error: id === newestConfigure ? messageOf(e) : SUPERSEDED })
+    post({
+      type: 'reply',
+      id,
+      error: id === newestConfigure ? withCode(e, 'model-open') : SUPERSEDED,
+    })
   }
 }
 

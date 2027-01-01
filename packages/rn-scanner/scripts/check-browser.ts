@@ -76,6 +76,8 @@ interface Setup {
   /** Of `FILES`, the only ONNX Runtime the browser may download, and its worker's script. */
   readonly build: string
   readonly worker: string
+  /** That build's name in the diagnostics. */
+  readonly told: string
 }
 
 const webgpu = process.argv.includes('--webgpu')
@@ -87,10 +89,27 @@ const SETUPS: Setup[] = webgpu
         jspi: true,
         build: 'ort-jspi.wasm',
         worker: 'worker-jspi.js.txt',
+        told: 'jspi',
       },
-      { name: 'WebGPU', webgpu, jspi: false, build: 'ort.wasm', worker: 'worker.js.txt' },
+      {
+        name: 'WebGPU',
+        webgpu,
+        jspi: false,
+        build: 'ort.wasm',
+        worker: 'worker.js.txt',
+        told: 'jsep',
+      },
     ]
-  : [{ name: 'no GPU', webgpu, jspi: true, build: 'ort-cpu.wasm', worker: 'worker-cpu.js.txt' }]
+  : [
+      {
+        name: 'no GPU',
+        webgpu,
+        jspi: true,
+        build: 'ort-cpu.wasm',
+        worker: 'worker-cpu.js.txt',
+        told: 'cpu',
+      },
+    ]
 
 const GPU_FLAGS = [
   '--enable-unsafe-webgpu',
@@ -131,7 +150,7 @@ async function visit(browser: string, profile: string, url: string, report: Prom
 }
 
 /** What is wrong in a report; empty when nothing is. */
-function problems(report: Report): string[] {
+function problems(report: Report, setup: Setup): string[] {
   if ('error' in report) return [report.error]
   const { width, height, quad } = annotated
   /** The largest distance to an annotated corner, as a share of the photo's diagonal. */
@@ -145,7 +164,9 @@ function problems(report: Report): string[] {
         )
       : Number.POSITIVE_INFINITY
   const { page } = report
+  const told = `${setup.told} worker,model,core,onnxruntime,fallback`
   return [
+    report.told === told ? '' : `the diagnostics told '${report.told}', not '${told}'`,
     (report.backend === 'webgpu') === webgpu ? '' : `the model ran on ${report.backend}`,
     off(report.still) < 0.03 ? '' : `still image: corners ${off(report.still)} off`,
     off(report.frame) < 0.03 ? '' : `camera frame: corners ${off(report.frame)} off`,
@@ -213,7 +234,7 @@ async function check(browser: string, setup: Setup): Promise<boolean> {
       const query = `visit=${visits}&files=${filesUrl}${setup.jspi ? '' : '&no-jspi'}`
       const url = `http://localhost:${pages.port}/?${query}`
       const result = await visit(browser, profile, url, report.promise)
-      const wrong = problems(result)
+      const wrong = problems(result, setup)
       const drawn = !('error' in result) && result.planesRead === null
       const outcome = wrong.join('; ') || (drawn ? 'ok (this browser shows no planes)' : 'ok')
       console.log(`  ${setup.name}, the files' server ${server}: ${outcome}`)

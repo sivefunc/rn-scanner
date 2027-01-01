@@ -1,9 +1,46 @@
 // `DocumentDetector.setOnResult` keeps one function, so two hooks on the same detector would
 // replace each other's. Hooks subscribe here instead, and one function fans the results out.
 
+import { report } from './diagnostics'
+import { resultError, resultErrorCode } from './resultError'
+import type { FrameResult } from './types'
+
 /** The part of a `DocumentDetector` this needs. */
 interface ResultSource<R> {
   setOnResult(onResult: (result: R) => void): void
+}
+
+/**
+ * Reports the first result of a detector, when it starts to fail and when it works again. A camera gives the same
+ * error many times a second: one report for each.
+ */
+function createWatch(): (result: FrameResult) => void {
+  const start = performance.now()
+  let first = true
+  let failing: { error: string; count: number; since: number } | null = null
+  return (result) => {
+    const error = resultError(result)
+    if (error !== null) {
+      if (failing?.error !== error) {
+        report({ type: 'detection-failed', code: resultErrorCode(error), message: error })
+      }
+      const { count = 0, since = performance.now() } = failing ?? {}
+      failing = { error, count: count + 1, since }
+      return
+    }
+    // Not looked at, because the model is still loading.
+    if (result.error !== undefined) return
+    if (failing) {
+      const ms = Math.round(performance.now() - failing.since)
+      report({ type: 'detection-recovered', failures: failing.count, ms })
+      failing = null
+    }
+    if (first) {
+      first = false
+      const { timings, frame } = result
+      report({ type: 'first-result', ms: Math.round(performance.now() - start), timings, frame })
+    }
+  }
 }
 
 const listeners = new WeakMap<object, Set<(result: never) => void>>()
@@ -22,7 +59,9 @@ export function subscribeToResults<R>(
     const all = new Set<(result: R) => void>()
     set = all
     listeners.set(detector, all as Set<(result: never) => void>)
+    const watch = createWatch()
     detector.setOnResult((result) => {
+      watch(result as unknown as FrameResult)
       for (const l of all) l(result)
     })
   }
