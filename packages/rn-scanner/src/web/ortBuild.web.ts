@@ -4,6 +4,10 @@
 export interface OrtBuild {
   readonly wasm: 'ortWasm' | 'ortWasmJspi' | 'ortWasmCpu'
   readonly worker: 'worker' | 'workerJspi' | 'workerCpu'
+  /** Its name in the diagnostics. */
+  readonly name: 'jspi' | 'jsep' | 'cpu'
+  /** The GPU's maker and family, as far as the browser tells them. */
+  readonly gpu?: string
 }
 
 let ortBuild: Promise<OrtBuild> | null = null
@@ -19,10 +23,14 @@ let ortBuild: Promise<OrtBuild> | null = null
 export function pickOrtBuild(): Promise<OrtBuild> {
   ortBuild ??= (async () => {
     const adapter = await navigator.gpu?.requestAdapter().catch(() => null)
-    if (!adapter) return { wasm: 'ortWasmCpu', worker: 'workerCpu' }
+    if (!adapter) return { wasm: 'ortWasmCpu', worker: 'workerCpu', name: 'cpu' }
+    // `info` is of 2024 (Chrome 127).
+    const { vendor = '', architecture = '' } = adapter.info ?? {}
+    const gpu = `${vendor} ${architecture}`.trim()
+    const about = gpu ? { gpu } : {}
     return 'Suspending' in WebAssembly
-      ? { wasm: 'ortWasmJspi', worker: 'workerJspi' }
-      : { wasm: 'ortWasm', worker: 'worker' }
+      ? { wasm: 'ortWasmJspi', worker: 'workerJspi', name: 'jspi', ...about }
+      : { wasm: 'ortWasm', worker: 'worker', name: 'jsep', ...about }
   })()
   return ortBuild
 }

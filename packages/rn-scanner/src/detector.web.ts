@@ -8,8 +8,11 @@ import {
   detectorModel,
   type WebFiles,
 } from './detectorModel'
+import type { LoadedFile } from './diagnostics'
+import { ScannerError, scannerError } from './errors'
+import { type LoadDetails, loadNames, observeLoad } from './loading'
 import type { ModelManifest } from './manifest'
-import { NOT_LOADED, RELEASED } from './resultError'
+import { NOT_LOADED, RELEASED, WORKER_FAILED } from './resultError'
 import type {
   DetectorFallback,
   DetectorModel,
@@ -20,7 +23,7 @@ import type {
   Rect,
   WarpedImage,
 } from './types'
-import { download } from './web/download'
+import { download, downloaded } from './web/download'
 import { failure } from './web/engine'
 import { type OrtBuild, pickOrtBuild } from './web/ortBuild.web'
 import { absoluteUrls } from './web/urls'
@@ -112,6 +115,8 @@ export class WebDocumentDetector {
    * it and the model runs there, else WebAssembly; null until `configure` has resolved.
    */
   backend: Configured['backend'] | null = null
+  /** What the diagnostics tell of the latest `configure`; null until it has resolved. */
+  loadDetails: LoadDetails | null = null
 
   private worker: Worker | null = null
   private configured = false
@@ -158,7 +163,8 @@ export class WebDocumentDetector {
     fallback?: DetectorFallback,
   ): Promise<void> {
     if (!files) {
-      throw new Error(
+      throw new ScannerError(
+        'options-invalid',
         'rn-scanner: on the web, pass the URLs of its files (options.web; in Expo, webFiles of rn-scanner/expo)',
       )
     }
@@ -173,7 +179,9 @@ export class WebDocumentDetector {
     // One answer for the whole page: the calls stay in order, and a worker never gets the other build's
     // file. Raced with the reply, which a `release` rejects: the browser may be slow to answer.
     const build = (await Promise.race([pickOrtBuild(), reply])) as OrtBuild
-    const script = await Promise.race([workerScript(all[build.worker]), reply]).catch((e) => {
+    const url = all[build.worker]
+    const known = workerUrls.has(url)
+    const script = await Promise.race([workerScript(url), reply]).catch((e) => {
       this.pending.delete(id)
       throw e
     })
@@ -184,11 +192,23 @@ export class WebDocumentDetector {
       const request = { type: 'configure', id, model, modelUrl, files, fallback: second } as const
       this.worker.postMessage(request satisfies WorkerRequest)
     }
-    const value = (await reply) as Configured
+    const value = (await reply.catch((e) => {
+      // Its code is written in the text that crossed from the worker.
+      throw scannerError(e, 'model-open')
+    })) as Configured
     // The worker replaces its model only for the newest configure and rejects the others, so a
     // reply that resolves is the model the worker now runs.
     this.coreVersion = value.coreVersion
     this.backend = value.backend
+    const worker: LoadedFile | null = known ? null : downloaded('worker', url)
+    this.loadDetails = {
+      backend: value.backend,
+      version: value.coreVersion,
+      build: build.name,
+      ...(build.gpu ? { gpu: build.gpu } : {}),
+      ...(value.slowerBecause ? { slowerBecause: value.slowerBecause } : {}),
+      files: worker ? [worker, ...value.files] : value.files,
+    }
     this.configured = true
   }
 
@@ -353,8 +373,8 @@ export class WebDocumentDetector {
       this.worker = null
       this.configured = false
       this.frameInFlight = false
-      const message = `rn-scanner: the detector's worker failed: ${event.message}`
-      this.failAll(new Error(message))
+      const message = `${WORKER_FAILED}: ${event.message}`
+      this.failAll(new ScannerError('worker-failed', message))
       // No call waits for a camera frame: without this result the camera would just stop finding pages.
       // Stamped as `enqueue` stamps frames: a time before the last one would reset the scanner.
       if (running)
@@ -395,6 +415,21 @@ export function createDocumentDetector(): WebDocumentDetector {
   return new WebDocumentDetector()
 }
 
+/** Loads a model into `detector` and reports it (`addDiagnosticsListener`). See `loadDetector`. */
+export function loadInto(
+  detector: WebDocumentDetector,
+  manifest: ModelManifest,
+  modelPath: string,
+  options: DetectorOptions,
+): Promise<void> {
+  return observeLoad(loadNames(manifest, options.fallback), async () => {
+    const all = { ...options, threads: options.threads ?? WEB_DEFAULT_THREADS }
+    const model = detectorModel(manifest, all)
+    await detector.configure(model, modelPath, options.web, detectorFallback(options.fallback, all))
+    return detector.loadDetails as LoadDetails
+  })
+}
+
 /**
  * Creates a web detector and loads a model into it, in a worker. Call `release()` on it when
  * done.
@@ -403,20 +438,16 @@ export function createDocumentDetector(): WebDocumentDetector {
  * @param modelPath URL of the model file.
  * @param options   `web` (required): the URLs of the WebAssembly files; threads and an optional
  *                  fallback model (see `DetectorOptions`).
- * @throws ManifestError for an invalid manifest, RangeError for invalid `threads`; rejects when a
- *         file cannot be loaded.
+ * @throws (rejects) ManifestError for an invalid manifest, ScannerError for what else fails.
  */
 export async function loadDetector(
   manifest: ModelManifest,
   modelPath: string,
   options: DetectorOptions = {},
 ): Promise<WebDocumentDetector> {
-  const threads = options.threads ?? WEB_DEFAULT_THREADS
-  const model = detectorModel(manifest, { ...options, threads })
-  const fallback = detectorFallback(options.fallback, { ...options, threads })
   const detector = createDocumentDetector()
   try {
-    await detector.configure(model, modelPath, options.web, fallback)
+    await loadInto(detector, manifest, modelPath, options)
   } catch (e) {
     detector.release()
     throw e

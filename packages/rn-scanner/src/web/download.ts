@@ -1,6 +1,22 @@
 // The downloads of the web detector: the model, the WebAssembly files and the worker's script, 20 to 40 MB
 // on the first visit (about 10 compressed).
 
+import type { LoadedFile } from '../diagnostics'
+import { messageOf, ScannerError } from '../errors'
+
+/**
+ * How the latest download of `url` in this thread went, as the browser noted it; null when it did not. Ask once the
+ * body has been read.
+ */
+export function downloaded(file: LoadedFile['file'], url: string): LoadedFile | null {
+  const entries = performance.getEntriesByName(url, 'resource') as PerformanceResourceTiming[]
+  const entry = entries.at(-1)
+  if (!entry) return null
+  // A server of another origin that does not allow it (`Timing-Allow-Origin`): every size is 0.
+  const told = entry.encodedBodySize > 0
+  return { file, ms: Math.round(entry.duration), networkBytes: told ? entry.transferSize : null }
+}
+
 /**
  * Fetches `url` as the page would. Without a connection, the copy the browser keeps from an earlier visit
  * counts, however old: an app that opens offline then has its scanner too, as on iOS and Android.
@@ -10,7 +26,7 @@
  * from there Chrome does not keep the compiled code (https://github.com/sivefunc/rn-scanner/pull/56).
  *
  * @param init The request's `signal` and `priority`; its `cache` is this function's.
- * @throws (rejects) when the file cannot be had or the server refuses it, or when the signal aborts. Also for
+ * @throws (rejects) ScannerError when the file cannot be had or the server refuses it, or when the signal aborts. Also for
  *         a web page in its place, which a server for single-page apps answers to any address it does not
  *         know, with status 200.
  */
@@ -20,11 +36,18 @@ export async function download(
 ): Promise<Response> {
   const response = await fetch(url, init).catch((e) => {
     if (init.signal?.aborted) throw e
-    return fetch(url, { ...init, cache: 'force-cache' })
+    return fetch(url, { ...init, cache: 'force-cache' }).catch(() => {
+      throw new ScannerError('download-failed', `cannot fetch ${url}: ${messageOf(e)}`, e)
+    })
   })
-  if (!response.ok) throw new Error(`cannot fetch ${url}: HTTP ${response.status}`)
+  if (!response.ok) {
+    throw new ScannerError('download-refused', `cannot fetch ${url}: HTTP ${response.status}`)
+  }
   if (response.headers.get('content-type')?.startsWith('text/html')) {
-    throw new Error(`cannot fetch ${url}: the server answered with a web page`)
+    throw new ScannerError(
+      'download-not-a-file',
+      `cannot fetch ${url}: the server answered with a web page`,
+    )
   }
   return response
 }

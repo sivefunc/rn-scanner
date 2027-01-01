@@ -2,8 +2,15 @@
 // JPEG object URLs. Without a photo of its own the browser's camera frame on show is the photo.
 
 import type { WebDocumentDetector, WebImage } from './detector.web'
+import { coded, ScannerError } from './errors'
 import type { Size } from './logic'
-import { type CaptureOptions, type CaptureSettings, findPage, type Page } from './page'
+import {
+  type CaptureOptions,
+  type CaptureSettings,
+  findPage,
+  observeCapture,
+  type Page,
+} from './page'
 import { keepsFrame, photoBeyond } from './web/photo.web'
 
 export type { CaptureOptions, CaptureSettings, CaptureTimings, Page } from './page'
@@ -45,7 +52,16 @@ async function jpeg(source: WebImage | ImageData, width: number, height: number)
  * @throws (rejects) when the image cannot be read or encoded, or when the detector fails on it and
  *   there is no live quad.
  */
-export async function pageFromImage(
+export function pageFromImage(
+  image: WebImage,
+  detector: WebDocumentDetector,
+  options: CaptureOptions,
+): Promise<Page> {
+  return observeCapture(() => makePage(image, detector, options))
+}
+
+/** `pageFromImage` without its report: `capturePage` has its own. */
+async function makePage(
   image: WebImage,
   detector: WebDocumentDetector,
   options: CaptureOptions,
@@ -62,23 +78,26 @@ export async function pageFromImage(
     // for, also when one fails: `drop` below comes after the last request that sends the image.
     const saving = performance.now()
     const [original, cropped] = await Promise.allSettled([
-      jpeg(image, size.width, size.height).then((blob) => ({
+      coded('capture-save', () => jpeg(image, size.width, size.height)).then((blob) => ({
         blob,
         ms: performance.now() - saving,
       })),
-      detector.warpImage(held, found.quad, options.filter).then(async (warped) => {
-        const { buffer, width, height, timings } = warped
-        const start = performance.now()
-        const page = new ImageData(new Uint8ClampedArray(buffer), width, height)
-        const blob = await jpeg(page, width, height)
-        return { blob, ms: performance.now() - start, warp: timings }
-      }),
+      coded('capture-warp', () => detector.warpImage(held, found.quad, options.filter)).then(
+        async (warped) => {
+          const { buffer, width, height, timings } = warped
+          const start = performance.now()
+          const page = new ImageData(new Uint8ClampedArray(buffer), width, height)
+          const blob = await coded('capture-save', () => jpeg(page, width, height))
+          return { blob, ms: performance.now() - start, warp: timings }
+        },
+      ),
     ])
     if (original.status === 'rejected') throw original.reason
     if (cropped.status === 'rejected') throw cropped.reason
     return {
       originalUri: URL.createObjectURL(original.value.blob),
       croppedUri: URL.createObjectURL(cropped.value.blob),
+      originalSize: size,
       ...found,
       filter: options.filter,
       timings: {
@@ -103,15 +122,25 @@ export async function pageFromImage(
  *
  * @throws (rejects) when the video has no frame yet, or the photo cannot be read or encoded.
  */
-export async function capturePage(
+export function capturePage(
   video: HTMLVideoElement,
   detector: WebDocumentDetector,
   options: CaptureOptions,
 ): Promise<Page> {
-  if (video.videoWidth === 0) throw new Error('rn-scanner: the camera shows no frame yet')
+  return observeCapture(() => takePage(video, detector, options))
+}
+
+async function takePage(
+  video: HTMLVideoElement,
+  detector: WebDocumentDetector,
+  options: CaptureOptions,
+): Promise<Page> {
+  if (video.videoWidth === 0) {
+    throw new ScannerError('capture-photo', 'rn-scanner: the camera shows no frame yet')
+  }
   const started = performance.now()
   // Before the photo: the video stops while some browsers take it.
-  const frame = await createImageBitmap(video)
+  const frame = await coded('capture-photo', () => createImageBitmap(video))
   let image = frame
   try {
     const stream = video.srcObject
@@ -122,7 +151,7 @@ export async function capturePage(
     // Without one, whatever it took to find out counts as the photo's time.
     const { photoMs, decodeMs } = photo ?? { photoMs: performance.now() - started, decodeMs: 0 }
     if (photo) image = photo.image
-    const page = await pageFromImage(image, detector, options)
+    const page = await makePage(image, detector, options)
     const totalMs = performance.now() - started
     return { ...page, timings: { ...page.timings, photoMs, decodeMs, totalMs } }
   } finally {

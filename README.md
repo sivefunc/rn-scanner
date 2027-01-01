@@ -384,6 +384,36 @@ export async function findPage(modelPath: string, photoPath: string) {
 returns `{ buffer, width, height, timings }`; `pageFromImage` does the whole capture (search, warp, JPEG
 files) for an image that did not come from the camera.
 
+### When something fails
+
+Add one listener when the app starts, and send what it gets to your logs or your error tracking. The library itself
+sends nothing anywhere:
+
+```ts
+import { addDiagnosticsListener } from 'rn-scanner'
+
+addDiagnosticsListener((event) => {
+  if ('code' in event)
+    reportError(event.code, event) // load-failed, detection-failed, capture-failed, camera-failed
+  else if (event.type === 'load-finished' || event.type === 'scan-ended') track(event.type, event)
+})
+```
+
+| Event                                       | What it tells                                                                                                                                                                                                         |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `load-started`, `load-finished`             | The model, how long it took and what it runs on: CoreML, WebGPU or the CPU, and why not the faster one when that was tried. On the web also the GPU, the build of ONNX Runtime and every file, with its network bytes |
+| `load-failed`                               | The code and the text                                                                                                                                                                                                 |
+| `first-result`                              | The first camera frame looked at, with the time of each step: without it, no frame reaches the detector                                                                                                               |
+| `detection-failed`, `detection-recovered`   | Frames that cannot be looked at: once for each error, not for each frame, and how many it was                                                                                                                         |
+| `scan-ended`                                | A scanner was closed: for how long it was open, when the first page was seen and was ready, how long the user was told each thing, the countdowns that were lost, the captures and the speed                          |
+| `capture-finished`, `capture-failed`        | The size of the photo, what found the page and the time of each step; or the step that failed                                                                                                                         |
+| `camera-failed`, `refocus`, `photo-skipped` | The camera of `DocumentScannerView`, its autofocus, and captures on the web that kept the video frame                                                                                                                 |
+
+Events have no image, no corner and nothing of what the page says. A failure has a `code` that stays the same between
+versions (`ScannerErrorCode`), for example `model-missing`, `model-open`, `download-refused`, `worker-failed`,
+`capture-photo` or `camera-denied`. The errors the library throws and hands to `onError` are `ScannerError`s with the
+same code, and `useDocumentDetector` returns it as `errorCode`.
+
 ### Where the time goes
 
 Every result says how long each of its steps took, in milliseconds, on every platform:

@@ -1,5 +1,7 @@
 // The still photo of a camera stream on the web, as `usePhotoOutput` gives it on iOS and Android.
 
+import { report } from '../diagnostics'
+import { messageOf } from '../errors'
 import type { Size } from '../logic'
 import type { CaptureSettings } from '../page'
 
@@ -106,6 +108,12 @@ export async function takePhoto(
   }
 }
 
+/** Says why a capture keeps the video frame. */
+function skipped(message: string): void {
+  console.warn('rn-scanner: no photo, the video frame is used instead:', message)
+  report({ type: 'photo-skipped', message })
+}
+
 /**
  * A photo of about `size` with the camera of `track`, upright, and how long taking and decoding it took;
  * null when there is none better than `frame`: the browser takes none, the camera failed (the console
@@ -127,9 +135,9 @@ export async function photoBeyond(
       return { image, photoMs: taken - started, decodeMs: performance.now() - taken }
     }
     image.close()
-    console.warn('rn-scanner: the photo is no larger than the video frame, which is used instead')
+    skipped(`the photo is no larger than the video frame: ${image.width}x${image.height}`)
   } catch (e) {
-    console.warn('rn-scanner: no photo, the video frame is used instead:', e)
+    skipped(messageOf(e))
   }
   return null
 }

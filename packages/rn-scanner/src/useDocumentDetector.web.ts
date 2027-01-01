@@ -2,12 +2,10 @@
 // hands each new video frame to the detector's worker, and the latest result as React state.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import {
-  createDocumentDetector,
-  WEB_DEFAULT_THREADS,
-  type WebDocumentDetector,
-} from './detector.web'
-import { type DetectorOptions, detectorFallback, detectorModel } from './detectorModel'
+import { createDocumentDetector, loadInto, type WebDocumentDetector } from './detector.web'
+import type { DetectorOptions } from './detectorModel'
+import type { ScannerError, ScannerErrorCode } from './errors'
+import { loadError } from './loading'
 import type { ModelManifest } from './manifest'
 import { subscribeToResults } from './resultListeners'
 import type { FrameResult } from './types'
@@ -37,6 +35,8 @@ export interface DocumentDetectorState {
   readonly result: FrameResult | null
   /** Why the model could not be loaded (invalid manifest, a file not found, ...); null otherwise. */
   readonly error: string | null
+  /** What kind of failure `error` is, for the app's own words and reports; null without one. */
+  readonly errorCode: ScannerErrorCode | null
 }
 
 /**
@@ -110,7 +110,7 @@ export function useDocumentDetector({
 }: UseDocumentDetectorOptions): DocumentDetectorState {
   const detector = useMemo(() => createDocumentDetector(), [])
   const [result, setResult] = useState<FrameResult | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [failed, setFailed] = useState<ScannerError | null>(null)
 
   useEffect(() => {
     let active = true
@@ -120,17 +120,15 @@ export function useDocumentDetector({
       // Not after cleanup: `release` has run by then, and configuring would start a new worker.
       .then(() => {
         if (!active) return undefined
-        const options = { threads: threads ?? WEB_DEFAULT_THREADS }
-        return detector.configure(
-          detectorModel(manifest, options),
-          modelPath,
+        return loadInto(detector, manifest, modelPath, {
           web,
-          detectorFallback(fallback, options),
-        )
+          ...(threads === undefined ? {} : { threads }),
+          ...(fallback ? { fallback } : {}),
+        })
       })
       .then(
-        () => active && setError(null),
-        (e: unknown) => active && setError(e instanceof Error ? e.message : String(e)),
+        () => active && setFailed(null),
+        (e: unknown) => active && setFailed(loadError(e)),
       )
     return () => {
       active = false
@@ -145,5 +143,6 @@ export function useDocumentDetector({
     [detector],
   )
 
-  return { detector, frameOutput, result, error }
+  const { message = null, code = null } = failed ?? {}
+  return { detector, frameOutput, result, error: message, errorCode: code }
 }

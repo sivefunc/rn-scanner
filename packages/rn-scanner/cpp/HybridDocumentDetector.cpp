@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 #include <optional>
 #include <rnscanner/decode.hpp>
 #include <rnscanner/version.hpp>
@@ -114,7 +115,19 @@ std::unique_ptr<HybridDocumentDetector::Model> HybridDocumentDetector::load(
   }
   spec.intraOpThreads = positiveInt(model.threads, "threads");
   spec.coreML = model.coreML;
-  loaded->session = std::make_unique<OrtSession>(::rnscanner::filePath(modelPath), std::move(spec));
+  // `[code] message`: an exception reaches JavaScript as its text only (src/errors.ts reads the
+  // code).
+  const std::string file = ::rnscanner::filePath(modelPath);
+  if (!std::ifstream(file, std::ios::binary)) {
+    throw std::runtime_error("[model-missing] there is no file the app can read at " + file);
+  }
+  try {
+    loaded->session = std::make_unique<OrtSession>(file, std::move(spec));
+  } catch (const std::invalid_argument& e) {
+    throw std::runtime_error(std::string("[model-unusable] ") + e.what());
+  } catch (const std::exception& e) {
+    throw std::runtime_error(std::string("[model-open] ") + e.what());
+  }
   return loaded;
 }
 

@@ -21,6 +21,11 @@ The packages are on npm since 0.2.0.
 - **Benchmark:** the device run times the way from the camera to the screen and the CPU time of every
   thread, the capture run every step of a capture, and `profile.ts` the default model operator by
   operator on the phone.
+- **Diagnostics: `addDiagnosticsListener`.** One listener hears what loads and on what it runs, what fails and why, and
+  how each scan and capture went, for the app's own logs and error tracking (README, "When something fails"). What
+  failed has a code (`ScannerErrorCode`), also in the errors thrown (`ScannerError`) and as `errorCode` of
+  `useDocumentDetector`. Before, a model that could not use the GPU ran on the CPU without a word.
+- **`Page.originalSize`:** width and height of the whole photo.
 - **`rn-scanner/web`:** the library with the types it has on the web, for web files. Also `preloadDetector`, which
   downloads what the browser will use before the camera opens, and `focusAgain`.
 - **For an app with its own camera screen:** `useRefocus`, the rule by which the view asks the camera to focus;

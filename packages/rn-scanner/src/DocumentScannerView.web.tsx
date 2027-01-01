@@ -6,21 +6,23 @@ import { type CSSProperties, useCallback, useEffect, useRef, useState } from 're
 import { View } from 'react-native'
 import { capturePage, pageFromImage, sizeOf } from './capture.web'
 import type { WebImage } from './detector.web'
+import { ScannerError } from './errors'
 import type { Size } from './logic'
 import type { CaptureOptions } from './page'
 import {
+  cameraFailed,
   containerStyle,
   type ModelDetectorProps,
   renderOverlayOf,
   type ScannerViewBaseProps,
   type ScannerViewProps,
-  toError,
   useReplayScanner,
   useScannerCore,
   useViewSize,
 } from './scannerView'
 import { useDocumentDetector } from './useDocumentDetector.web'
 import { useRefocus } from './useRefocus'
+import { cameraError } from './web/camera.web'
 import { focusAgain } from './web/focus.web'
 import { videoSize } from './web/photo.web'
 
@@ -79,7 +81,7 @@ function useCameraStream(
   active: boolean,
   { width, height }: Size,
   refocus: ScannerViewProps<WebImage>['refocus'],
-  onError: (error: Error) => void,
+  onError: (error: ScannerError) => void,
 ) {
   const [preview, setPreview] = useState<Size | undefined>(undefined)
   const track = useRef<MediaStreamTrack | null>(null)
@@ -95,7 +97,7 @@ function useCameraStream(
       // meanwhile says nothing about the torch.
       if (track.current !== t) return
       torch.current = false
-      latestOnError.current(toError(e))
+      latestOnError.current(cameraError(e))
     })
   }, [])
 
@@ -112,7 +114,9 @@ function useCameraStream(
     }
     video.addEventListener('resize', onResize)
     if (!navigator.mediaDevices) {
-      latestOnError.current(new Error('the camera needs a secure page (HTTPS or localhost)'))
+      latestOnError.current(
+        new ScannerError('camera-insecure', 'the camera needs a secure page (HTTPS or localhost)'),
+      )
     } else {
       navigator.mediaDevices.getUserMedia(camera(width, height)).then(
         (s) => {
@@ -123,7 +127,8 @@ function useCameraStream(
           // `ended` fires when the camera goes away by itself (unplugged, permission withdrawn), not
           // for our own `stop()`. The video then stays on its last frame and nothing else fails.
           t?.addEventListener('ended', () => {
-            if (!stopped) latestOnError.current(new Error('the camera stopped'))
+            if (!stopped)
+              latestOnError.current(new ScannerError('camera-stopped', 'the camera stopped'))
           })
           if (t && torch.current) updateTorch(t)
           // Now and then Chrome's autofocus settles wrong as the camera opens, and stays there: on a budget
@@ -134,7 +139,7 @@ function useCameraStream(
           video.play().catch(() => {})
         },
         (e: unknown) => {
-          if (!stopped) latestOnError.current(toError(e))
+          if (!stopped) latestOnError.current(cameraError(e))
         },
       )
     }
@@ -164,14 +169,14 @@ function useCameraStream(
 
 function CameraScanner(props: ModelViewProps) {
   const { isActive = true, onError, style, capture, refocus = true } = props
-  const { detector, frameOutput, result, error } = useDocumentDetector(props)
+  const { detector, frameOutput, result, error, errorCode } = useDocumentDetector(props)
   const [video, setVideo] = useState<HTMLVideoElement | null>(null)
   const { preview, setTorch, focus } = useCameraStream(
     video,
     isActive,
     videoSize(capture),
     refocus,
-    (e) => onError?.(e),
+    (e) => cameraFailed(e, (known) => onError?.(known)),
   )
   const videoRef = useCallback(
     (v: HTMLVideoElement | null) => {
@@ -195,7 +200,7 @@ function CameraScanner(props: ModelViewProps) {
   const { size, onLayout } = useViewSize()
   const state = useScannerCore(
     props,
-    { detector, result, error, preview, takePage, setTorch },
+    { detector, result, error, errorCode, preview, takePage, setTorch },
     size,
   )
   // The whole picture: a point of the browser's camera also moves its exposure, and white paper would

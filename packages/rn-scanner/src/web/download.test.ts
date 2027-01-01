@@ -16,14 +16,21 @@ test('without a connection, takes the copy the browser keeps however old it is',
   expect(caches()).toEqual([undefined, 'force-cache'])
 })
 
-test('without a connection nor a copy, fails as the browser says', async () => {
+test('without a connection nor a copy, fails with what the browser says', async () => {
   fetching.mockRejectedValue(offline)
-  await expect(download('https://x.test/m.onnx', { signal })).rejects.toBe(offline)
+  await expect(download('https://x.test/m.onnx', { signal })).rejects.toMatchObject({
+    code: 'download-failed',
+    message: 'cannot fetch https://x.test/m.onnx: Failed to fetch',
+    cause: offline,
+  })
 })
 
 test('what the server refuses is not looked for in the cache', async () => {
   fetching.mockResolvedValue(new Response('', { status: 404 }))
-  await expect(download('https://x.test/m.onnx', { signal })).rejects.toThrow('HTTP 404')
+  await expect(download('https://x.test/m.onnx', { signal })).rejects.toMatchObject({
+    code: 'download-refused',
+    message: 'cannot fetch https://x.test/m.onnx: HTTP 404',
+  })
   expect(caches()).toEqual([undefined])
 })
 

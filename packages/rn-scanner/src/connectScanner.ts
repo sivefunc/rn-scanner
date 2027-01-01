@@ -1,6 +1,8 @@
 // Connects a scanner to a detector's results: the part of `useDocumentScanner` that is not React.
 
+import { report } from './diagnostics'
 import { measureQuadIn, visibleRegion } from './logic'
+import { createScanLog } from './logic/summary'
 import { subscribeToResults } from './resultListeners'
 import type { Scanner, ScannerInput, ScannerOptions, ScannerState } from './scanner'
 import type { Rect } from './types'
@@ -35,6 +37,8 @@ const regions = new WeakMap<object, Rect>()
  * Scanners that share a detector each judge the page against their own view. The detector itself
  * has one visible region, the last one set: brightness, and what a model with `crop:
  * 'visible-preview'` sees, follow that one.
+ *
+ * Stopping it reports how the scan went (`scan-ended`, diagnostics.ts).
  */
 export function connectScanner(
   scanner: Scanner,
@@ -42,7 +46,8 @@ export function connectScanner(
   options: () => ScannerOptions,
   setState: (state: ScannerState) => void,
 ): () => void {
-  return subscribeToResults(detector, (result) => {
+  const log = createScanLog(performance.now())
+  const stop = subscribeToResults(detector, (result) => {
     // The part of the frame the preview shows, so a page cut off by its edge is `partial`. It
     // follows the view and the frame size, which only the first result tells.
     const { view } = options()
@@ -65,6 +70,8 @@ export function connectScanner(
         : result
     const { state: next, fire, ticket } = scanner.push(measured, options())
     setState(next)
+    const { guidance, autoCapture } = next
+    log.update(result, { guidance, capture: autoCapture.state }, performance.now())
     if (!fire) return
     let outcome: Promise<unknown>
     try {
@@ -73,8 +80,18 @@ export function connectScanner(
       outcome = Promise.reject(e)
     }
     outcome.then(
-      () => setState(scanner.done(ticket, true)),
-      () => setState(scanner.done(ticket, false)),
+      () => {
+        log.captured(true)
+        setState(scanner.done(ticket, true))
+      },
+      () => {
+        log.captured(false)
+        setState(scanner.done(ticket, false))
+      },
     )
   })
+  return () => {
+    stop()
+    report({ type: 'scan-ended', ...log.summary(performance.now()) })
+  }
 }

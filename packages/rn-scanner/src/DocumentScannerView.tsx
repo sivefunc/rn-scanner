@@ -16,12 +16,17 @@ import {
   usePreviewOutput,
 } from 'react-native-vision-camera'
 import { capturePage, pageFromImage, photoResolution } from './capture'
-import { createDocumentDetector } from './detector'
-import { detectorFallback, detectorModel } from './detectorModel'
+import { createDocumentDetector, loadInto } from './detector'
+import { ScannerError } from './errors'
 import type { ModelManifest } from './manifest'
 import type { CaptureOptions } from './page'
-import { createAppleVisionDetector, DEFAULT_MIN_CONFIDENCE } from './providers/appleVision'
 import {
+  createAppleVisionDetector,
+  DEFAULT_MIN_CONFIDENCE,
+  startVision,
+} from './providers/appleVision'
+import {
+  cameraFailed,
   containerStyle,
   renderOverlayOf,
   type ScannerViewProps,
@@ -58,21 +63,20 @@ function useViewDetector(props: DocumentScannerViewProps) {
     [vision],
   )
   const start = useCallback(() => {
-    if (pair.vision) return pair.detector.start(DEFAULT_MIN_CONFIDENCE)
-    const options = { coreML, ...(threads === undefined ? {} : { threads }) }
+    if (pair.vision) return startVision(pair.detector, DEFAULT_MIN_CONFIDENCE)
     // Set whenever `provider` is the model's (ModelDetectorProps).
-    return pair.detector.configure(
-      detectorModel(manifest as ModelManifest, options),
-      modelPath as string,
-      detectorFallback(fallback, options),
-    )
+    return loadInto(pair.detector, manifest as ModelManifest, modelPath as string, {
+      coreML,
+      ...(threads === undefined ? {} : { threads }),
+      ...(fallback ? { fallback } : {}),
+    })
   }, [pair, manifest, modelPath, fallback, coreML, threads])
   return { detector: pair.detector, ...useFrameDetector(pair.detector, start) }
 }
 
 function CameraScanner(props: DocumentScannerViewProps) {
   const { isActive = true, onError, style, capture, refocus = true } = props
-  const { detector, frameOutput, result, error } = useViewDetector(props)
+  const { detector, frameOutput, result, error, errorCode } = useViewDetector(props)
   // 4:3 like the frames (`useDocumentDetector`) and Android's preview, so the photo shows what the
   // user and the detector saw and the live quad maps to it unchanged. usePhotoOutput compares the
   // size by value, so a new object per render does not rebuild the session.
@@ -103,13 +107,17 @@ function CameraScanner(props: DocumentScannerViewProps) {
   const { size, onLayout } = useViewSize()
   const state = useScannerCore(
     props,
-    { detector, result, error, preview, takePage, setTorch },
+    { detector, result, error, errorCode, preview, takePage, setTorch },
     size,
   )
 
   const latestOnError = useRef(onError)
   latestOnError.current = onError
-  const onCameraError = useCallback((e: Error) => latestOnError.current?.(e), [])
+  const onCameraError = useCallback((e: Error) => {
+    // VisionCamera tells no kinds of errors apart that are the same on both platforms.
+    const error = new ScannerError('camera-failed', e.message, e)
+    cameraFailed(error, (known) => latestOnError.current?.(known))
+  }, [])
   const controller = useCamera({
     device: 'back',
     isActive,

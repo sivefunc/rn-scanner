@@ -3,6 +3,7 @@
 // into JavaScript; the worker closes them.
 
 import type { WebFiles } from '../detectorModel'
+import type { LoadedFile } from '../diagnostics'
 import type { DetectorFallback, DetectorModel, FrameResult, PageFilter, Quad, Rect } from '../types'
 
 /**
@@ -62,6 +63,9 @@ export interface Configured {
   readonly coreVersion: string
   /** The ONNX Runtime execution provider the model runs on (the main model, with a fallback). */
   readonly backend: 'webgpu' | 'wasm'
+  /** Why it does not run with WebGPU although the browser has it. */
+  readonly slowerBecause?: string
+  readonly files: readonly LoadedFile[]
 }
 
 /** The answer to a request with an `id`: its value, or why it failed. */
@@ -69,6 +73,7 @@ export interface Reply {
   readonly type: 'reply'
   readonly id: number
   readonly value?: unknown
+  /** Of a `configure`, with its code (`withCode` in errors.ts). */
   readonly error?: string
 }
 
