@@ -32,10 +32,34 @@ const annotated: { width: number; height: number; quad: Quad } = (
   await Bun.file(at('../fixtures/annotations.json')).json()
 )['notebook-on-desk.jpg']
 
+/**
+ * Makes the worker tell each time it has read a camera frame's own planes. It falls back to drawing the
+ * frame without a word, and the corners are the same then.
+ */
+const tellPlanes: Bun.BunPlugin = {
+  name: 'tell when planes are read',
+  setup(build) {
+    build.onLoad({ filter: /worker-source[^/]*\.js$/ }, async ({ path }) => {
+      const { default: source } = (await import(path)) as { default: string }
+      const spy = `if (typeof VideoFrame === 'function') {
+        const { copyTo } = VideoFrame.prototype
+        const read = new BroadcastChannel('planes-read')
+        VideoFrame.prototype.copyTo = async function (...args) {
+          const layout = await copyTo.apply(this, args)
+          read.postMessage(null)
+          return layout
+        }
+      }\n`
+      return { contents: `export default ${JSON.stringify(spy + source)}`, loader: 'js' }
+    })
+  },
+}
+
 const built = await Bun.build({
   entrypoints: [at('./browser-page.web.ts')],
   target: 'browser',
   format: 'esm',
+  plugins: [tellPlanes],
 })
 const script = await built.outputs[0]?.text()
 
@@ -124,6 +148,8 @@ function problems(report: Report): string[] {
     (report.backend === 'webgpu') === webgpu ? '' : `the model ran on ${report.backend}`,
     off(report.still) < 0.03 ? '' : `still image: corners ${off(report.still)} off`,
     off(report.frame) < 0.03 ? '' : `camera frame: corners ${off(report.frame)} off`,
+    off(report.planes) < 0.03 ? '' : `camera frame in YCbCr: corners ${off(report.planes)} off`,
+    report.planesRead === false ? "the camera frame's own planes were not read" : '',
     report.empty === null ? '' : 'a page on the photo without one',
     page.bytes === page.width * page.height * 4 && page.width > 300
       ? ''
@@ -187,7 +213,8 @@ async function check(browser: string, setup: Setup): Promise<boolean> {
       const url = `http://localhost:${pages.port}/?${query}`
       const result = await visit(browser, profile, url, report.promise)
       const wrong = problems(result)
-      const outcome = wrong.length > 0 ? wrong.join('; ') : 'ok'
+      const drawn = !('error' in result) && result.planesRead === null
+      const outcome = wrong.join('; ') || (drawn ? 'ok (this browser shows no planes)' : 'ok')
       console.log(`  ${setup.name}, the files' server ${server}: ${outcome}`)
       if (wrong.length > 0) passed = false
     }

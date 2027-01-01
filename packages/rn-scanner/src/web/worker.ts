@@ -11,7 +11,7 @@ import * as ort from 'onnxruntime-web'
 import factory from '../../wasm/core.js'
 import { NOT_LOADED } from '../resultError'
 import type { DetectorModel, FrameResult } from '../types'
-import { instantiateCore } from './core'
+import { instantiateCore, type YuvPixels } from './core'
 import { download } from './download'
 import {
   checkModelShapes,
@@ -100,6 +100,43 @@ function timedPixels(
   const start = performance.now()
   const pixels = readPixels(source, longest)
   return { pixels, copyMs: performance.now() - start }
+}
+
+/**
+ * The pixels of a camera frame as the camera gives them, in the core's memory, or null when this frame has
+ * to be drawn and read as RGBA (`readPixels`): a browser that shows no planes (Safari gives other formats,
+ * an `ImageBitmap` has none), a turned or stretched frame, or colors the core does not convert.
+ *
+ * It saves the conversion to RGBA and two copies. Does not close `frame`.
+ */
+async function readYuv(frame: VideoFrame | ImageBitmap, to: Engine): Promise<YuvPixels | null> {
+  if (!('copyTo' in frame)) return null
+  const { format, colorSpace, visibleRect, displayWidth: width, displayHeight: height } = frame
+  // `rotation` and `flip` are of 2025: a browser without them gives no frame that needs them.
+  const { rotation = 0, flip = false } = frame as { rotation?: number; flip?: boolean }
+  const upright = rotation === 0 && !flip
+  const unscaled = visibleRect?.width === width && visibleRect.height === height
+  const bt601 = colorSpace.matrix === 'smpte170m' || colorSpace.matrix === 'bt470bg'
+  if (!upright || !unscaled || !bt601 || (format !== 'I420' && format !== 'NV12')) return null
+  const [y, u, v] = await frame.copyTo(to.yuvMemory(frame.allocationSize()))
+  if (!y || !u) return null
+  // NV12: one plane with a Cb and a Cr sample in turns.
+  const uv = v
+    ? ({ u: u.offset, v: v.offset, stride: u.stride, step: 1 } as const)
+    : ({ u: u.offset, v: u.offset + 1, stride: u.stride, step: 2 } as const)
+  return to.fitYuv({ width, height, y, uv }, LIVE_LONG_SIDE, colorSpace.fullRange !== true)
+}
+
+/** A camera frame's pixels, its own where they can be read, and how long that took. Closes `frame`. */
+async function framePixels(
+  frame: VideoFrame | ImageBitmap,
+): Promise<{ pixels: Pixels | YuvPixels; copyMs: number }> {
+  const start = performance.now()
+  // A frame that says it has planes may still not give them: it is drawn then.
+  const yuv = engine ? await readYuv(frame, engine).catch(() => null) : null
+  if (!yuv) return timedPixels(frame, LIVE_LONG_SIDE)
+  frame.close()
+  return { pixels: yuv, copyMs: performance.now() - start }
 }
 
 // The pixels of the images sent with `keep`: reading a 5 megapixel photo took a budget phone 160 ms, and
@@ -274,16 +311,16 @@ async function configure(request: ConfigureRequest): Promise<void> {
  * error result. `copyMs` and `totalMs` are set here, because the engine sees neither the reading nor
  * what came before it: making the bitmap, and waiting for this thread and for its turn.
  */
-async function detection(
-  read: () => { pixels: Pixels; copyMs: number },
+async function detection<T extends { width: number; height: number }>(
+  read: () => Promise<{ pixels: T; copyMs: number }>,
   timestampMs: number,
   startedAt: SharedTime,
-  detect: (engine: Engine, pixels: Pixels) => Promise<FrameResult>,
+  detect: (engine: Engine, pixels: T) => Promise<FrameResult>,
 ): Promise<FrameResult> {
   let copyMs = 0
   let result: FrameResult
   try {
-    const source = read()
+    const source = await read()
     copyMs = source.copyMs
     result = engine
       ? await detect(engine, source.pixels)
@@ -302,7 +339,7 @@ async function handle(request: Exclude<WorkerRequest, ConfigureRequest>): Promis
       // Before the frame is read, which closes it: the result tells the size of the frame, not ours.
       const size = sizeOf(frame)
       const result = await detection(
-        () => timedPixels(frame, LIVE_LONG_SIDE),
+        () => framePixels(frame),
         timestampMs,
         startedAt,
         (e, pixels) => e.detectFrame(pixels, visible, timestampMs),
@@ -313,7 +350,7 @@ async function handle(request: Exclude<WorkerRequest, ConfigureRequest>): Promis
     case 'detect': {
       const { id, crop, startedAt } = request
       const value = await detection(
-        () => requestPixels(request),
+        async () => requestPixels(request),
         0,
         startedAt,
         (e, pixels) => e.detectImage(pixels, crop),
@@ -344,7 +381,7 @@ async function handle(request: Exclude<WorkerRequest, ConfigureRequest>): Promis
 }
 
 /** The frame description of an image that could not be read or detected. */
-function info(pixels: Pixels | null, timestampMs: number) {
+function info(pixels: { width: number; height: number } | null, timestampMs: number) {
   return {
     width: pixels?.width ?? 0,
     height: pixels?.height ?? 0,
