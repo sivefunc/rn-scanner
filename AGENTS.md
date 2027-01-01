@@ -139,6 +139,15 @@ Gotchas:
 - `./gradlew :app:assembleRelease` does not bundle the JavaScript again when only
   `packages/rn-scanner/src` changed (the task says UP-TO-DATE), and the APK keeps the old code:
   force it with `./gradlew :app:createBundleReleaseJsAndAssets --rerun :app:assembleRelease`.
+- The ONNX Runtime build for JavaScript Promise Integration (`jspi`) never finishes two sessions created at
+  once: the worker creates the model and the fallback one after the other (`src/web/worker.ts`).
+- Firefox opens visited pages again in the background, for its thumbnails. A browser check that counts
+  requests or reports must count only those of the visit it asked for (`scripts/check-browser.ts`).
+- A limit in a test (a tolerance, a largest difference) is measured first, on the native build and on the
+  WebAssembly one, with a short script. Two guessed ones failed only in CI.
+- After an over-the-air update (expo-updates), expo-asset's `localUri` on iOS is a percent-encoded URI
+  (`Application%20Support`). Removing `file://` is not enough, and neither a development build nor the
+  version of the store shows it: test the model's loading on an updated build too.
 - VisionCamera's `focusTo` starts no focus scan on Android unless `adaptiveness` is `'locked'`: with
   its default the call succeeds and the lens stays where it is (VisionCamera 5.2.5, CameraX 1.7).
 - The static web export (`expo export --platform web`) has asset paths under
