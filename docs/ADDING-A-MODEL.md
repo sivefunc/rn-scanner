@@ -126,10 +126,10 @@ corner named by its place in the image (TL is the one nearest the image's top le
   gives logits, append one, as for heatmaps (step 2).
 
 A model whose output is something else (a document mask) needs a decoder in the C++ core
-(`cpp/core/src/decode.cpp`), its WebAssembly export, the manifest type and the native detector
+(`packages/rn-scanner/cpp/core/src/decode.cpp`), its WebAssembly export, the manifest type and the native detector
 before its package can work. Open an issue first; that is code, not a model package. The commit
 `feat: coords output kind, DocAligner LC050 provider` (the point-regression model PReg-LC050-XAtt) is the worked example of adding a kind:
-`decodeCoords` in the core and its tests, the export in `cpp/core/wasm/exports.cpp`,
+`decodeCoords` in the core and its tests, the export in `packages/rn-scanner/cpp/core/wasm/exports.cpp`,
 `Core.decodeCoords`, `parseManifest`, the web engine and the native detector
 (`HybridDocumentDetector.cpp`, `OrtSession.cpp`).
 

@@ -36,8 +36,8 @@ Pod::Spec.new do |s|
   s.source_files = [
     # The module (C++ HybridObject, ONNX Runtime session, frame mailbox and adapter)
     "cpp/*.{hpp,cpp}",
-    # The C++ core of this repository (cpp/core), compiled through one wrapper per source file
-    "ios/core/*.cpp",
+    # The C++ core. Its headers are not here: CocoaPods would put them all in one folder.
+    "cpp/core/src/*.cpp",
     # The Apple Vision detector: C++ HybridObject, Vision called from Objective-C++
     "ios/*.{hpp,cpp,mm}",
   ]
@@ -52,9 +52,8 @@ Pod::Spec.new do |s|
   s.libraries = "sqlite3", "z"
 
   xcconfig = {
-    # The core's headers (`#include <rnscanner/...>`). Through a node_modules symlink, `..` is
-    # resolved from the package's real directory by the file system.
-    "HEADER_SEARCH_PATHS" => "\"$(PODS_TARGET_SRCROOT)/../../cpp/core/include\"",
+    # The core's headers (`#include <rnscanner/...>`).
+    "HEADER_SEARCH_PATHS" => "\"$(PODS_TARGET_SRCROOT)/cpp/core/include\"",
     # `#include <onnxruntime_cxx_api.h>`, as on Android; the headers are the same in every slice.
     # As system headers, so their documentation warnings stay out of the app's build log.
     "SYSTEM_HEADER_SEARCH_PATHS" =>

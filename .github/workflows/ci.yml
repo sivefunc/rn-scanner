@@ -31,13 +31,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # A fixed clang-format version, so the format check changes only with this line.
       - run: sudo apt-get update && sudo apt-get install -y ninja-build clang-format-18
-      - run: cmake -S cpp/core -B build -G Ninja
+      - run: cmake -S packages/rn-scanner/cpp/core -B build -G Ninja
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
       # The same suite under AddressSanitizer and UndefinedBehaviorSanitizer. On x86-64 a float
       # out of the int range does not saturate when converted, so such a conversion must never run.
       - run: >-
-          cmake -S cpp/core -B build-sanitize -G Ninja -DCMAKE_BUILD_TYPE=Debug
+          cmake -S packages/rn-scanner/cpp/core -B build-sanitize -G Ninja -DCMAKE_BUILD_TYPE=Debug
           -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
       - run: cmake --build build-sanitize
       - run: ctest --test-dir build-sanitize --output-on-failure
@@ -48,7 +48,7 @@ jobs:
       - run: cmake --build build-native
       - run: ctest --test-dir build-native --output-on-failure
       - run: >-
-          find cpp packages/rn-scanner/cpp packages/rn-scanner/android/src packages/rn-scanner/ios -name '*.hpp' -o -name '*.cpp' -o -name '*.mm'
+          find packages/rn-scanner/cpp packages/rn-scanner/android/src packages/rn-scanner/ios -name '*.hpp' -o -name '*.cpp' -o -name '*.mm'
           | xargs clang-format-18 --dry-run -Werror
   # The native module's host tests on macOS, where they include the Apple Vision runner
   # (ios/visionRunner.mm) on the real framework; `cpp` runs the others with sanitizers.

@@ -14,7 +14,7 @@ reviews:
     - '!skills-lock.json'
     - '!packages/rn-scanner/nitrogen/generated/**'
   path_instructions:
-    - path: 'cpp/core/**'
+    - path: 'packages/rn-scanner/cpp/core/**'
       instructions: |
         - No heap allocation inside per-frame functions (preprocess, decode*, measureLuma).
         - No exceptions thrown from per-frame paths.
@@ -55,8 +55,6 @@ reviews:
           extracted output and never committed.
         - Objective-C++ (.mm) only for calls into Apple frameworks (Vision in visionRunner.mm);
           the detector itself is C++ sharing the native module's code.
-        - Each file in ios/core/ is a one-line include of a core source file; a new core source
-          needs one.
         - macOS file systems ignore case: a core header must not share its name with a Nitro
           generated header (photometrics.hpp was shadowed by Photometrics.hpp, hence luma.hpp).
     - path: 'packages/rn-scanner/RnScanner.podspec'

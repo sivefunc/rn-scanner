@@ -621,15 +621,15 @@ done
 ## Repository layout
 
 ```
-cpp/core/                C++20 core, standard library only (tests use doctest)
-  include/rnscanner/     public headers: types, preprocess, decode, geometry, luma, imageops
-  wasm/                  C ABI and the WebAssembly build
-  tools/                 parity fixture generator
 packages/rn-scanner/     the library package
   src/                   TypeScript: hooks, view, capture, detector wrappers
   src/logic/             decision layer
   src/web/               the WebAssembly core's wrapper, the web detector's pipeline and its worker
   cpp/                   the native module (Nitro HybridObjects, ONNX Runtime session, frame thread)
+  cpp/core/              C++20 core, standard library only (tests use doctest)
+    include/rnscanner/   public headers: types, preprocess, decode, geometry, luma, imageops
+    wasm/                C ABI and the WebAssembly build
+    tools/               parity fixture generator
   android/, ios/         platform builds (Gradle with CMake; podspec, Apple Vision runner)
   wasm/                  build output: core.{js,wasm} and the worker script (`*.d.ts` are committed)
   fixtures/              test photos (CC0) and their annotations
