@@ -30,7 +30,7 @@ export type WorkerRequest =
       /** Absolute URL of the `.onnx` file (the worker has no base URL); `files` are absolute too. */
       readonly modelUrl: string
       /** `ortWasm`: the file of the ONNX Runtime build this worker's script has. */
-      readonly files: Omit<WebFiles, 'ortWasmCpu'>
+      readonly files: Pick<WebFiles, 'coreWasm' | 'ortWasm'>
       /** The fallback model, its `modelPath` an absolute URL; none when unset. */
       readonly fallback: DetectorFallback | undefined
     }

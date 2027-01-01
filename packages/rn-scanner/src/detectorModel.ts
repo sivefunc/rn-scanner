@@ -7,7 +7,7 @@ import type { DetectorFallback, DetectorModel } from './types'
 /**
  * Where the web detector fetches its WebAssembly files from. Serve them as static assets of the app
  * (for example with Metro's asset loader and expo-asset) and pass their URLs. A browser downloads
- * `coreWasm` and one of the other two.
+ * `coreWasm` and one of the other three.
  */
 export interface WebFiles {
   /** URL of `wasm/core.wasm` of this package (the C++ core). */
@@ -17,6 +17,11 @@ export interface WebFiles {
    * with WebGPU. Served as `application/wasm`, Chrome keeps its compiled code for the next visit.
    */
   readonly ortWasm: string
+  /**
+   * URL of `dist/ort-wasm-simd-threaded.jspi.wasm` of the same package (17.9 MB), ONNX Runtime with WebGPU
+   * for the browsers that have JavaScript Promise Integration (since Chrome 137, Firefox 153 and Safari 27).
+   */
+  readonly ortWasmJspi: string
   /**
    * URL of `dist/ort-wasm-simd-threaded.wasm` of the same package (14.8 MB), ONNX Runtime without WebGPU,
    * for the browsers that have none. The corners are the same.

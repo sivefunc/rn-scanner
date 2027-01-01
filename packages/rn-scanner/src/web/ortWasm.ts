@@ -1,4 +1,4 @@
-// ONNX Runtime's WebAssembly in the web worker (29.5 MB, or 14.8 MB without WebGPU): compiled from its URL, so that a browser can
+// ONNX Runtime's WebAssembly in the web worker (15 to 30 MB): compiled from its URL, so that a browser can
 // keep the compiled code for the next visit, and handed to ONNX Runtime, which takes only bytes or a URL.
 
 import type { Env } from 'onnxruntime-web'

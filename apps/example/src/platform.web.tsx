@@ -22,6 +22,7 @@ export async function loadImage(module: number): Promise<StillImage> {
 export const WEB_FILES: WebFiles = {
   coreWasm: Asset.fromModule(require('rn-scanner/wasm/core.wasm')).uri,
   ortWasm: Asset.fromModule(require('onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm')).uri,
+  ortWasmJspi: Asset.fromModule(require('onnxruntime-web/ort-wasm-simd-threaded.jspi.wasm')).uri,
   ortWasmCpu: Asset.fromModule(require('onnxruntime-web/ort-wasm-simd-threaded.wasm')).uri,
 }
 

@@ -21,6 +21,7 @@ export function absoluteUrls(
     files: {
       coreWasm: resolve(files.coreWasm),
       ortWasm: resolve(files.ortWasm),
+      ortWasmJspi: resolve(files.ortWasmJspi),
       ortWasmCpu: resolve(files.ortWasmCpu),
     },
   }

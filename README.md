@@ -359,19 +359,19 @@ Measured on a budget phone, step by step, also inside the model:
 
 The API is the one of iOS and Android, with these differences:
 
-- `modelPath` is the model's URL, and the detector needs the URLs of three WebAssembly files, passed
-  as `web: { coreWasm, ortWasm, ortWasmCpu }` (`DetectorOptions`, `useDocumentDetector`, and the `web`
-  prop of `DocumentScannerView`): `wasm/core.wasm` of this package, and ONNX Runtime with and without
-  WebGPU, `onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm` and
-  `onnxruntime-web/ort-wasm-simd-threaded.wasm`. With Metro (Expo), add `wasm` and `onnx` to
-  `resolver.assetExts` and take the URLs with expo-asset (`apps/example/src/platform.web.tsx`).
-- The worker is a prebuilt script inside the package (`wasm/worker-source.js`, and
-  `wasm/worker-source-cpu.js` without WebGPU, built by `bun run web:build`), started from a `blob:`
-  URL, so the app's bundler never processes ONNX Runtime Web. A Content Security Policy must allow `worker-src blob:`. The detector resolves the
+- `modelPath` is the model's URL, and the detector needs the URLs of its WebAssembly files, passed as
+  `web: { coreWasm, ortWasm, ortWasmJspi, ortWasmCpu }` (`DetectorOptions`, `useDocumentDetector`, and the
+  `web` prop of `DocumentScannerView`): `wasm/core.wasm` of this package, and three builds of ONNX Runtime
+  from `onnxruntime-web`, listed [below](#the-first-download-and-offline). With Metro (Expo), add `wasm`
+  and `onnx` to `resolver.assetExts` and take the URLs with expo-asset
+  (`apps/example/src/platform.web.tsx`).
+- The worker is a prebuilt script inside the package (`wasm/worker-source*.js`, one for each build of ONNX
+  Runtime, built by `bun run web:build`), started from a `blob:` URL, so the app's bundler never processes ONNX Runtime Web. A Content Security Policy must allow `worker-src blob:`. The detector resolves the
   model and WebAssembly URLs against the page before handing them to the worker, since a `blob:`
   worker has no base for relative URLs.
 - ONNX Runtime Web uses WebGPU when the browser has it, else WebAssembly, on one thread by default
-  (below). A browser downloads only the build it can use; see [below](#the-first-download-and-offline).
+  (below). The detector picks the smallest build that uses what the browser has, and the browser downloads
+  only that one.
 - `useDocumentDetector` returns `frameOutput` as a ref for a `<video>` that plays a camera stream;
   `DocumentScannerView` opens the camera itself (`getUserMedia`). The camera needs HTTPS or
   localhost.
@@ -382,11 +382,16 @@ The API is the one of iOS and Android, with these differences:
 
 The files are downloaded on first use, and the browser keeps them:
 
-| File                                      | Size    | Compressed (gzip / zstd -3 / Brotli 11) |
-| ----------------------------------------- | ------- | --------------------------------------- |
-| ONNX Runtime with WebGPU (`ortWasm`)      | 29.5 MB | 7.0 / 5.9 / 4.1 MB                      |
-| or ONNX Runtime without it (`ortWasmCpu`) | 14.8 MB | 3.9 / 3.4 / 2.4 MB                      |
-| The default model                         | 6.7 MB  | 6.2 / 6.2 / 5.9 MB                      |
+| File                                                              | For browsers                                              | Size    | Compressed (gzip / zstd -3 / Brotli 11) |
+| ----------------------------------------------------------------- | --------------------------------------------------------- | ------- | --------------------------------------- |
+| `ortWasmJspi`: `onnxruntime-web/ort-wasm-simd-threaded.jspi.wasm` | with WebGPU and JSPI (Chrome 137, Firefox 153, Safari 27) | 17.9 MB | 4.5 / 4.0 / 2.8 MB                      |
+| or `ortWasm`: `onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm`  | with WebGPU, older                                        | 29.5 MB | 7.0 / 5.9 / 4.1 MB                      |
+| or `ortWasmCpu`: `onnxruntime-web/ort-wasm-simd-threaded.wasm`    | without WebGPU                                            | 14.8 MB | 3.9 / 3.4 / 2.4 MB                      |
+| The default model                                                 | all                                                       | 6.7 MB  | 6.2 / 6.2 / 5.9 MB                      |
+
+JSPI is JavaScript Promise Integration: WebAssembly waits for the GPU by itself. Without it, ONNX Runtime
+needs a larger build to do so. On a budget phone the `ortWasmJspi` build was ready in two thirds of the time and
+Chrome took less than half the memory ([measurements](https://github.com/sivefunc/rn-scanner/pull/58)).
 
 What the server sends decides how long that takes, and how the next visit goes:
 
@@ -649,8 +654,9 @@ bun run wasm:build && bun run wasm:test                               # C++ core
 (cd packages/models/docaligner-fastvit-t8 && bun run fetch)          # model file, checked by sha256
 bun test packages/rn-scanner/src/e2e.test.ts                          # photo → corners with the model
 bun run model:check packages/models/docaligner-fastvit-t8             # a model package's checks
-bun run web:build                                                     # the web detector's worker, with and without WebGPU
-bun run web:check <browser binary>...                                 # that worker in real browsers, headless
+bun run web:build                                                     # the web detector's worker, one per build of ONNX Runtime
+(cd packages/models/docaligner-lcnet100 && bun run fetch)             # the second model the next command uses
+bun run web:check [--webgpu] <browser binary>...                      # that worker in real browsers, headless
 ```
 
 Contributions go through pull requests; read [AGENTS.md](AGENTS.md) first.

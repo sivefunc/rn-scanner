@@ -6,6 +6,7 @@ import type { WebDocumentDetector } from './detector.web'
 // The prebuilt worker script is not needed (and may not be built): no worker is started.
 mock.module('../wasm/worker-source.js', () => ({ default: '' }))
 mock.module('../wasm/worker-source-cpu.js', () => ({ default: '' }))
+mock.module('../wasm/worker-source-jspi.js', () => ({ default: '' }))
 
 let unreadable = false
 class FakeVideoFrame {
