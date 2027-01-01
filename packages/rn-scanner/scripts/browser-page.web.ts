@@ -13,10 +13,11 @@ async function image(url: string): Promise<HTMLImageElement> {
   return img
 }
 
+const query = new URLSearchParams(globalThis.location.search)
+
 async function run(): Promise<Report> {
   // The large files come from a server of their own, which the check can stop.
-  const file = (name: string) =>
-    `${new URLSearchParams(globalThis.location.search).get('files')}/${name}`
+  const file = (name: string) => `${query.get('files')}/${name}`
   const manifest = parseManifest(await (await fetch('/manifest.json')).json())
   const detector = await loadDetector(manifest, file('model.onnx'), {
     web: {
@@ -46,4 +47,4 @@ async function run(): Promise<Report> {
 }
 
 const report: Report = await run().catch((e) => ({ error: String(e) }))
-await fetch('/report', { method: 'POST', body: JSON.stringify(report) })
+await fetch(`/report?visit=${query.get('visit')}`, { method: 'POST', body: JSON.stringify(report) })

@@ -96,12 +96,16 @@ function problems(report: Report): string[] {
 
 async function check(browser: string): Promise<boolean> {
   let report = Promise.withResolvers<Report>()
+  let visits = 0
   const pages = Bun.serve({
     port: 0,
     async fetch(request) {
-      const { pathname } = new URL(request.url)
+      const { pathname, searchParams } = new URL(request.url)
       if (pathname === '/report') {
-        report.resolve((await request.json()) as Report)
+        const found = (await request.json()) as Report
+        // Firefox opens the page of the first visit again during the second, in the background and with
+        // a cache of its own, for the picture of its new-tab page: that one has nothing kept.
+        if (searchParams.get('visit') === String(visits)) report.resolve(found)
         return new Response()
       }
       if (pathname === '/') {
@@ -134,13 +138,15 @@ async function check(browser: string): Promise<boolean> {
       })
     },
   })
-  const url = `http://localhost:${pages.port}/?files=http://localhost:${files.port}`
+  const filesUrl = `http://localhost:${files.port}`
   const profile = await mkdtemp(join(tmpdir(), 'rn-scanner-browser-'))
   let passed = true
   try {
     for (const connection of ['with a connection', 'without one']) {
       if (connection === 'without one') await files.stop(true)
       report = Promise.withResolvers()
+      visits++
+      const url = `http://localhost:${pages.port}/?visit=${visits}&files=${filesUrl}`
       const result = await visit(browser, profile, url, report.promise)
       const wrong = problems(result)
       const engine = 'error' in result ? '' : ` (${result.backend})`
