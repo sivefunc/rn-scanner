@@ -4,10 +4,10 @@ import { createRefocus } from './refocus'
 
 /** The times, every 100 ms up to `endMs`, at which the rule asks for focus. */
 function asks(failingAt: (tMs: number) => Guidance[], endMs: number, onHold = false): number[] {
-  const refocus = createRefocus(onHold)
+  const refocus = createRefocus()
   const times: number[] = []
   for (let t = 0; t <= endMs; t += 100) {
-    if (!refocus.update(failingAt(t), t)) continue
+    if (!refocus.update(failingAt(t), t, onHold)) continue
     refocus.asked(t)
     times.push(t)
   }
@@ -66,4 +66,14 @@ test('with `onHold` a page that stays blurred is still asked for again, never wi
   // A page that comes and goes does not keep the lens moving.
   const flicker = (t: number): Guidance[] => (t % 1000 < 500 ? [] : ['no-document'])
   expect(asks(flicker, 9000, true)).toEqual([0, 4000, 8000])
+})
+
+test('`onHold` turned on later keeps what was asked before', () => {
+  const refocus = createRefocus()
+  expect(refocus.update(['blurred'], 0)).toBe(false)
+  expect(refocus.update(['blurred'], 1500)).toBe(true)
+  refocus.asked(1500)
+  expect(refocus.update([], 6000, true)).toBe(false)
+  refocus.update(['no-document'], 6100, true)
+  expect(refocus.update([], 6200, true)).toBe(true)
 })

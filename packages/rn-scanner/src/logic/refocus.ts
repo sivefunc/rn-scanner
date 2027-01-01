@@ -21,8 +21,11 @@ export interface Refocus {
   /**
    * Notes the problems of a new detection (`ScannerState.failing`) at `tMs` (milliseconds,
    * non-decreasing). True when the camera should focus on the page now, until `asked` is called.
+   *
+   * @param onHold Also once for each page that comes into view, as soon as nothing but blur is wrong with
+   *               it: the scan then runs while the countdown does (`AutoCapture.update`). Default false.
    */
-  update(failing: readonly Guidance[], tMs: number): boolean
+  update(failing: readonly Guidance[], tMs: number, onHold?: boolean): boolean
   /** Notes that the camera was asked at `tMs`: the next request is due 4 s later at the earliest. */
   asked(tMs: number): void
 }
@@ -30,17 +33,14 @@ export interface Refocus {
 /**
  * Creates the rule: true once the page has been `blurred` for 1.5 s without moving, then every 4 s
  * while it stays so. Blur of a page that moves is not the lens's fault and does not count.
- *
- * @param onHold Also true, once for each page that comes into view, as soon as nothing but blur is wrong
- *               with it: the scan then runs while the countdown does (`AutoCapture.update`, `held`).
  */
-export function createRefocus(onHold = false): Refocus {
+export function createRefocus(): Refocus {
   let since: number | null = null
   let askedMs = Number.NEGATIVE_INFINITY
   /** The page in view has been focused on. */
   let met = false
   return {
-    update(failing, tMs) {
+    update(failing, tMs, onHold = false) {
       if (failing.includes('no-document')) met = false
       const still = !failing.includes('moving') && !failing.includes('hold-still')
       if (still && failing.includes('blurred')) since ??= tMs

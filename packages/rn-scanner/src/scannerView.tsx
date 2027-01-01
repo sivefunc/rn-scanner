@@ -321,7 +321,7 @@ export function useRefocus(
   onHold: boolean,
   focusAt: (x: number, y: number) => Promise<void>,
 ) {
-  const rule = useMemo(() => createRefocus(onHold), [onHold])
+  const rule = useMemo(createRefocus, [])
   const seen = useRef<ScannerState['failing'] | null>(null)
   const latestFocusAt = useRef(focusAt)
   latestFocusAt.current = focusAt
@@ -330,12 +330,12 @@ export function useRefocus(
     // state, array included: the page may be gone, so that neither asks nor counts as blurred.
     if (failing === seen.current) return
     seen.current = failing
-    if (!rule.update(failing, performance.now()) || refocus === false || !viewQuad) return
+    if (!rule.update(failing, performance.now(), onHold) || refocus === false || !viewQuad) return
     rule.asked(performance.now())
     const x = viewQuad.reduce((sum, p) => sum + p.x, 0) / 4
     const y = viewQuad.reduce((sum, p) => sum + p.y, 0) / 4
     latestFocusAt.current(x, y).catch(() => {})
-  }, [rule, failing, viewQuad, refocus])
+  }, [rule, failing, viewQuad, refocus, onHold])
 }
 
 /**
