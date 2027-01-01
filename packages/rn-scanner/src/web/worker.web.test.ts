@@ -7,6 +7,9 @@ import type { DetectorModel, FrameResult, Quad } from '../types'
 import type { WorkerMessage, WorkerRequest } from './protocol'
 
 const released: string[] = []
+/** The sessions being created now, and the most there were at once. */
+let creating = 0
+let mostCreating = 0
 /** How many times the pixels of an image were read. */
 let reads = 0
 const ortEnv: { wasm: { numThreads?: number } } = { wasm: {} }
@@ -17,6 +20,9 @@ mock.module('onnxruntime-web', () => ({
     // A model's bytes are its name (see `fetch` below).
     create: async (bytes: Uint8Array) => {
       const name = new TextDecoder().decode(bytes)
+      mostCreating = Math.max(mostCreating, ++creating)
+      await null
+      creating--
       return { inputMetadata: [], outputMetadata: [], release: async () => released.push(name) }
     },
   },
@@ -86,14 +92,16 @@ afterAll(() => {
 
 const send = (request: WorkerRequest) =>
   (globalThis.onmessage as unknown as (e: { data: WorkerRequest }) => void)({ data: request })
-const configure = (id: number, name: string, threads = 2) =>
+const configure = (id: number, name: string, threads = 2, second?: string) =>
   send({
     type: 'configure',
     id,
     model: { outputName: name, threads } as DetectorModel,
     modelUrl: name,
     files: { coreWasm: 'core', ortWasm: 'ort' },
-    fallback: undefined,
+    fallback: second
+      ? { model: { outputName: second } as DetectorModel, modelPath: second, afterMisses: 1 }
+      : undefined,
   })
 /** Asks for a detection that started `agoMs` ago. */
 const detect = (id: number, agoMs = 0) =>
@@ -139,6 +147,15 @@ test('a model that never downloads holds up neither detection nor a later model'
   detect(5)
   expect(await answer(5)).toMatchObject({ value: { detectedBy: 'b' } })
   expect(released).toEqual(['a'])
+})
+
+test('a second model is created after the first, and both go when another replaces them', async () => {
+  configure(40, 'main', 2, 'second')
+  expect(await answer(40)).toMatchObject({ value: { coreVersion: 'test' } })
+  expect(mostCreating).toBe(1)
+  configure(41, 'next')
+  await answer(41)
+  expect(released.slice(-2)).toEqual(['main', 'second'])
 })
 
 test("a detection's total counts from its start, with the waits and the reading", async () => {

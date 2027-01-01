@@ -1,7 +1,7 @@
 // The web detector's worker: the WebAssembly core and ONNX Runtime Web, off the main thread. It
 // reads the pixels of the frames and images it is sent and runs the pipeline of engine.ts on
-// them. `bun run web:build` bundles it into two ES modules, with and without WebGPU
-// (scripts/build-worker.ts); detector.web.ts starts one of them as a module worker.
+// them. `bun run web:build` bundles it into one ES module per build of ONNX
+// Runtime (scripts/build-worker.ts); detector.web.ts starts one of them as a module worker.
 //
 // Requests run one at a time, in the order they arrive: ONNX Runtime runs one session call at a
 // time, and the core's buffers are shared. Only the downloads of a `configure` run beside them, so
@@ -141,9 +141,6 @@ function wasmThreads(wanted: number): number {
   return self.crossOriginIsolated && typeof Worker !== 'undefined' ? wanted : 1
 }
 
-/** A loaded model and the execution provider it runs on. */
-type Session = Awaited<ReturnType<typeof createSession>>
-
 /**
  * An ONNX Runtime session for the model: WebGPU when the browser has it and the model runs on
  * it, else WebAssembly (SIMD). The build without WebGPU, for browsers without it, refuses the first.
@@ -210,26 +207,17 @@ async function load(
     ortModule = ortCompiled
     startFromModule(ort.env.wasm, ortModule)
   }
-  const loading = [
-    createSession(new Uint8Array(modelBytes)),
-    fallbackBytes ? createSession(new Uint8Array(fallbackBytes)) : null,
-  ] as const
-  let loaded: [Awaited<ReturnType<typeof instantiateCore>>, Session, Session | null]
-  try {
-    loaded = await Promise.all([instantiateCore(factory, coreWasm), ...loading])
-  } catch (e) {
-    // A model that loaded while another load failed is released: its memory is not collected.
-    for (const l of loading)
-      l?.then(
-        (m) => m.session.release().catch(() => {}),
-        () => {},
-      )
-    throw e
-  }
-  const [core, main, second] = loaded
-  const sessions = second ? [main.session, second.session] : [main.session]
+  const core = await instantiateCore(factory, coreWasm)
+  const sessions: ort.InferenceSession[] = []
   let next: Engine
+  let backend: Configured['backend']
   try {
+    // One after the other: the build for JavaScript Promise Integration never finishes two at once
+    // (1.31.1, https://github.com/sivefunc/rn-scanner/pull/PRNUMBER).
+    const main = await createSession(new Uint8Array(modelBytes))
+    sessions.push(main.session)
+    const second = fallbackBytes ? await createSession(new Uint8Array(fallbackBytes)) : null
+    if (second) sessions.push(second.session)
     checkModelShapes(model, main.session.inputMetadata, main.session.outputMetadata)
     if (fallback && second) {
       checkModelShapes(fallback.model, second.session.inputMetadata, second.session.outputMetadata)
@@ -249,8 +237,9 @@ async function load(
           }
         : undefined,
     )
+    backend = main.backend
   } catch (e) {
-    await Promise.all(sessions.map((s) => s.release()))
+    await Promise.all(sessions.map((s) => s.release().catch(() => {})))
     throw e
   }
   const previous = current
@@ -258,7 +247,7 @@ async function load(
   engine = next
   // Requests run one at a time, so no detection is using the previous sessions now.
   await Promise.all(previous.map((s) => s.release().catch(() => {})))
-  return { coreVersion: core.version, backend: main.backend }
+  return { coreVersion: core.version, backend }
 }
 
 const post = (message: WorkerMessage, transfer: Transferable[] = []) =>
