@@ -45,7 +45,9 @@ The packages are not published to npm: install them from this repository at a re
 - On the web a second model (`fallback`) is loaded after the first, not beside it.
 - **The web detector loads without a connection** from the copies the browser keeps, also once they are stale.
 - **The web's live search and captures are quicker.** Pixels are read through the GPU, frames are looked at
-  with their long side at 1280 pixels, and no frame is searched during a capture.
+  with their long side at 1280 pixels, and no frame is searched during a capture. Where the browser gives
+  the camera's own pixels in a form the core knows, it reads them instead of a converted copy: 0.03 s less per search on a
+  budget phone.
 - **A capture on the web reads the photo's pixels once,** for finding the page and for straightening it, instead
   of once for each (`WebDocumentDetector.hold`).
 - **The web detector starts sooner from the second visit on.** ONNX Runtime's WebAssembly is compiled

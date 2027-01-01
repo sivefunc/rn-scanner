@@ -18,7 +18,7 @@ import type {
   Rect,
   WarpedImage,
 } from '../types'
-import type { Core } from './core'
+import type { Core, YuvPixels } from './core'
 
 /** An 8-bit RGBA image, rows packed (`width * 4` bytes), upright. */
 export interface Pixels {
@@ -57,7 +57,10 @@ export interface Engine {
    * A camera frame: metrics are measured against `visible` (the part the user sees), which the
    * model also sees alone when the manifest says `crop: 'visible-preview'`. Never rejects.
    */
-  detectFrame(image: Pixels, visible: Rect, timestampMs: number): Promise<FrameResult>
+  detectFrame(image: Pixels | YuvPixels, visible: Rect, timestampMs: number): Promise<FrameResult>
+  /** `Core.yuvMemory` and `Core.fitYuv`, for a frame that `detectFrame` takes as `YuvPixels`. */
+  yuvMemory(bytes: number): Uint8Array<ArrayBuffer>
+  fitYuv(image: YuvPixels, longest: number, videoRange: boolean): YuvPixels
   /**
    * `warpImage` of the native detector: the quad cut out, straightened, made opaque and
    * enhanced with `filter`.
@@ -90,7 +93,7 @@ function boundingBox(quad: Quad): Rect {
 }
 
 /** The frame description of an upright image. */
-const frameOf = ({ width, height }: Pixels, timestampMs: number): FrameInfo => ({
+const frameOf = ({ width, height }: Pixels | YuvPixels, timestampMs: number): FrameInfo => ({
   width,
   height,
   timestampMs,
@@ -278,15 +281,18 @@ export function createEngine(
    */
   const detectWith = async (
     pipe: Pipe,
-    image: Pixels,
+    image: Pixels | YuvPixels,
     bounds: Rect,
     crop: Rect | undefined,
     timings: Timings,
   ): Promise<Detection | string> => {
-    const { data, width, height } = image
     let start = performance.now()
     const fed = crop ?? (pipe.model.cropToVisibleRegion ? bounds : WHOLE)
-    const { tensor, transform } = core.preprocessRgba(data, width, height, pipe.model.input, fed)
+    const { input } = pipe.model
+    const { tensor, transform } =
+      'data' in image
+        ? core.preprocessRgba(image.data, image.width, image.height, input, fed)
+        : core.preprocessYuv(image, input, fed)
     timings.preprocessMs += performance.now() - start
 
     start = performance.now()
@@ -311,13 +317,13 @@ export function createEngine(
 
   /** `analyze` of the native detector: `bounds` is what the user sees, `crop` what the model sees. */
   const analyze = async (
-    image: Pixels,
+    image: Pixels | YuvPixels,
     bounds: Rect,
     crop: Rect | undefined,
     frame: FrameInfo,
     cameraFrame: boolean,
   ): Promise<FrameResult> => {
-    const { data, width, height } = image
+    const { width, height } = image
     const timings: Timings = { ...NO_DETECTION }
     const started = performance.now()
     /** An error result with the time spent until now. */
@@ -351,7 +357,10 @@ export function createEngine(
     const region = d.found ? intersect(boundingBox(d.quad), bounds) : bounds
     const measuring = performance.now()
     const metrics = d.found ? core.measureQuad(d.quad, width / height, EDGE_MARGIN, bounds) : null
-    const photo = core.measureLuma(data, width, height, region)
+    const photo =
+      'data' in image
+        ? core.measureLuma(image.data, width, height, region)
+        : core.measureLumaYuv(image, region)
     timings.measureMs = performance.now() - measuring
     timings.totalMs = performance.now() - started
     return {
@@ -386,6 +395,9 @@ export function createEngine(
     detectFrame(image, visible, timestampMs) {
       return analyze(image, visible, undefined, frameOf(image, timestampMs), true)
     },
+
+    yuvMemory: (bytes) => core.yuvMemory(bytes),
+    fitYuv: (image, longest, videoRange) => core.fitYuv(image, longest, videoRange),
 
     warpImage(image, quad, filter) {
       const started = performance.now()

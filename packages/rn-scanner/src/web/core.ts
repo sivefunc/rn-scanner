@@ -19,6 +19,27 @@ import type {
 } from '../types'
 
 /**
+ * A camera frame, upright: full-range 8-bit YCbCr 4:2:0 with BT.601 coefficients, in the memory of a core.
+ * `Core.yuvMemory` gives the place, `VideoFrame.copyTo` fills it and `Core.fitYuv` makes one of these, so
+ * its pixels are never converted to RGBA. Offsets count bytes from the start of its memory.
+ */
+export interface YuvPixels {
+  /** Width in pixels. */
+  readonly width: number
+  /** Height in pixels. */
+  readonly height: number
+  /** The Y plane: where it starts and the bytes from one row to the next. */
+  readonly y: { readonly offset: number; readonly stride: number }
+  /** Where the Cb and the Cr plane start, the bytes from row to row, and from one sample to the next. */
+  readonly uv: {
+    readonly u: number
+    readonly v: number
+    readonly stride: number
+    readonly step: 1 | 2
+  }
+}
+
+/**
  * The core functions, running in one WebAssembly instance. Calls are synchronous; use an
  * instance from one thread (the main thread or one worker). Images are 8-bit RGBA, rows packed
  * (`width * 4` bytes), in upright orientation. Coordinates are normalized 0..1, quads ordered TL,
@@ -46,6 +67,33 @@ export interface Core {
     spec: InputSpec,
     crop?: Rect,
   ): { tensor: Float32Array; transform: InputTransform }
+
+  /**
+   * The memory for the next camera frame, `bytes` long, to fill before `fitYuv`. Valid until the next
+   * call of this core; the one frame it holds, until the next `yuvMemory`.
+   *
+   * @throws RangeError when it cannot be allocated.
+   */
+  yuvMemory(bytes: number): Uint8Array<ArrayBuffer>
+
+  /**
+   * The camera frame in `yuvMemory`, as the camera gave it, made what the functions below read: no side
+   * longer than `longest`, shrunk as a canvas would, and in full range. The result takes the place of the
+   * frame: call it once for each.
+   *
+   * @param videoRange Its codes are 16..235 (video) rather than 0..255.
+   */
+  fitYuv(image: YuvPixels, longest: number, videoRange: boolean): YuvPixels
+
+  /** `preprocessRgba` of the camera frame that `fitYuv` made. */
+  preprocessYuv(
+    image: YuvPixels,
+    spec: InputSpec,
+    crop?: Rect,
+  ): { tensor: Float32Array; transform: InputTransform }
+
+  /** `measureLuma` of the camera frame that `fitYuv` made: of its own Y plane. */
+  measureLumaYuv(image: YuvPixels, region: Rect): Photometrics
 
   /**
    * Turns the four corner heatmaps of a model into a quad in the image.
@@ -186,25 +234,44 @@ interface WasmModule {
     rgba: number,
     width: number,
     height: number,
-    cx: number,
-    cy: number,
-    cw: number,
-    ch: number,
-    specWidth: number,
-    specHeight: number,
-    layout: number,
-    channels: number,
-    scale: number,
-    mean0: number,
-    mean1: number,
-    mean2: number,
-    std0: number,
-    std1: number,
-    std2: number,
-    resize: number,
-    pad: number,
+    ...cropSpecAndOut: number[]
+  ): void
+  _rns_preprocess_yuv(
+    y: number,
+    yStride: number,
+    u: number,
+    v: number,
+    uvStride: number,
+    uvStep: number,
+    width: number,
+    height: number,
+    ...cropSpecAndOut: number[]
+  ): void
+  _rns_fit_yuv(
+    y: number,
+    yStride: number,
+    u: number,
+    v: number,
+    uvStride: number,
+    uvStep: number,
+    width: number,
+    height: number,
+    videoRange: number,
+    row: number,
+    dst: number,
+    dstWidth: number,
+    dstHeight: number,
+  ): void
+  _rns_measure_luma_yuv(
+    y: number,
+    yStride: number,
+    width: number,
+    height: number,
+    rx: number,
+    ry: number,
+    rw: number,
+    rh: number,
     out: number,
-    transformOut: number,
   ): void
   _rns_decode_heatmaps(
     data: number,
@@ -294,6 +361,11 @@ function createCore(m: WasmModule): Core {
   const floatBuf = buffer()
   const warpBuf = buffer()
   const lumaBuf = buffer()
+  const yuvBuf = buffer()
+  const shrunkBuf = buffer()
+  const rowBuf = buffer()
+  /** Where the camera frame is: the start of `yuvMemory`, or of what `fitYuv` made of it. */
+  let yuv = 0
   // Small arguments and results: a quad (8 floats) at offset 0, up to 16 output values after it.
   const small = buffer()(96)
   const quadPtr = small
@@ -334,6 +406,39 @@ function createCore(m: WasmModule): Core {
     })
   }
 
+  /** Runs `call`, one of the core's `preprocess` functions, with the arguments both take last. */
+  const preprocessed = (spec: InputSpec, crop: Rect, call: (...rest: number[]) => void) => {
+    checkSize(spec.width, 'spec.width')
+    checkSize(spec.height, 'spec.height')
+    const count = spec.width * spec.height * 3
+    const out = floatBuf(count * 4)
+    call(
+      crop.x,
+      crop.y,
+      crop.w,
+      crop.h,
+      spec.width,
+      spec.height,
+      spec.layout === 'NCHW' ? 0 : 1,
+      spec.channels === 'RGB' ? 0 : 1,
+      spec.scale,
+      ...spec.mean,
+      ...spec.std,
+      spec.resize === 'stretch' ? 0 : 1,
+      spec.pad,
+      out,
+      outPtr,
+    )
+    const [sx = 1, sy = 1, tx = 0, ty = 0] = f32(outPtr, 4)
+    return { tensor: f32(out, count).slice(), transform: { sx, sy, tx, ty } }
+  }
+
+  /** The 3 values the measurements write to `outPtr`. */
+  const readPhotometrics = (): Photometrics => {
+    const [brightness = 0, glare = 0, sharpness = 0] = f32(outPtr, 3)
+    return { brightness, glare, sharpness }
+  }
+
   // A NUL-terminated ASCII string in the module's static memory.
   const versionPtr = m._rns_core_version()
   const versionEnd = m.HEAPU8.indexOf(0, versionPtr)
@@ -344,36 +449,58 @@ function createCore(m: WasmModule): Core {
 
     preprocessRgba(rgba, width, height, spec, crop = WHOLE) {
       const src = copyImage(rgba, width, height)
-      checkSize(spec.width, 'spec.width')
-      checkSize(spec.height, 'spec.height')
-      const count = spec.width * spec.height * 3
-      const out = floatBuf(count * 4)
-      m._rns_preprocess_rgba(
-        src,
-        width,
-        height,
-        crop.x,
-        crop.y,
-        crop.w,
-        crop.h,
-        spec.width,
-        spec.height,
-        spec.layout === 'NCHW' ? 0 : 1,
-        spec.channels === 'RGB' ? 0 : 1,
-        spec.scale,
-        spec.mean[0],
-        spec.mean[1],
-        spec.mean[2],
-        spec.std[0],
-        spec.std[1],
-        spec.std[2],
-        spec.resize === 'stretch' ? 0 : 1,
-        spec.pad,
-        out,
-        outPtr,
+      return preprocessed(spec, crop, (...rest) =>
+        m._rns_preprocess_rgba(src, width, height, ...rest),
       )
-      const [sx = 1, sy = 1, tx = 0, ty = 0] = f32(outPtr, 4)
-      return { tensor: f32(out, count).slice(), transform: { sx, sy, tx, ty } }
+    },
+
+    yuvMemory(bytes) {
+      yuv = yuvBuf(bytes)
+      return new Uint8Array(m.HEAPU8.buffer as ArrayBuffer, yuv, bytes)
+    },
+
+    fitYuv(image, longest, videoRange) {
+      const { width, height, y, uv } = image
+      const scale = Math.min(1, longest / Math.max(width, height))
+      if (scale === 1 && !videoRange) return image
+      // Even, for the chroma, and never larger than the frame.
+      const even = (side: number) => 2 * Math.min(Math.round((side * scale) / 2), side >> 1)
+      const w = even(width)
+      const h = even(height)
+      const luma = w * h
+      const dst = shrunkBuf((luma * 3) / 2)
+      const row = rowBuf(2 * (width + 1))
+      const planes = [yuv + y.offset, y.stride, yuv + uv.u, yuv + uv.v, uv.stride, uv.step] as const
+      m._rns_fit_yuv(...planes, width, height, videoRange ? 1 : 0, row, dst, w, h)
+      yuv = dst
+      return {
+        width: w,
+        height: h,
+        y: { offset: 0, stride: w },
+        uv: { u: luma, v: (luma * 5) / 4, stride: w / 2, step: 1 },
+      }
+    },
+
+    preprocessYuv({ width, height, y, uv }, spec, crop = WHOLE) {
+      return preprocessed(spec, crop, (...rest) =>
+        m._rns_preprocess_yuv(
+          yuv + y.offset,
+          y.stride,
+          yuv + uv.u,
+          yuv + uv.v,
+          uv.stride,
+          uv.step,
+          width,
+          height,
+          ...rest,
+        ),
+      )
+    },
+
+    measureLumaYuv({ width, height, y }, region) {
+      const { x, y: top, w, h } = region
+      m._rns_measure_luma_yuv(yuv + y.offset, y.stride, width, height, x, top, w, h, outPtr)
+      return readPhotometrics()
     },
 
     decodeHeatmaps(data, h, w, threshold, toImage) {
@@ -433,8 +560,7 @@ function createCore(m: WasmModule): Core {
       const luma = lumaBuf(width * height)
       const { x, y, w, h } = region
       m._rns_measure_luma(src, width, height, x, y, w, h, luma, outPtr)
-      const [brightness = 0, glare = 0, sharpness = 0] = f32(outPtr, 3)
-      return { brightness, glare, sharpness }
+      return readPhotometrics()
     },
 
     warpPerspective(rgba, width, height, quad) {
