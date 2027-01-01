@@ -1,0 +1,38 @@
+/// <reference types="bun" />
+import { afterAll, afterEach, expect, spyOn, test } from 'bun:test'
+import { download } from './download'
+
+const { signal } = new AbortController()
+const offline = new TypeError('Failed to fetch')
+const fetching = spyOn(globalThis, 'fetch')
+afterEach(() => fetching.mockReset())
+afterAll(() => fetching.mockRestore())
+/** How each request asked for the browser's cache. */
+const caches = () => fetching.mock.calls.map(([, init]) => init?.cache)
+
+test('without a connection, takes the copy the browser keeps however old it is', async () => {
+  fetching.mockRejectedValueOnce(offline).mockResolvedValueOnce(new Response('kept'))
+  expect(await (await download('https://x.test/m.onnx', signal)).text()).toBe('kept')
+  expect(caches()).toEqual([undefined, 'force-cache'])
+})
+
+test('without a connection nor a copy, fails as the browser says', async () => {
+  fetching.mockRejectedValue(offline)
+  await expect(download('https://x.test/m.onnx', signal)).rejects.toBe(offline)
+})
+
+test('what the server refuses is not looked for in the cache', async () => {
+  fetching.mockResolvedValue(new Response('', { status: 404 }))
+  await expect(download('https://x.test/m.onnx', signal)).rejects.toThrow('HTTP 404')
+  expect(caches()).toEqual([undefined])
+})
+
+test('a download that was stopped is not started again', async () => {
+  const stop = new AbortController()
+  fetching.mockImplementation((async () => {
+    stop.abort()
+    throw stop.signal.reason
+  }) as unknown as typeof fetch)
+  await expect(download('https://x.test/m.onnx', stop.signal)).rejects.toThrow()
+  expect(caches()).toEqual([undefined])
+})
