@@ -18,6 +18,10 @@ export function absoluteUrls(
   const resolve = (url: string) => new URL(url, base).href
   return {
     modelUrl: resolve(modelUrl),
-    files: { coreWasm: resolve(files.coreWasm), ortWasm: resolve(files.ortWasm) },
+    files: {
+      coreWasm: resolve(files.coreWasm),
+      ortWasm: resolve(files.ortWasm),
+      ortWasmCpu: resolve(files.ortWasmCpu),
+    },
   }
 }

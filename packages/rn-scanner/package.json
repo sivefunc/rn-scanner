@@ -16,6 +16,8 @@
     "wasm/core.d.ts",
     "wasm/worker-source.js",
     "wasm/worker-source.d.ts",
+    "wasm/worker-source-cpu.js",
+    "wasm/worker-source-cpu.d.ts",
     "nitro.json",
     "nitrogen/generated",
     "android/build.gradle",

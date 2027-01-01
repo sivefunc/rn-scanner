@@ -6,8 +6,9 @@ import { parseManifest } from './manifest'
 import type { DetectorModel, FrameResult } from './types'
 import type { WorkerRequest } from './web/protocol'
 
-// The prebuilt worker script is not needed (and may not be built): the Worker is a fake.
-mock.module('../wasm/worker-source.js', () => ({ default: '' }))
+// The prebuilt worker scripts are not needed (and may not be built): the Worker is a fake.
+mock.module('../wasm/worker-source.js', () => ({ default: 'with WebGPU' }))
+mock.module('../wasm/worker-source-cpu.js', () => ({ default: 'without WebGPU' }))
 
 /** The fake worker of the detector under test: what it was sent, and a way to answer. */
 let latestWorker: FakeWorker | null = null
@@ -20,7 +21,7 @@ class FakeWorker {
   onmessage: ((event: { data: unknown }) => void) | null = null
   onerror: ((event: unknown) => void) | null = null
   readonly sent: WorkerRequest[] = []
-  constructor() {
+  constructor(readonly url: string) {
     // eslint-disable-next-line @typescript-eslint/no-this-alias -- the tests drive the instance
     latestWorker = this
   }
@@ -61,7 +62,7 @@ afterAll(() => {
 })
 
 const MODEL = {} as DetectorModel
-const FILES = { coreWasm: 'core.wasm', ortWasm: 'ort.wasm' }
+const FILES = { coreWasm: 'core.wasm', ortWasm: 'ort.wasm', ortWasmCpu: 'cpu.wasm' }
 const frame = () => ({ close() {} }) as unknown as ImageBitmap
 const settle = () => new Promise((r) => setTimeout(r, 0))
 
@@ -74,10 +75,12 @@ describe('WebDocumentDetector.configure', () => {
   test('a failed configure keeps the model loaded before, which runs meanwhile', async () => {
     const d = await detector()
     const first = d.configure(MODEL, 'a.onnx', FILES)
+    await settle()
     const [a = 0] = worker().configureIds()
     worker().reply(a, { coreVersion: '1', backend: 'wasm' })
     await first
     const second = d.configure(MODEL, 'b.onnx', FILES)
+    await settle()
     // While the new model loads, frames still go to the worker's current one.
     expect(d.enqueue(frame())).toBe(true)
     worker().onmessage?.({ data: { type: 'frame', result: {} } })
@@ -93,6 +96,7 @@ describe('WebDocumentDetector.configure', () => {
     const d = await detector()
     const first = d.configure(MODEL, 'a.onnx', FILES)
     const second = d.configure(MODEL, 'b.onnx', FILES)
+    await settle()
     const [a = 0, b = 0] = worker().configureIds()
     // The worker refuses the older one (worker.ts), then loads the newer one.
     worker().reply(a, undefined, 'superseded by a later configure() or release()')
@@ -108,6 +112,7 @@ describe('WebDocumentDetector.configure', () => {
   test('release rejects a configure in flight and nothing is loaded after it', async () => {
     const d = await detector()
     const first = d.configure(MODEL, 'a.onnx', FILES)
+    await settle()
     const w = worker()
     d.release()
     await expect(first).rejects.toThrow('released')
@@ -118,9 +123,56 @@ describe('WebDocumentDetector.configure', () => {
   })
 })
 
+describe('the ONNX Runtime build', () => {
+  /** The script and the file of a page's first worker, where `navigator.gpu` is `gpu`. */
+  const build = async (page: string, gpu: unknown) => {
+    Object.defineProperty(navigator, 'gpu', { value: gpu, configurable: true })
+    try {
+      // Another module instance: a page asks once.
+      const { createDocumentDetector } = (await import(
+        `./detector.web?${page}`
+      )) as typeof import('./detector.web')
+      const d = createDocumentDetector()
+      const configured = d.configure(MODEL, 'a.onnx', FILES)
+      await settle()
+      const request = worker().sent[0]
+      if (request?.type !== 'configure') throw new Error('no configure was sent')
+      const script = await (await fetch(worker().url)).text()
+      d.release()
+      await expect(configured).rejects.toThrow('released')
+      return [script, request.files.ortWasm]
+    } finally {
+      Reflect.deleteProperty(navigator, 'gpu')
+    }
+  }
+
+  test('with WebGPU only where the browser gives an adapter', async () => {
+    const without = ['without WebGPU', 'https://example.test/cpu.wasm']
+    expect(await build('none', undefined)).toEqual(without)
+    expect(await build('left-out', { requestAdapter: async () => null })).toEqual(without)
+    expect(await build('broken', { requestAdapter: () => Promise.reject(new Error()) })).toEqual(
+      without,
+    )
+    expect(await build('there', { requestAdapter: async () => ({}) })).toEqual([
+      'with WebGPU',
+      'https://example.test/ort.wasm',
+    ])
+  })
+
+  test('a release before the browser answers starts no worker', async () => {
+    const d = await detector()
+    latestWorker = null
+    const configured = d.configure(MODEL, 'a.onnx', FILES)
+    d.release()
+    await expect(configured).rejects.toThrow('released')
+    expect(latestWorker).toBeNull()
+  })
+})
+
 test('a frame the worker cannot be given does not count as in flight', async () => {
   const d = await detector()
   const first = d.configure(MODEL, 'a.onnx', FILES)
+  await settle()
   worker().reply(worker().configureIds()[0] ?? 0, { coreVersion: '1', backend: 'wasm' })
   await first
   worker().refuses = true
@@ -135,6 +187,7 @@ test('a worker that fails while the camera runs reports it as a result', async (
   const results: FrameResult[] = []
   d.setOnResult((r) => results.push(r))
   const first = d.configure(MODEL, 'a.onnx', FILES)
+  await settle()
   worker().reply(worker().configureIds()[0] ?? 0, { coreVersion: '1', backend: 'wasm' })
   await first
   d.enqueue(frame())
@@ -153,6 +206,7 @@ test('an image that cannot be read keeps when it started; one never tried has no
   const before = await d.detectImage(frame())
   expect(before.timings.startMs).toBe(0)
   const first = d.configure(MODEL, 'a.onnx', FILES)
+  await settle()
   worker().reply(worker().configureIds()[0] ?? 0, { coreVersion: '1', backend: 'wasm' })
   await first
   const asked = performance.now()
@@ -173,6 +227,7 @@ test('the web runs the models on one thread unless the app asks for more', async
       web: FILES,
       fallback,
     })
+    await settle()
     const request = worker().sent[0]
     if (request?.type !== 'configure') throw new Error('no configure was sent')
     worker().reply(request.id, { coreVersion: '1', backend: 'wasm' })
@@ -186,6 +241,7 @@ test('the web runs the models on one thread unless the app asks for more', async
 test('a held image is sent once, and again only when the call that carried it failed', async () => {
   const d = await detector()
   const first = d.configure(MODEL, 'a.onnx', FILES)
+  await settle()
   worker().reply(worker().configureIds()[0] ?? 0, { coreVersion: '1', backend: 'wasm' })
   await first
   const saved = globalThis.createImageBitmap
