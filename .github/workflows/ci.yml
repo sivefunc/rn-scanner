@@ -103,7 +103,7 @@ jobs:
           tools/benchmark/src/check.test.ts tools/benchmark/src/docquad.test.ts
         env:
           REQUIRE_MODEL: '1'
-      # The web detector's worker (the core and ONNX Runtime Web, with and without WebGPU), then that
+      # The web detector's worker (the core and a build of ONNX Runtime Web each), then that
       # worker in real browsers: Chromium 92 (2021), the oldest one the library is checked in, and the
       # Chrome and Firefox of the runner image.
       - run: bun run web:build
@@ -120,6 +120,8 @@ jobs:
           unzip -q chromium.zip -d ~/chromium-92
           rm chromium.zip
       - run: bun run web:check ~/chromium-92/chrome-linux/chrome google-chrome firefox
+      # The builds with WebGPU, on a GPU that Chrome emulates on the CPU.
+      - run: bun run web:check --webgpu google-chrome
       # The example app's web build, which bundles the worker with the model and the .wasm files as assets.
       - run: bunx expo export --platform web
         working-directory: apps/example
