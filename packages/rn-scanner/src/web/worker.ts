@@ -1,7 +1,7 @@
 // The web detector's worker: the WebAssembly core and ONNX Runtime Web, off the main thread. It
 // reads the pixels of the frames and images it is sent and runs the pipeline of engine.ts on
-// them. `bun run web:build` bundles it into one ES module (scripts/build-worker.ts), which
-// detector.web.ts starts as a module worker.
+// them. `bun run web:build` bundles it into two ES modules, with and without WebGPU
+// (scripts/build-worker.ts); detector.web.ts starts one of them as a module worker.
 //
 // Requests run one at a time, in the order they arrive: ONNX Runtime runs one session call at a
 // time, and the core's buffers are shared. Only the downloads of a `configure` run beside them, so
@@ -12,6 +12,7 @@ import factory from '../../wasm/core.js'
 import { NOT_LOADED } from '../resultError'
 import type { DetectorModel, FrameResult } from '../types'
 import { instantiateCore } from './core'
+import { download } from './download'
 import {
   checkModelShapes,
   createEngine,
@@ -127,9 +128,7 @@ function inTurn<T>(f: () => Promise<T>): Promise<T> {
 }
 
 async function fetchBytes(url: string, signal: AbortSignal): Promise<ArrayBuffer> {
-  const response = await fetch(url, { signal })
-  if (!response.ok) throw new Error(`cannot fetch ${url}: HTTP ${response.status}`)
-  return response.arrayBuffer()
+  return (await download(url, signal)).arrayBuffer()
 }
 
 /**
@@ -147,7 +146,7 @@ type Session = Awaited<ReturnType<typeof createSession>>
 
 /**
  * An ONNX Runtime session for the model: WebGPU when the browser has it and the model runs on
- * it, else WebAssembly (SIMD). Both come from the same build of onnxruntime-web.
+ * it, else WebAssembly (SIMD). The build without WebGPU, for browsers without it, refuses the first.
  */
 async function createSession(modelBytes: Uint8Array) {
   const backends = 'gpu' in navigator ? (['webgpu', 'wasm'] as const) : (['wasm'] as const)
@@ -183,10 +182,10 @@ function runOf(session: ort.InferenceSession, model: DetectorModel): RunModel {
 }
 
 type ConfigureRequest = Extract<WorkerRequest, { type: 'configure' }>
-type Downloads = Awaited<ReturnType<typeof download>>
+type Downloads = Awaited<ReturnType<typeof downloadAll>>
 
 /** The files of a `configure`; rejects when `signal` aborts. */
-function download({ modelUrl, files, fallback }: ConfigureRequest, signal: AbortSignal) {
+function downloadAll({ modelUrl, files, fallback }: ConfigureRequest, signal: AbortSignal) {
   // ONNX Runtime's build imported above inlines its JavaScript glue; its .wasm is fetched and compiled
   // here and handed over, so it never resolves a path of its own (against `import.meta.url`, a `blob:`
   // URL here), and a download that fails can be tried again with another `configure`.
@@ -274,7 +273,7 @@ async function configure(request: ConfigureRequest): Promise<void> {
   downloads.abort()
   downloads = new AbortController()
   try {
-    const files = await download(request, downloads.signal)
+    const files = await downloadAll(request, downloads.signal)
     post({ type: 'reply', id, value: await inTurn(() => load(request, files)) })
   } catch (e) {
     post({ type: 'reply', id, error: id === newestConfigure ? messageOf(e) : SUPERSEDED })

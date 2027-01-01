@@ -22,6 +22,7 @@ export async function loadImage(module: number): Promise<StillImage> {
 export const WEB_FILES: WebFiles = {
   coreWasm: Asset.fromModule(require('rn-scanner/wasm/core.wasm')).uri,
   ortWasm: Asset.fromModule(require('onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm')).uri,
+  ortWasmCpu: Asset.fromModule(require('onnxruntime-web/ort-wasm-simd-threaded.wasm')).uri,
 }
 
 /** The browser asks for the camera when a page opens it, so there is nothing to request first. */

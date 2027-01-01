@@ -21,6 +21,7 @@ import type {
   WarpedImage,
 } from './types'
 import workerSource from '../wasm/worker-source.js'
+import cpuWorkerSource from '../wasm/worker-source-cpu.js'
 import { failure } from './web/engine'
 import { absoluteUrls } from './web/urls'
 import type { Configured, RequestImage, WorkerMessage, WorkerRequest } from './web/protocol'
@@ -39,6 +40,22 @@ export interface HeldImage {
 
 /** The worker's script as an object URL, made once per page (see scripts/build-worker.ts). */
 let workerUrl: string | null = null
+
+let webGPU: Promise<boolean> | null = null
+/**
+ * Whether this browser has a GPU for ONNX Runtime, asked once per page. `navigator.gpu` does not tell: it
+ * is there too on a phone whose GPU or Android version the browser leaves out, and gives no adapter.
+ */
+function hasWebGPU(): Promise<boolean> {
+  webGPU ??= (async () => {
+    try {
+      return Boolean(await navigator.gpu?.requestAdapter())
+    } catch {
+      return false
+    }
+  })()
+  return webGPU
+}
 
 /**
  * `DetectorOptions.threads` on the web when the app does not set it. One, not two as on iOS and
@@ -141,20 +158,23 @@ export class WebDocumentDetector {
     }
     // The worker's `blob:` URL is no base for relative URLs: resolve them against the page here.
     const base = globalThis.location.href
-    const urls = absoluteUrls(modelPath, files, base)
-    const value = (await this.request(
-      {
-        type: 'configure',
-        id: 0,
-        model,
-        ...urls,
-        fallback: fallback && {
-          ...fallback,
-          modelPath: new URL(fallback.modelPath, base).href,
-        },
-      },
-      [],
-    )) as Configured
+    const { modelUrl, files: all } = absoluteUrls(modelPath, files, base)
+    const second = fallback && { ...fallback, modelPath: new URL(fallback.modelPath, base).href }
+    const id = this.nextId++
+    const reply = new Promise<unknown>((resolve, reject) => {
+      this.pending.set(id, { resolve, reject })
+    })
+    // One answer for the whole page: the calls stay in order, and a worker never gets the other build's
+    // file. Raced with the reply, which a `release` rejects: the browser may be slow to answer.
+    const gpu = await Promise.race([hasWebGPU(), reply])
+    // Not when released since the browser answered: `reply` has rejected then.
+    if (this.pending.has(id)) {
+      this.worker ??= this.startWorker(gpu ? workerSource : cpuWorkerSource)
+      const files = { coreWasm: all.coreWasm, ortWasm: gpu ? all.ortWasm : all.ortWasmCpu }
+      const request = { type: 'configure', id, model, modelUrl, files, fallback: second } as const
+      this.worker.postMessage(request satisfies WorkerRequest)
+    }
+    const value = (await reply) as Configured
     // The worker replaces its model only for the newest configure and rejects the others, so a
     // reply that resolves is the model the worker now runs.
     this.coreVersion = value.coreVersion
@@ -309,12 +329,11 @@ export class WebDocumentDetector {
     this.failAll(new Error(RELEASED))
   }
 
-  private ensureWorker(): Worker {
-    if (this.worker) return this.worker
+  private startWorker(source: string): Worker {
     // A module worker from the prebuilt script (`bun run web:build`), so the app's bundler never
     // processes ONNX Runtime Web: Metro rejects its dynamic `import()`. A page's Content Security
     // Policy must allow `worker-src blob:`.
-    workerUrl ??= URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }))
+    workerUrl ??= URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
     const worker = new Worker(workerUrl, { type: 'module' })
     worker.onmessage = (event: MessageEvent<WorkerMessage>) => this.receive(event.data)
     // The worker catches the errors of its requests, so this is a failure of the worker itself
@@ -335,16 +354,14 @@ export class WebDocumentDetector {
       if (running)
         this.onResult?.(failure(message, { ...NO_FRAME, timestampMs: performance.now() }))
     }
-    this.worker = worker
     return worker
   }
 
   private request(message: WorkerRequest & { id: number }, transfer: Transferable[]) {
-    const worker = this.ensureWorker()
     const id = this.nextId++
     return new Promise<unknown>((resolve, reject) => {
       this.pending.set(id, { resolve, reject })
-      worker.postMessage({ ...message, id }, transfer)
+      this.worker?.postMessage({ ...message, id }, transfer)
     })
   }
 

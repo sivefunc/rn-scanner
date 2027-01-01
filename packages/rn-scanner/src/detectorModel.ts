@@ -5,18 +5,23 @@ import { type ModelManifest, parseManifest } from './manifest'
 import type { DetectorFallback, DetectorModel } from './types'
 
 /**
- * Where the web detector fetches its WebAssembly files from. Serve both files as static assets
- * of the app (for example with Metro's asset loader and expo-asset) and pass their URLs.
+ * Where the web detector fetches its WebAssembly files from. Serve them as static assets of the app
+ * (for example with Metro's asset loader and expo-asset) and pass their URLs. A browser downloads
+ * `coreWasm` and one of the other two.
  */
 export interface WebFiles {
   /** URL of `wasm/core.wasm` of this package (the C++ core). */
   readonly coreWasm: string
   /**
-   * URL of `dist/ort-wasm-simd-threaded.jsep.wasm` of `onnxruntime-web` 1.31.1, the binary of
-   * the build the detector imports (WebAssembly and WebGPU). Served as `application/wasm`, Chrome
-   * keeps its compiled code for the next visit.
+   * URL of `dist/ort-wasm-simd-threaded.jsep.wasm` of `onnxruntime-web` 1.31.1 (29.5 MB), ONNX Runtime
+   * with WebGPU. Served as `application/wasm`, Chrome keeps its compiled code for the next visit.
    */
   readonly ortWasm: string
+  /**
+   * URL of `dist/ort-wasm-simd-threaded.wasm` of the same package (14.8 MB), ONNX Runtime without WebGPU,
+   * for the browsers that have none. The corners are the same.
+   */
+  readonly ortWasmCpu: string
 }
 
 /**

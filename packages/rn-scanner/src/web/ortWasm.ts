@@ -1,7 +1,8 @@
-// ONNX Runtime's WebAssembly in the web worker (29.5 MB): compiled from its URL, so that a browser can
+// ONNX Runtime's WebAssembly in the web worker (29.5 MB, or 14.8 MB without WebGPU): compiled from its URL, so that a browser can
 // keep the compiled code for the next visit, and handed to ONNX Runtime, which takes only bytes or a URL.
 
 import type { Env } from 'onnxruntime-web'
+import { download } from './download'
 
 /**
  * Compiles the WebAssembly file at `url`.
@@ -13,8 +14,7 @@ import type { Env } from 'onnxruntime-web'
  * @throws (rejects) when the file cannot be fetched or is not WebAssembly, or when `signal` aborts.
  */
 export async function compileWasm(url: string, signal: AbortSignal): Promise<WebAssembly.Module> {
-  const response = await fetch(url, { signal })
-  if (!response.ok) throw new Error(`cannot fetch ${url}: HTTP ${response.status}`)
+  const response = await download(url, signal)
   const type = response.headers.get('content-type')?.trim().toLowerCase()
   return type === 'application/wasm'
     ? WebAssembly.compileStreaming(response)

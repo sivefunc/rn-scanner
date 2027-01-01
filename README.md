@@ -359,25 +359,55 @@ Measured on a budget phone, step by step, also inside the model:
 
 The API is the one of iOS and Android, with these differences:
 
-- `modelPath` is the model's URL, and the detector needs the URLs of two WebAssembly files, passed
-  as `web: { coreWasm, ortWasm }` (`DetectorOptions`, `useDocumentDetector`, and the `web` prop of
-  `DocumentScannerView`): `wasm/core.wasm` of this package and
-  `onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm`. With Metro (Expo), add `wasm` and `onnx` to
+- `modelPath` is the model's URL, and the detector needs the URLs of three WebAssembly files, passed
+  as `web: { coreWasm, ortWasm, ortWasmCpu }` (`DetectorOptions`, `useDocumentDetector`, and the `web`
+  prop of `DocumentScannerView`): `wasm/core.wasm` of this package, and ONNX Runtime with and without
+  WebGPU, `onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm` and
+  `onnxruntime-web/ort-wasm-simd-threaded.wasm`. With Metro (Expo), add `wasm` and `onnx` to
   `resolver.assetExts` and take the URLs with expo-asset (`apps/example/src/platform.web.tsx`).
-- The worker is a prebuilt script inside the package (`wasm/worker-source.js`, built by
-  `bun run web:build`), started from a `blob:` URL, so the app's bundler never processes ONNX
-  Runtime Web. A Content Security Policy must allow `worker-src blob:`. The detector resolves the
+- The worker is a prebuilt script inside the package (`wasm/worker-source.js`, and
+  `wasm/worker-source-cpu.js` without WebGPU, built by `bun run web:build`), started from a `blob:`
+  URL, so the app's bundler never processes ONNX Runtime Web. A Content Security Policy must allow `worker-src blob:`. The detector resolves the
   model and WebAssembly URLs against the page before handing them to the worker, since a `blob:`
   worker has no base for relative URLs.
 - ONNX Runtime Web uses WebGPU when the browser has it, else WebAssembly, on one thread by default
-  (below). Its binary is 29.5 MB, downloaded on first use. Serve it with the MIME type
-  `application/wasm` and without `Cache-Control: no-store`: Chrome then also keeps the compiled code,
-  and the next visit loads the detector in about half the time ([measured on a budget phone](https://github.com/sivefunc/rn-scanner/pull/45)).
+  (below). A browser downloads only the build it can use; see [below](#the-first-download-and-offline).
 - `useDocumentDetector` returns `frameOutput` as a ref for a `<video>` that plays a camera stream;
   `DocumentScannerView` opens the camera itself (`getUserMedia`). The camera needs HTTPS or
   localhost.
 - `detectImage` and replay sources take an `ImageBitmap` or an `<img>`. Captured pages are JPEG
   object URLs (`blob:`).
+
+### The first download, and offline
+
+The files are downloaded on first use, and the browser keeps them:
+
+| File                                      | Size    | Compressed (gzip / zstd -3 / Brotli 11) |
+| ----------------------------------------- | ------- | --------------------------------------- |
+| ONNX Runtime with WebGPU (`ortWasm`)      | 29.5 MB | 7.0 / 5.9 / 4.1 MB                      |
+| or ONNX Runtime without it (`ortWasmCpu`) | 14.8 MB | 3.9 / 3.4 / 2.4 MB                      |
+| The default model                         | 6.7 MB  | 6.2 / 6.2 / 5.9 MB                      |
+
+What the server sends decides how long that takes, and how the next visit goes:
+
+- **Compress the `.wasm` files.** Servers differ: Caddy does it by default once `encode` is on, nginx only
+  compresses the types listed in `gzip_types`. Chrome also keeps no file larger than an eighth of its
+  cache, which shrinks with the free space: by its source code, 29.5 MB is too much with less than about
+  1.2 GB free, and would be downloaded at every visit.
+- **Send them as `application/wasm`, without `Cache-Control: no-store`.** Chrome then also keeps the
+  compiled code, and the next visit loads the detector in about half the time
+  ([measured on a budget phone](https://github.com/sivefunc/rn-scanner/pull/45)).
+- **Give each version of a file its own URL**, as Metro does in a production build, with
+  `Cache-Control: public, max-age=31536000, immutable`.
+
+Without a connection the detector takes the copies the browser keeps, however old, so an app whose page
+opens offline has its scanner too, after one visit with the scanner open. Checked in Chromium and Firefox
+with the server stopped.
+
+The browser drops those copies when its cache fills up with other sites. An app with a service worker can
+keep them longer: answer the requests for these files from Cache Storage, and delete them there when
+their URL changes. Chrome keeps the compiled code then too. The browser may still clear them when the
+device runs out of space, unless it grants the app `navigator.storage.persist()`.
 
 ### The photo on the web
 
@@ -618,7 +648,7 @@ bun run wasm:build && bun run wasm:test                               # C++ core
 (cd packages/models/docaligner-fastvit-t8 && bun run fetch)          # model file, checked by sha256
 bun test packages/rn-scanner/src/e2e.test.ts                          # photo → corners with the model
 bun run model:check packages/models/docaligner-fastvit-t8             # a model package's checks
-bun run web:build                                                     # the web detector's worker
+bun run web:build                                                     # the web detector's worker, with and without WebGPU
 ```
 
 Contributions go through pull requests; read [AGENTS.md](AGENTS.md) first.
