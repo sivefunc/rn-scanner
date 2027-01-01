@@ -4,17 +4,27 @@
   "private": true,
   "description": "Document scanner for React Native and the web, with an on-device corner model.",
   "license": "MIT",
-  "type": "module",
-  "main": "src/index.ts",
-  "types": "src/index.ts",
-  "react-native": "src/index.ts",
+  "main": "./lib/index.js",
+  "types": "./types/native/index.d.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./expo": "./src/expo.ts",
+    ".": {
+      "types": "./types/native/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./web": {
+      "types": "./types/web/webEntry.d.ts",
+      "default": "./lib/webEntry.js"
+    },
+    "./expo": {
+      "types": "./types/native/expo.d.ts",
+      "default": "./lib/expo.js"
+    },
     "./wasm/*": "./wasm/*",
     "./package.json": "./package.json"
   },
   "files": [
+    "lib",
+    "types",
     "src",
     "cpp",
     "wasm/core.wasm",
@@ -70,6 +80,7 @@
     "react-native-svg": "15.16.0",
     "react-native-vision-camera": "5.2.5",
     "react-native-vision-camera-worklets": "5.2.5",
-    "react-native-worklets": "0.13.3"
+    "react-native-worklets": "0.13.3",
+    "typescript": "6.0.3"
   }
 }

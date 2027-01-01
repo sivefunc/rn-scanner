@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "detectorCommon.hpp"
+#include "filePath.hpp"
 
 namespace margelo::nitro::rnscanner {
 namespace {
@@ -113,7 +114,7 @@ std::unique_ptr<HybridDocumentDetector::Model> HybridDocumentDetector::load(
   }
   spec.intraOpThreads = positiveInt(model.threads, "threads");
   spec.coreML = model.coreML;
-  loaded->session = std::make_unique<OrtSession>(modelPath, std::move(spec));
+  loaded->session = std::make_unique<OrtSession>(::rnscanner::filePath(modelPath), std::move(spec));
   return loaded;
 }
 

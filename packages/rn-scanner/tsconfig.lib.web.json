@@ -1,0 +1,9 @@
+{
+  // As tsconfig.lib.json, as the web resolves the files: `.web` ones first.
+  "extends": "./tsconfig.lib.json",
+  "compilerOptions": {
+    "moduleSuffixes": [".web", ""],
+    "declarationDir": "types/web"
+  },
+  "files": ["src/webEntry.ts", "src/expo.ts"]
+}

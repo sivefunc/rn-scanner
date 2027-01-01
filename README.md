@@ -84,37 +84,31 @@ straightened page and the whole photo as JPEG files, and the page's corners in t
 needs camera permission (VisionCamera's `useCameraPermission`).
 
 ```tsx
-import { Asset } from 'expo-asset'
-import { useEffect, useState } from 'react'
+import { useAssets } from 'expo-asset'
 import { DocumentScannerView, type Page } from 'rn-scanner'
+import { webFiles } from 'rn-scanner/expo' // undefined on iOS and Android
 
 const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
 const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp16_weights.onnx')
 
-/** The bundled model as a file; the detector wants a path without `file://`. */
-async function modelFile(): Promise<string> {
-  const [asset] = await Asset.loadAsync(MODEL)
-  if (!asset?.localUri) throw new Error('the model has no local file')
-  return decodeURIComponent(asset.localUri.replace(/^file:\/\//, ''))
-}
-
 export function Scan({ onPage }: { onPage: (page: Page) => void }) {
-  const [modelPath, setModelPath] = useState<string | null>(null)
-  useEffect(() => {
-    modelFile().then(setModelPath)
-  }, [])
+  const [assets] = useAssets(MODEL)
+  const modelPath = assets?.[0]?.localUri
   if (!modelPath) return null
   return (
     <DocumentScannerView
       style={{ flex: 1 }}
       manifest={MANIFEST}
       modelPath={modelPath}
+      web={webFiles}
       onCapture={onPage}
       onError={(e) => console.warn(e.message)}
     />
   )
 }
 ```
+
+`modelPath` is the model's file: a path or a `file://` URI, as expo-asset gives it, and a URL on the web.
 
 Its `ref` (`DocumentScannerViewRef`) has `capture()` for a capture button, `rearm()` and
 `setTorch(on)`. After a page is taken, automatically or with `capture()`, auto-capture is paused
@@ -312,6 +306,48 @@ export function MyScanner({ modelPath, onPage }: { modelPath: string; onPage: (p
   output.
 - Corners are normalized 0..1 in the upright frame, ordered top-left, top-right, bottom-right,
   bottom-left.
+- `state.guidance` (type `Guidance`) is the one thing to tell the user. To change one limit of the checks and
+  keep the rest: `quality: { ...QUALITY_PRESETS.balanced, maxCoverage: 0.8 }`.
+- `useRefocus(state, focusAt)` asks your camera to focus when a page held still stays blurred, as the view
+  does.
+
+On the web the same two hooks run on your own `<video>`. Import them from `rn-scanner/web`, which is the same
+code with the web's types, and only in web files:
+
+```tsx
+import { useCallback, useState } from 'react'
+import { webFiles } from 'rn-scanner/expo'
+import { focusAgain, useDocumentDetector, useDocumentScanner, useRefocus } from 'rn-scanner/web'
+
+const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
+
+export function MyWebScanner({ modelPath, stream }: { modelPath: string; stream: MediaStream }) {
+  const { detector, frameOutput, error } = useDocumentDetector({
+    manifest: MANIFEST,
+    modelPath,
+    web: webFiles,
+  })
+  const [view, setView] = useState({ width: 0, height: 0 })
+  const { state } = useDocumentScanner(detector, { view: { ...view, mode: 'cover' } })
+  const [track] = stream.getVideoTracks()
+  useRefocus(state, async () => track && focusAgain(track))
+  const video = useCallback(
+    (v: HTMLVideoElement | null) => {
+      if (!v) return
+      v.srcObject = stream
+      setView({ width: v.clientWidth, height: v.clientHeight })
+      return frameOutput(v) // React calls what it returns when the video goes away
+    },
+    [stream, frameOutput],
+  )
+  return (
+    <div>
+      <video ref={video} autoPlay muted playsInline style={{ width: '100%', objectFit: 'cover' }} />
+      {error ?? state.guidance}
+    </div>
+  )
+}
+```
 
 ### Still images
 
@@ -410,6 +446,17 @@ What the server sends decides how long that takes, and how the next visit goes:
   ([measured on a budget phone](https://github.com/sivefunc/rn-scanner/pull/45)).
 - **Give each version of a file its own URL**, as Metro does in a production build, with
   `Cache-Control: public, max-age=31536000, immutable`.
+
+To have them before the camera opens, call `preloadDetector` on the screen before it:
+
+```ts
+import { webFiles } from 'rn-scanner/expo'
+import { preloadDetector } from 'rn-scanner/web'
+
+preloadDetector({ modelPath, web: webFiles }).catch(() => {}) // the camera asks again for what is missing
+```
+
+It only downloads: no worker starts, and its requests have a low priority.
 
 Without a connection the detector takes the copies the browser keeps, however old, so an app whose page
 opens offline has its scanner too, after one visit with the scanner open. CI checks the

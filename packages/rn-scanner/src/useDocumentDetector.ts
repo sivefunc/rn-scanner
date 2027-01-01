@@ -34,7 +34,7 @@ export interface UseDocumentDetectorOptions extends DetectorOptions {
    * reloads the model.
    */
   readonly manifest: ModelManifest
-  /** Absolute path of the model file on the device, without a `file://` prefix. */
+  /** The model file on the device: an absolute path, or a `file://` URI (expo-asset's `localUri`). */
   readonly modelPath: string
 }
 

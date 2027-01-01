@@ -320,7 +320,7 @@ export interface DetectorModel {
 export interface DetectorFallback {
   /** What the fallback model expects, from its manifest. */
   readonly model: DetectorModel
-  /** Absolute path of its `.onnx` file on the device (no `file://` prefix); on the web, its URL. */
+  /** Its `.onnx` file on the device, a path or a `file://` URI; on the web, its URL. */
   readonly modelPath: string
   /** Camera frames in a row on which the main model finds nothing before the fallback runs, at least 1. */
   readonly afterMisses: number

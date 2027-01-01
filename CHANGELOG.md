@@ -22,12 +22,22 @@ The packages are not published to npm: install them from this repository at a re
 - **Benchmark:** the device run times the way from the camera to the screen and the CPU time of every
   thread, the capture run every step of a capture, and `profile.ts` the default model operator by
   operator on the phone.
+- **`rn-scanner/web`:** the library with the types it has on the web, for web files. Also `preloadDetector`, which
+  downloads what the browser will use before the camera opens, and `focusAgain`.
+- **For an app with its own camera screen:** `useRefocus`, the rule by which the view asks the camera to focus;
+  `QUALITY_PRESETS`, to change one limit and keep the rest; and the type `Guidance`.
 - **Standard benchmark:** `bun run bench` measures every model on the same 1,000 pictures of five public
   photo sets and the synthetic set, downloads only those, and orders the models in docs/PROVIDERS.md
   with confidence intervals. `--full` takes every picture.
 
 ### Changed
 
+- **The packages contain compiled JavaScript and type declarations**, and say in `exports` what is public. Imports
+  such as `rn-scanner/src/...` no longer work.
+- **`modelPath` also takes a `file://` URI** on iOS and Android, as expo-asset gives it. Its path is decoded: after an
+  over-the-air update on iOS it contains `Application%20Support`, and an app that only removed `file://` had no
+  detector then.
+- **The web detector works in browsers that do not tell when a video shows a frame** (Firefox before 132).
 - **What a capture keeps on the web is a choice, `capture.webSource`.** By default a video frame of 1440x1920,
   which is there at once, where taking a photo would stop the video (Chrome), and a photo of `photoSize`
   in Safari since 18.4; `'photo'` and `'video'` insist on one. Before, it was a frame of 1280x960

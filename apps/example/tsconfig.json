@@ -5,6 +5,7 @@
     // The library's sources, also the ones the package does not export. Metro follows this too.
     "paths": {
       "rn-scanner": ["../../packages/rn-scanner/src/index.ts"],
+      "rn-scanner/web": ["../../packages/rn-scanner/src/webEntry.ts"],
       "rn-scanner/expo": ["../../packages/rn-scanner/src/expo.ts"],
       "rn-scanner/src/*": ["../../packages/rn-scanner/src/*"]
     }

@@ -15,12 +15,12 @@ import {
   type ScannerViewBaseProps,
   type ScannerViewProps,
   toError,
-  useRefocus,
   useReplayScanner,
   useScannerCore,
   useViewSize,
 } from './scannerView'
 import { useDocumentDetector } from './useDocumentDetector.web'
+import { useRefocus } from './useRefocus'
 import { focusAgain } from './web/focus.web'
 import { videoSize } from './web/photo.web'
 
@@ -200,7 +200,7 @@ function CameraScanner(props: ModelViewProps) {
   )
   // The whole picture: a point of the browser's camera also moves its exposure, and white paper would
   // darken the image.
-  useRefocus(state, refocus, false, focus)
+  useRefocus(state, focus, { enabled: refocus !== false })
 
   return (
     <View style={[containerStyle, style]} onLayout={onLayout}>
