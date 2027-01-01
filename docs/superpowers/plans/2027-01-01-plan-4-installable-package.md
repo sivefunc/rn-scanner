@@ -2,12 +2,13 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** `npm install` of two release files gives an app outside this repository the scanner on iOS,
+**Goal:** `npm install rn-scanner` and a model gives an app outside this repository the scanner on iOS,
 Android and the web.
 
 **Architecture:** The C++ core moves inside `packages/rn-scanner`; the web worker's scripts become files the
-browser downloads; the package ships compiled types for native and for the web. One script packs both
-packages and checks the contents, and CI installs the result in a separate app.
+browser downloads; the package ships compiled JavaScript, and types for native and for the web. One script
+packs both packages and checks the contents, CI installs the result in a separate app, and a tag publishes
+it to npm.
 
 **Tech Stack:** Bun 1.5.0, TypeScript 6.0.3 (the example's), npm 11 for the consumer app, CMake, CocoaPods,
 Emscripten 7.0.5, GitHub Actions.
@@ -17,7 +18,7 @@ Emscripten 7.0.5, GitHub Actions.
 ## Global Constraints
 
 - `AGENTS.md` applies whole. No new runtime dependency; `expo-asset` becomes an optional peer, for
-  `rn-scanner/expo` only.
+  `rn-scanner/expo` only. `publint` and `@arethetypeswrong/cli` are development tools of the root.
 - `onnxruntime-web` stays 1.31.1 and the model file stays the same: corners must not change.
 - Each task is one PR, merged on green required checks. Tasks 1 and 2 also build Android and iOS locally.
 - Neutral wording: no consumer app is named in code, docs, PRs or the changelog.
@@ -126,17 +127,19 @@ test('a home page in place of a file is an error that names the file', async () 
       five times each, before and after. Limit: the medians stay within 0.2 s of 2.5 s and 1.3 s.
 - [ ] **Step 8:** PR `feat!: the worker scripts are downloaded, not bundled`.
 
-### Task 3: Types, and the pieces for an app's own camera screen
+### Task 3: Compiled package, types, and the pieces for an app's own camera screen
 
 **Files:**
 
-- Create: `packages/rn-scanner/src/filePath.ts`, `packages/rn-scanner/scripts/build-types.ts`, `packages/rn-scanner/tsconfig.types.json`,
-  `packages/rn-scanner/tsconfig.types.web.json`, `packages/rn-scanner/src/web.ts`,
+- Create: `packages/rn-scanner/src/filePath.ts`, `packages/rn-scanner/scripts/build-lib.ts`, `packages/rn-scanner/tsconfig.lib.json`,
+  `packages/rn-scanner/tsconfig.lib.web.json`, `packages/rn-scanner/src/webEntry.ts`,
+  `packages/rn-scanner/src/web/preload.ts`,
   `packages/rn-scanner/src/useRefocus.ts`
 - Modify: `packages/rn-scanner/src/index.ts`, `packages/rn-scanner/src/scannerView.tsx:309-342`,
   `packages/rn-scanner/src/DocumentScannerView.tsx`, `packages/rn-scanner/src/DocumentScannerView.web.tsx:203`,
   `packages/rn-scanner/src/useDocumentDetector.web.ts:47-75`, `packages/rn-scanner/package.json`,
-  `package.json` (script `types`), `apps/example/tsconfig.json` (`paths`), `.gitignore`, `README.md`
+  `package.json` (script `lib:build`), `tsconfig.json` and `apps/example/tsconfig.json` (`paths`),
+  `.gitignore`, `README.md`
 - Test: `packages/rn-scanner/src/useDocumentDetector.web.test.ts`, `packages/rn-scanner/src/filePath.test.ts`
 
 **Interfaces:**
@@ -158,6 +161,13 @@ export { QUALITY_PRESETS }
 export function filePath(pathOrUri: string): string
 // rn-scanner/web: everything of rn-scanner, typed for the web, and
 export function focusAgain(track: MediaStreamTrack): Promise<void>
+/** Downloads what this browser will use into its cache; resolves when done, rejects when one fails. */
+export function preloadDetector(options: {
+  readonly modelPath: string
+  readonly web: WebFiles
+  readonly fallback?: FallbackModel
+  readonly signal?: AbortSignal
+}): Promise<void>
 ```
 
 - [ ] **Step 1: Test:** `a browser without requestVideoFrameCallback still feeds the detector`: a fake video
@@ -173,12 +183,17 @@ expect(filePath('/data/100%25/a.onnx')).toBe('/data/100%25/a.onnx') // a path, n
 ```
 
 - [ ] **Step 4:** Move `useRefocus` out of `scannerView.tsx` with the signature above; the two views call it.
-- [ ] **Step 5:** `build-types.ts` runs `tsc --declaration --emitDeclarationOnly` with each config into
-      `types/native` and `types/web`, then in `types/web` renames `X.web.d.ts` to `X.d.ts` and drops `.web`
+- [ ] **Step 5: Test:** `preloads only what this browser will use`: with WebGPU and JSPI, the URLs asked are
+      `core.wasm`, the `jspi` WebAssembly file, `worker-jspi.js.txt` and the model, all with
+      `priority: 'low'`, and every body is read to its end (a body that is not read is not kept). Then
+      `preloadDetector`, on `pickOrtBuild` and `download`.
+- [ ] **Step 6:** `build-lib.ts` runs `tsc` with each config: JavaScript and source maps into `lib/`, types into
+      `types/native` and `types/web`. In `types/web` it then renames `X.web.d.ts` to `X.d.ts` and drops `.web`
       from the import paths. Tried on 2027-01-01: TypeScript 6.0.3 emits both without errors.
-- [ ] **Step 6:** `types` in `package.json` and in `exports` point to them; `paths` in the example's tsconfig
-      keeps the repository's own checks on the sources.
-- [ ] **Step 7:** PR `feat: types for the web, and the refocus rule for an app's own camera`.
+- [ ] **Step 7:** `main`, `types` and `exports` in `package.json` point to them. `paths` in the tsconfig files
+      keep the repository on the sources: `bun run check`, `bun test` and the example's web export pass
+      without `lib/`.
+- [ ] **Step 8:** PR `feat: a compiled package, with types for the web`.
 
 ### Task 4: Pack, and install it somewhere else
 
@@ -195,10 +210,10 @@ expect(filePath('/data/100%25/a.onnx')).toBe('/data/100%25/a.onnx') // a path, n
 - Consumes: everything above.
 - Produces: `dist/rn-scanner-<version>.tgz` and `dist/rn-scanner-model-docaligner-fastvit-t8-<version>.tgz`.
 
-- [ ] **Step 1:** `pack.ts`: `types`, `web:build`, `npm pack` of both packages, then reads the list of files
+- [ ] **Step 1:** `pack.ts`: `lib:build`, `web:build`, `npm pack` of both packages, `publint` and `attw`, then reads the list of files
       in each tarball. It fails and names the file when one of these is missing: `cpp/core/src/decode.cpp`,
       `cpp/core/include/rnscanner/luma.hpp`, `wasm/core.wasm`, the three `wasm/worker*.js.txt`,
-      `types/native/index.d.ts`, `types/web/web.d.ts`, `LICENSE`, `THIRD_PARTY_NOTICES`, and the model's
+      `lib/index.js`, `lib/detector.web.js`, `types/native/index.d.ts`, `types/web/webEntry.d.ts`, `LICENSE`, `THIRD_PARTY_NOTICES`, and the model's
       `.onnx`, `LICENSE`, `LICENSE-MIT`, `NOTICE`. It fails when a path matches `.test.`, `fixtures/`,
       `cpp/tests/`, `cpp/core/tests/` or `cpp/core/tools/`.
 - [ ] **Step 2:** `tests/consumer`: an Expo 58 app with one screen (`DocumentScannerView` on native, the
@@ -210,27 +225,36 @@ expect(filePath('/data/100%25/a.onnx')).toBe('/data/100%25/a.onnx') // a path, n
       Runtime gives its threads, in every worker script).
 - [ ] **Step 4:** The `android` and `ios` jobs take the consumer app with the tarballs in place of
       `apps/example`; the 16 KB check stays as it is.
-- [ ] **Step 5:** README, "Install": the two URLs, the peers, `assetExts`, `allow-remote=root` for npm 12 and
-      `vendor/` with `file:` as the alternative; for an app that uses it only on the web,
-      `expo.autolinking.exclude`.
+- [ ] **Step 5:** README, "Install": `npm install`, the peers, `assetExts`; for an app that uses it only on
+      the web, `expo.autolinking.exclude`. The package's own README is short and links to it: npm shows it.
 - [ ] **Step 6:** Run `package`, `android` and `ios` by hand on the branch (Actions, "Run workflow").
       Expected: the three pass. PR `build: installable packages, checked in an app of their own`.
       CodeRabbit reviews the whole block here, once, as a draft with Tasks 1 to 4.
 
-### Task 5: Release 0.2.0
+### Task 5: Release 0.2.0 on npm
 
-**Files:** `packages/rn-scanner/package.json`, `packages/rn-scanner/cpp/core/include/rnscanner/version.hpp`,
-`CHANGELOG.md`, `README.md`, `tools/benchmark/results/device/`
+**Files:** both packages' `package.json` (`private` goes, `publishConfig.access` is `public`),
+`packages/rn-scanner/cpp/core/include/rnscanner/version.hpp`, `CHANGELOG.md`, `README.md`, `AGENTS.md`
+("A release"), `.github/workflows/release.yml`, `tools/benchmark/results/device/`
 
-- [ ] **Step 1:** Version 0.2.0 in both places; the changelog's Unreleased section becomes 0.2.0, with the two
-      breaking changes and the lines to copy.
-- [ ] **Step 2:** The 30-minute run on the budget phone with this code, a page in view. Pass: `soak.passed` is
+- [ ] **Step 1:** Version `0.2.0-rc.1`, PR, merge, tag. CI's `android` and `ios` jobs pass on the tag with the
+      packed files.
+- [ ] **Step 2:** The maintainer signs in to npm on this computer once (`npm login`, in the browser, with two
+      factors) and `npm publish --tag next` sends the two packages CI packed for that tag.
+- [ ] **Step 3:** In each package's settings on npm: trusted publisher, this repository, `release.yml`, and
+      publishing with tokens not allowed.
+- [ ] **Step 4:** The candidate runs in the apps that wait for it. What they find is fixed here, with one more
+      candidate per round, published by CI.
+- [ ] **Step 5:** The 30-minute run on the budget phone with this code, a page in view. Pass: `soak.passed` is
       true. Its memory is read against the run of 2027-01-01 (197 to 219 MB, level in a longer one).
-- [ ] **Step 3:** Merge. Turn on immutable releases (repository setting). Tag `v0.2.0` on `main`.
-- [ ] **Step 4:** When `android` and `ios` pass: create the release as a draft with the changelog section and
-      the two `.tgz`, then publish it. Add LICENSE and NOTICE to the default model's release before that.
-- [ ] **Step 5:** In an empty folder: `npm install` from the two release URLs, then the sha512 in the lockfile
-      against `npm pack`'s output. Expected: equal.
+- [ ] **Step 6:** Version 0.2.0 in both places; the changelog's Unreleased section becomes 0.2.0, with the
+      breaking changes and the lines to copy. Merge, tag `v0.2.0`.
+- [ ] **Step 7:** `release.yml`, on a tag `v*` and after `android` and `ios` pass: packs, publishes the
+      packages whose version npm does not have yet (`latest`, or `next` for a candidate) with provenance, and
+      creates the GitHub release with the changelog section and the `.tgz` files. The default model's release
+      gets its LICENSE and NOTICE.
+- [ ] **Step 8:** In an empty folder: `npm install rn-scanner`, `npm audit signatures`. Expected: the
+      signature and the provenance of both packages verified.
 
 ---
 

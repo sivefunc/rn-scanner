@@ -1,7 +1,7 @@
 # 0.2.0: a package other apps can install
 
 - **Date:** 2027-01-01
-- **Status:** proposed
+- **Status:** approved on 2027-01-01, with npm as the channel and a download ahead of time
 - **Plan:** `docs/superpowers/plans/2027-01-01-plan-4-installable-package.md`
 - **Extends:** `2026-11-28-document-scanner-library-design.md` (§7 layout, §11 release)
 
@@ -28,15 +28,15 @@ A web app with its own camera screen (its own `<video>`, shutter and guide) also
 
 **Goals**
 
-- `npm install` of two files gives an app the scanner on iOS, Android and the web.
-- CI installs those same two files in an app outside the repository, on every pull request.
+- `npm install rn-scanner rn-scanner-model-docaligner-fastvit-t8` gives an app the scanner on iOS, Android
+  and the web.
+- CI installs what would be published in an app outside the repository, on every pull request.
+- Every published version can be traced to the commit and the CI run that made it.
 - On the web an app that never opens the camera downloads no worker script.
 - A web app with its own camera screen reaches what the view does, through public names.
 
 **Non-goals**
 
-- Publishing to npm. The tarballs are the same ones npm would take; the names are still free
-  (checked 2027-01-01), and a package can be withdrawn freely only in its first 72 hours.
 - Running next to `onnxruntime-react-native` in one native app. Two ONNX Runtimes in one binary stay
   unsupported (README, "Install").
 - A rate cap and results without a React render, for native apps that keep their own camera: next version.
@@ -74,11 +74,20 @@ import { webFiles } from 'rn-scanner/expo' // undefined on iOS and Android
 
 An Expo app then needs one line in `metro.config.js` (`assetExts.push('onnx', 'wasm', 'txt')`).
 
-### 3.3 Types
+### 3.3 What the package contains
 
-The release contains compiled declarations, made twice: as iOS and Android resolve the files, and as the
-web does. `rn-scanner` has the first and `rn-scanner/web` the second; the code behind both is the same,
-because the bundler picks the `.web` files by platform. With `.d.ts` files an app's `skipLibCheck` applies.
+Compiled JavaScript (`lib/`, one file per source file, the `.web` ones beside the others, with source maps)
+and compiled types. Sources as `main` work in Metro and nowhere else, and an app's compiler checks a `.ts`
+it imports with the app's own options, which `skipLibCheck` does not cover. `tsc` makes both: no build tool
+is added.
+
+The types are made twice: as iOS and Android resolve the files, and as the web does. `rn-scanner` has the
+first and `rn-scanner/web` the second. The code behind both is the same, because the bundler picks the
+`.web` files by platform.
+
+`exports` in `package.json` lists what is public: `.`, `./web`, `./expo`, the files in `wasm/` and
+`package.json`. This repository's own apps and tools keep reading the sources, through `paths` in the
+tsconfig files, which TypeScript, Bun and Expo's Metro all follow.
 
 ### 3.4 For a web app with its own camera screen
 
@@ -88,6 +97,12 @@ because the bundler picks the `.web` files by platform. With `.d.ts` files an ap
 | `focusAgain(track)`                   | `rn-scanner/web` | What to ask the browser's camera                                      |
 | `Guidance`                            | `rn-scanner`     | The type of `ScannerState.guidance`, to map it to the app's own words |
 | `QUALITY_PRESETS`                     | `rn-scanner`     | To change one limit of a preset and keep the rest                     |
+| `preloadDetector(options)`            | `rn-scanner/web` | Download what this browser will use before the camera opens           |
+
+`preloadDetector({ modelPath, web })` puts the model, the WebAssembly files and the worker script this
+browser will use in its cache, at low priority, without starting a worker or using memory. The first visit
+downloads about 10 MB: an app calls it on the screen before the camera. Whatever fails is tried again when
+the camera opens.
 
 `modelPath` also takes a `file://` URI on iOS and Android. expo-asset gives one, and after an
 over-the-air update (expo-updates) on iOS its path is percent-encoded (`Application%20Support`). An app
@@ -100,18 +115,25 @@ phones: it is not seen in a development build or in the version of the store.
 ### 3.5 The release
 
 `bun run pack` builds what has to be built, packs `rn-scanner` and the default model, and fails when a file
-it expects is missing or a test or fixture got in. CI's new `package` job runs it on every pull request and
+it expects is missing or a test or fixture got in. It also runs `publint` and `attw` (are the types wrong?),
+the two checks that read a package as npm's users do. CI's new `package` job runs it on every pull request and
 installs the result with npm in `tests/consumer`, an Expo app outside the workspaces with strict compiler
 options: type check, web export, and a check that the seven web files are there and no worker code is in the
 bundle. On a release tag the `android` and `ios` jobs build that app instead of the example, so what is
 tested is what is published.
 
-The GitHub release carries both `.tgz` files. Immutable releases are turned on first, so a file cannot be
-replaced under a version; npm's lockfile also records its sha512.
+A tag publishes to npm from CI with trusted publishing: GitHub proves to npm which workflow is running, so no
+token exists that could leak, and npm shows the commit and the run each version came from (provenance). npm
+only lets an existing package be set up that way. So the first version of each package is a release candidate
+published by hand, `0.2.0-rc.1` under the tag `next`, which is also what the first apps try.
+
+The GitHub release carries the changelog section and the same two `.tgz` files.
+
+**Which models.** The default one. The other three are published when somebody asks for one.
 
 **Licenses.** The package gets its `LICENSE` and `THIRD_PARTY_NOTICES` (ONNX Runtime Web inside the worker
-scripts, Emscripten's runtime inside `core.js`). The model package gets the MIT text it declares and does
-not have. The release with the default model's file also gets its LICENSE and NOTICE (Apache-2.0, section 4).
+scripts, Emscripten's runtime inside them too). The model package gets the MIT text it declares and does not
+have. The release with the default model's file also gets its LICENSE and NOTICE (Apache-2.0, section 4).
 
 ## 4. Breaking changes
 
@@ -122,17 +144,17 @@ Both only on the web. The changelog has the lines to copy.
 
 ## 5. Risks
 
-| Risk                                                   | What covers it                                                                       |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| A moved path breaks iOS, which CI builds only on a tag | The plan builds both platforms locally in the task that moves the core               |
-| The script's download adds a wait to the first start   | Measured on the phone before and after; the script is 34 to 126 KB compressed        |
-| npm 12 refuses dependencies from a URL by default      | README has the `.npmrc` line (`allow-remote=root`) and the alternative, a local file |
-| An app's bundler ignores `exports` in `package.json`   | `main` and `types` stay as they are for `rn-scanner`                                 |
+| Risk                                                             | What covers it                                                                |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| A moved path breaks iOS, which CI builds only on a tag           | The plan builds both platforms locally in the task that moves the core        |
+| The script's download adds a wait to the first start             | Measured on the phone before and after; the script is 34 to 126 KB compressed |
+| A published version cannot be replaced, only followed by another | The release candidate is installed and run in real apps first                 |
+| An old bundler ignores `exports` in `package.json`               | `main` and `types` say the same for `rn-scanner`                              |
 
 ## 6. Done when
 
-1. CI's `package` job passes on the release commit, and `android` and `ios` pass on the tag with the
-   installed tarballs.
+1. 0.2.0 is on npm with provenance, and an empty Expo app that installs it from there type checks, exports
+   its web version and builds for Android and iOS.
 2. `web:check` passes in the three browsers, with and without WebGPU.
 3. The first detection on the budget phone is no later than before: 2.5 s on a first visit and 1.3 s on the
    next ones, with the files served from a computer on the same network.
