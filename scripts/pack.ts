@@ -77,8 +77,8 @@ await mkdir(dist)
 await Bun.$`bun run lib:build && bun run web:build`.cwd(root)
 for (const { dir, needs } of PACKAGES) {
   const packed = await Bun.$`npm pack --json --pack-destination ${dist}`.cwd(join(root, dir)).text()
-  // The scripts of the package print before it.
-  const [info] = JSON.parse(packed.slice(packed.indexOf('[\n'))) as [
+  // The package's own scripts print before it. npm 11 gives a list, npm 12 an object by package name.
+  const [info] = Object.values(JSON.parse(packed.slice(packed.search(/^[[{]\s*$/m)))) as [
     { filename: string; size: number; files: { path: string }[] },
   ]
   const files = new Set(info.files.map(({ path }) => path))

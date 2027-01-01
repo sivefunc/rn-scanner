@@ -240,7 +240,7 @@ jobs:
   # shows the commit and the run it came from (docs.npmjs.com/trusted-publishers). A tag with a hyphen
   # (`v0.2.0-rc.1`) is a candidate: npm gets it as `next`, not as what `npm install` takes.
   release:
-    needs: [js, cpp, wasm, package, android, ios]
+    needs: [js, cpp, vision, wasm, package, android, ios]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
