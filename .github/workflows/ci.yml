@@ -125,11 +125,38 @@ jobs:
       # The example app's web build, which bundles the worker with the model and the .wasm files as assets.
       - run: bunx expo export --platform web
         working-directory: apps/example
-  # The example app's debug APK, built for the two 64-bit ABIs. Every native library in it must have
+  # What would go to npm: packed, checked (scripts/pack.ts), and installed with npm in an app outside the
+  # repository (scripts/consumer.ts). The Android and iOS jobs build that app from the same two files.
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: emscripten-core/setup-emsdk@4528d102f7230f0e7b276855c01ea1159be0e984 # v16
+        with:
+          version: 7.0.5
+          actions-cache-folder: emsdk-cache
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - run: bun install --frozen-lockfile
+      - run: bun run wasm:build
+      - run: bun run pack
+      - run: bun run consumer
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: dist/*.tgz
+          if-no-files-found: error
+  # The debug APK of an app with the packed library, built for the two 64-bit ABIs. Every native library in it must have
   # 16 KB aligned ELF LOAD segments and 16 KB aligned zip entries, which devices with 16 KB memory
   # pages require (https://developer.android.com/guide/practices/page-sizes). The runner image
   # provides the Android SDK; Gradle installs the SDK parts React Native pins.
   android:
+    needs: package
     # Only for a release tag or a manual run: pull requests are built on a local machine instead.
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -143,14 +170,18 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
-      - run: bun install --frozen-lockfile
-      - run: bunx expo prebuild --platform android --no-install
-        working-directory: apps/example
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: dist
+      - run: bun run consumer "$RUNNER_TEMP/app"
+      - run: npx expo prebuild --platform android --no-install
+        working-directory: ${{ runner.temp }}/app
       - run: ./gradlew :app:assembleDebug -PreactNativeArchitectures=arm64-v8a,x86_64 --console=plain
-        working-directory: apps/example/android
+        working-directory: ${{ runner.temp }}/app/android
       - name: Check 16 KB alignment
         run: |
-          apk=apps/example/android/app/build/outputs/apk/debug/app-debug.apk
+          apk=$RUNNER_TEMP/app/android/app/build/outputs/apk/debug/app-debug.apk
           zipalign=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/zipalign
           "$zipalign" -c -P 16 4 "$apk"
           dir=$(mktemp -d)
@@ -170,10 +201,11 @@ jobs:
             echo "$abi: ${#libs[@]} libraries checked"
           done
           exit $failed
-  # The example app built for the iOS simulator: the podspec downloads ONNX Runtime from NuGet and
+  # The same app built for the iOS simulator: the podspec downloads ONNX Runtime from NuGet and
   # checks its sha256 (cached by the file that pins it), then the module and the core compile and
   # the app links. Simulator only, so no code signing.
   ios:
+    needs: package
     # Only for a release tag or a manual run: pull requests are built on a local machine instead.
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
@@ -189,13 +221,62 @@ jobs:
         with:
           path: ~/Library/Caches/rn-scanner
           key: onnxruntime-ios-${{ hashFiles('packages/rn-scanner/ios/onnxruntime.rb') }}
-      - run: bun install --frozen-lockfile
-      - run: bunx expo prebuild --platform ios --no-install
-        working-directory: apps/example
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: dist
+      - run: bun run consumer "$RUNNER_TEMP/app"
+      - run: npx expo prebuild --platform ios --no-install
+        working-directory: ${{ runner.temp }}/app
       - run: pod install
-        working-directory: apps/example/ios
+        working-directory: ${{ runner.temp }}/app/ios
       - run: >-
-          xcodebuild -workspace rnscannerexample.xcworkspace -scheme rnscannerexample
+          xcodebuild -workspace rnscannerconsumer.xcworkspace -scheme rnscannerconsumer
           -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
           ONLY_ACTIVE_ARCH=YES ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
-        working-directory: apps/example/ios
+        working-directory: ${{ runner.temp }}/app/ios
+  # A release tag whose checks all pass goes to npm and becomes a GitHub release, with the two files the jobs above
+  # installed and built. npm knows this workflow as the packages' trusted publisher: no token exists, and each version
+  # shows the commit and the run it came from (docs.npmjs.com/trusted-publishers). A tag with a hyphen
+  # (`v0.2.0-rc.1`) is a candidate: npm gets it as `next`, not as what `npm install` takes.
+  release:
+    needs: [js, cpp, wasm, package, android, ios]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: dist
+      - name: Publish to npm the versions it does not have
+        run: |
+          ls "dist/rn-scanner-${GITHUB_REF_NAME#v}.tgz"
+          for file in dist/*.tgz; do
+            package=$(tar -xzOf "$file" package/package.json | jq -r '"\(.name)@\(.version)"')
+            if npm view "$package" version > /dev/null 2>&1; then
+              echo "$package is on npm already"
+              continue
+            fi
+            case "${package##*@}" in *-*) tag=next ;; *) tag=latest ;; esac
+            npm publish "$file" --tag "$tag"
+          done
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          case "$version" in *-*) section=Unreleased kind=--prerelease ;; *) section=$version kind=--latest ;; esac
+          awk -v title="## [$section]" 'index($0, title) == 1 { on = 1; next } on && /^## \[/ { exit } on' \
+            CHANGELOG.md > notes.md
+          grep -q . notes.md
+          gh release create "$GITHUB_REF_NAME" dist/*.tgz --verify-tag "$kind" --title "rn-scanner $version" \
+            --notes-file notes.md

@@ -235,21 +235,21 @@ expect(filePath('/data/100%25/a.onnx')).toBe('/data/100%25/a.onnx') // a path, n
 
 **Files:** both packages' `package.json` (`private` goes, `publishConfig.access` is `public`),
 `packages/rn-scanner/cpp/core/include/rnscanner/version.hpp`, `CHANGELOG.md`, `README.md`, `AGENTS.md`
-("A release"), `.github/workflows/release.yml`, `tools/benchmark/results/device/`
+("A release"), `.github/workflows/ci.yml`, `tools/benchmark/results/device/`
 
 - [ ] **Step 1:** Version `0.2.0-rc.1`, PR, merge, tag. CI's `android` and `ios` jobs pass on the tag with the
       packed files.
 - [ ] **Step 2:** The maintainer signs in to npm on this computer once (`npm login`, in the browser, with two
-      factors) and `npm publish --tag next` sends the two packages CI packed for that tag.
-- [ ] **Step 3:** In each package's settings on npm: trusted publisher, this repository, `release.yml`, and
-      publishing with tokens not allowed.
+      factors), and `npm publish --tag next` sends the two packages CI packed for that tag.
+- [ ] **Step 3:** `npm trust github` for each package, for `ci.yml` of this repository. npm wants CI's first
+      publish within two days of it. Then, in each package's settings, publishing with tokens not allowed.
 - [ ] **Step 4:** The candidate runs in the apps that wait for it. What they find is fixed here, with one more
       candidate per round, published by CI.
 - [ ] **Step 5:** The 30-minute run on the budget phone with this code, a page in view. Pass: `soak.passed` is
       true. Its memory is read against the run of 2027-01-01 (197 to 219 MB, level in a longer one).
 - [ ] **Step 6:** Version 0.2.0 in both places; the changelog's Unreleased section becomes 0.2.0, with the
       breaking changes and the lines to copy. Merge, tag `v0.2.0`.
-- [ ] **Step 7:** `release.yml`, on a tag `v*` and after `android` and `ios` pass: packs, publishes the
+- [ ] **Step 7:** CI's `release` job, on a tag `v*` and after every other job passes, publishes the
       packages whose version npm does not have yet (`latest`, or `next` for a candidate) with provenance, and
       creates the GitHub release with the changelog section and the `.tgz` files. The default model's release
       gets its LICENSE and NOTICE.
