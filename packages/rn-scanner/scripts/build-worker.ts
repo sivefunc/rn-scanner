@@ -4,9 +4,9 @@
 // app's bundler never processes the worker's code: Metro, for one, rejects the dynamic
 // `import()` that ONNX Runtime Web contains.
 //
-// Two of them, one per ONNX Runtime build: with WebGPU and without, whose .wasm is half as large. Not one
-// with both: ONNX Runtime runs the whole script again in each of its threads, where every build in it
-// would start and answer.
+// One per ONNX Runtime build (detector.web.ts picks one; its `pickOrtBuild` says how). Not one with all:
+// ONNX Runtime runs the whole script again in each of its threads, where every build in it would start
+// and answer.
 //
 // Needs `bun run wasm:build` first (it imports wasm/core.js). Run: bun run web:build
 
@@ -15,18 +15,19 @@ import { fileURLToPath } from 'node:url'
 // fileURLToPath, not `.pathname`: a checkout path with a space would stay `%20`-encoded.
 const entry = fileURLToPath(new URL('../src/web/worker.ts', import.meta.url))
 
-/** Takes `onnxruntime-web` from its entry without WebGPU. */
-const withoutWebGPU: Bun.BunPlugin = {
-  name: 'onnxruntime-web without WebGPU',
+/** Takes `onnxruntime-web` from another of its entries. */
+const from = (entry: string): Bun.BunPlugin => ({
+  name: entry,
   setup(build) {
-    const path = fileURLToPath(import.meta.resolve('onnxruntime-web/wasm'))
+    const path = fileURLToPath(import.meta.resolve(entry))
     build.onResolve({ filter: /^onnxruntime-web$/ }, () => ({ path }))
   },
-}
+})
 
 for (const { name, plugins } of [
   { name: 'worker-source', plugins: [] },
-  { name: 'worker-source-cpu', plugins: [withoutWebGPU] },
+  { name: 'worker-source-jspi', plugins: [from('onnxruntime-web/jspi')] },
+  { name: 'worker-source-cpu', plugins: [from('onnxruntime-web/wasm')] },
 ]) {
   const result = await Bun.build({
     entrypoints: [entry],

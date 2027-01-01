@@ -9,6 +9,7 @@ import type { WorkerRequest } from './web/protocol'
 // The prebuilt worker scripts are not needed (and may not be built): the Worker is a fake.
 mock.module('../wasm/worker-source.js', () => ({ default: 'with WebGPU' }))
 mock.module('../wasm/worker-source-cpu.js', () => ({ default: 'without WebGPU' }))
+mock.module('../wasm/worker-source-jspi.js', () => ({ default: 'with WebGPU and JSPI' }))
 
 /** The fake worker of the detector under test: what it was sent, and a way to answer. */
 let latestWorker: FakeWorker | null = null
@@ -62,7 +63,12 @@ afterAll(() => {
 })
 
 const MODEL = {} as DetectorModel
-const FILES = { coreWasm: 'core.wasm', ortWasm: 'ort.wasm', ortWasmCpu: 'cpu.wasm' }
+const FILES = {
+  coreWasm: 'core.wasm',
+  ortWasm: 'ort.wasm',
+  ortWasmJspi: 'jspi.wasm',
+  ortWasmCpu: 'cpu.wasm',
+}
 const frame = () => ({ close() {} }) as unknown as ImageBitmap
 const settle = () => new Promise((r) => setTimeout(r, 0))
 
@@ -157,10 +163,26 @@ describe('the ONNX Runtime build', () => {
     expect(await build('broken', { requestAdapter: () => Promise.reject(new Error()) })).toEqual(
       without,
     )
-    expect(await build('there', { requestAdapter: async () => ({}) })).toEqual([
-      'with WebGPU',
-      'https://example.test/ort.wasm',
-    ])
+  })
+
+  test('the smaller one with WebGPU where WebAssembly can wait for the GPU', async () => {
+    const gpu = { requestAdapter: async () => ({}) }
+    const own = Object.getOwnPropertyDescriptor(WebAssembly, 'Suspending')
+    Reflect.deleteProperty(WebAssembly, 'Suspending')
+    try {
+      expect(await build('no-jspi', gpu)).toEqual(['with WebGPU', 'https://example.test/ort.wasm'])
+      Object.defineProperty(WebAssembly, 'Suspending', { value: class {}, configurable: true })
+      expect(await build('jspi', gpu)).toEqual([
+        'with WebGPU and JSPI',
+        'https://example.test/jspi.wasm',
+      ])
+      // It is of no use without a GPU.
+      const [script] = await build('jspi-only', undefined)
+      expect(script).toBe('without WebGPU')
+    } finally {
+      Reflect.deleteProperty(WebAssembly, 'Suspending')
+      if (own) Object.defineProperty(WebAssembly, 'Suspending', own)
+    }
   })
 
   test('a release before the browser answers rejects at once, and no worker starts', async () => {

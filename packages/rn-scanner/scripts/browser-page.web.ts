@@ -18,11 +18,16 @@ const query = new URLSearchParams(globalThis.location.search)
 async function run(): Promise<Report> {
   // The large files come from a server of their own, which the check can stop.
   const file = (name: string) => `${query.get('files')}/${name}`
-  const manifest = parseManifest(await (await fetch('/manifest.json')).json())
+  // A browser without JavaScript Promise Integration, for the library: no Chrome flag turns it off.
+  if (query.has('no-jspi')) Reflect.deleteProperty(WebAssembly, 'Suspending')
+  const [manifest, second] = (await (await fetch('/manifests.json')).json()).map(parseManifest)
   const detector = await loadDetector(manifest, file('model.onnx'), {
+    // Two models in one ONNX Runtime; this one runs on the photo without a page.
+    fallback: { manifest: second, modelPath: file('second.onnx') },
     web: {
       coreWasm: file('core.wasm'),
       ortWasm: file('ort.wasm'),
+      ortWasmJspi: file('ort-jspi.wasm'),
       ortWasmCpu: file('ort-cpu.wasm'),
     },
   })

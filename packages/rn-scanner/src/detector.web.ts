@@ -22,6 +22,7 @@ import type {
 } from './types'
 import workerSource from '../wasm/worker-source.js'
 import cpuWorkerSource from '../wasm/worker-source-cpu.js'
+import jspiWorkerSource from '../wasm/worker-source-jspi.js'
 import { failure } from './web/engine'
 import { absoluteUrls } from './web/urls'
 import type { Configured, RequestImage, WorkerMessage, WorkerRequest } from './web/protocol'
@@ -41,20 +42,30 @@ export interface HeldImage {
 /** The worker's script as an object URL, made once per page (see scripts/build-worker.ts). */
 let workerUrl: string | null = null
 
-let webGPU: Promise<boolean> | null = null
+/** A build of ONNX Runtime: the worker's script that has it, and which of `WebFiles` is its file. */
+interface OrtBuild {
+  readonly script: string
+  readonly file: Exclude<keyof WebFiles, 'coreWasm'>
+}
+
+let ortBuild: Promise<OrtBuild> | null = null
 /**
- * Whether this browser has a GPU for ONNX Runtime, asked once per page. `navigator.gpu` does not tell: it
- * is there too on a phone whose GPU or Android version the browser leaves out, and gives no adapter.
+ * The smallest build of ONNX Runtime that uses what this browser has, picked once per page.
+ *
+ * `navigator.gpu` alone does not tell that there is WebGPU: it is there too on a phone whose GPU or
+ * Android version the browser leaves out, and gives no adapter. With WebGPU, WebAssembly has to wait for
+ * the GPU: a browser that lets it do so itself (JavaScript Promise Integration, `WebAssembly.Suspending`)
+ * takes a build of little more than half the size.
  */
-function hasWebGPU(): Promise<boolean> {
-  webGPU ??= (async () => {
-    try {
-      return Boolean(await navigator.gpu?.requestAdapter())
-    } catch {
-      return false
-    }
+function pickOrtBuild(): Promise<OrtBuild> {
+  ortBuild ??= (async () => {
+    const adapter = await navigator.gpu?.requestAdapter().catch(() => null)
+    if (!adapter) return { script: cpuWorkerSource, file: 'ortWasmCpu' }
+    return 'Suspending' in WebAssembly
+      ? { script: jspiWorkerSource, file: 'ortWasmJspi' }
+      : { script: workerSource, file: 'ortWasm' }
   })()
-  return webGPU
+  return ortBuild
 }
 
 /**
@@ -166,11 +177,11 @@ export class WebDocumentDetector {
     })
     // One answer for the whole page: the calls stay in order, and a worker never gets the other build's
     // file. Raced with the reply, which a `release` rejects: the browser may be slow to answer.
-    const gpu = await Promise.race([hasWebGPU(), reply])
+    const build = (await Promise.race([pickOrtBuild(), reply])) as OrtBuild
     // Not when released since the browser answered: `reply` has rejected then.
     if (this.pending.has(id)) {
-      this.worker ??= this.startWorker(gpu ? workerSource : cpuWorkerSource)
-      const files = { coreWasm: all.coreWasm, ortWasm: gpu ? all.ortWasm : all.ortWasmCpu }
+      this.worker ??= this.startWorker(build.script)
+      const files = { coreWasm: all.coreWasm, ortWasm: all[build.file] }
       const request = { type: 'configure', id, model, modelUrl, files, fallback: second } as const
       this.worker.postMessage(request satisfies WorkerRequest)
     }

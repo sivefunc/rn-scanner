@@ -1,11 +1,14 @@
-// Checks the web detector in real browsers: `bun run web:check <browser binary>...`
+// Checks the web detector in real browsers: `bun run web:check [--webgpu] <browser binary>...`
 //
 // The tests run the detector's code in Bun, with other builds of ONNX Runtime and no worker. Here it is the
 // built worker (`bun run web:build`) in the browser, so a feature that an old browser lacks shows, also
 // one that a new version of ONNX Runtime starts to need. Each browser opens the page twice with the same
 // profile, headless: with the files' server running, then with it stopped and the kept copies stale.
 //
-// Needs `bun run wasm:build`, `bun run web:build` and the default model's file.
+// Without a GPU, as the machines of CI are. `--webgpu` (Chrome and Chromium) is for the two builds of ONNX
+// Runtime that use one, each in turn; on Linux the GPU is SwiftShader, which runs on the CPU.
+//
+// Needs `bun run wasm:build`, `bun run web:build` and the files of the two models in `MODELS`.
 
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -15,8 +18,14 @@ import type { Point, Quad } from '../src/types'
 import type { Report } from './browser-report'
 
 const at = (path: string) => fileURLToPath(new URL(path, import.meta.url))
-const model = at('../../models/docaligner-fastvit-t8/')
-const manifest = await Bun.file(join(model, 'manifest.json')).json()
+/** The default model, and the one it falls back on here. */
+const MODELS = ['docaligner-fastvit-t8', 'docaligner-lcnet100'].map((name) =>
+  at(`../../models/${name}/`),
+)
+const manifests = await Promise.all(
+  MODELS.map((dir) => Bun.file(join(dir, 'manifest.json')).json()),
+)
+const [model = '', second = ''] = MODELS.map((dir, i) => join(dir, manifests[i].file))
 /** The corners of the page on the photo, annotated by hand. */
 const annotated: { width: number; height: number; quad: Quad } = (
   await Bun.file(at('../fixtures/annotations.json')).json()
@@ -33,9 +42,36 @@ const script = await built.outputs[0]?.text()
 const FILES: Record<string, string> = {
   'core.wasm': at('../wasm/core.wasm'),
   'ort.wasm': Bun.resolveSync('onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm', at('.')),
+  'ort-jspi.wasm': Bun.resolveSync('onnxruntime-web/ort-wasm-simd-threaded.jspi.wasm', at('.')),
   'ort-cpu.wasm': Bun.resolveSync('onnxruntime-web/ort-wasm-simd-threaded.wasm', at('.')),
-  'model.onnx': join(model, manifest.file),
+  'model.onnx': model,
+  'second.onnx': second,
 }
+
+/** What the library finds in the browser, and so the build of ONNX Runtime it has to take. */
+interface Setup {
+  readonly name: string
+  readonly webgpu: boolean
+  /** JavaScript Promise Integration; the page hides it when false. */
+  readonly jspi: boolean
+  /** Of `FILES`, the only ONNX Runtime the browser may download. */
+  readonly build: string
+}
+
+const webgpu = process.argv.includes('--webgpu')
+const SETUPS: Setup[] = webgpu
+  ? [
+      { name: 'WebGPU and JSPI', webgpu, jspi: true, build: 'ort-jspi.wasm' },
+      { name: 'WebGPU', webgpu, jspi: false, build: 'ort.wasm' },
+    ]
+  : [{ name: 'no GPU', webgpu, jspi: true, build: 'ort-cpu.wasm' }]
+
+const GPU_FLAGS = [
+  '--enable-unsafe-webgpu',
+  ...(process.platform === 'linux'
+    ? ['--use-webgpu-adapter=swiftshader', '--use-vulkan=swiftshader', '--enable-features=Vulkan']
+    : []),
+]
 
 /** Opens `url` in `browser` with the profile folder `profile`, until `report` settles. */
 async function visit(browser: string, profile: string, url: string, report: Promise<Report>) {
@@ -48,8 +84,7 @@ async function visit(browser: string, profile: string, url: string, report: Prom
         '--remote-debugging-port=0',
         `--user-data-dir=${profile}`,
         '--no-first-run',
-        // The machines of CI have no GPU, and Chromium's software one is not what phones have.
-        '--disable-gpu',
+        ...(webgpu ? GPU_FLAGS : ['--disable-gpu']),
         // Ubuntu lets only the browsers it knows create a sandbox; this one opens only this page.
         '--no-sandbox',
         // macOS would ask the user for the keychain.
@@ -85,6 +120,7 @@ function problems(report: Report): string[] {
       : Number.POSITIVE_INFINITY
   const { page } = report
   return [
+    (report.backend === 'webgpu') === webgpu ? '' : `the model ran on ${report.backend}`,
     off(report.still) < 0.03 ? '' : `still image: corners ${off(report.still)} off`,
     off(report.frame) < 0.03 ? '' : `camera frame: corners ${off(report.frame)} off`,
     report.empty === null ? '' : 'a page on the photo without one',
@@ -94,7 +130,7 @@ function problems(report: Report): string[] {
   ].filter(Boolean)
 }
 
-async function check(browser: string): Promise<boolean> {
+async function check(browser: string, setup: Setup): Promise<boolean> {
   let report = Promise.withResolvers<Report>()
   let visits = 0
   const pages = Bun.serve({
@@ -115,7 +151,7 @@ async function check(browser: string): Promise<boolean> {
       if (pathname === '/page.js') {
         return new Response(script, { headers: { 'content-type': 'text/javascript' } })
       }
-      if (pathname === '/manifest.json') return Response.json(manifest)
+      if (pathname === '/manifests.json') return Response.json(manifests)
       const fixture = Bun.file(at(`../fixtures/${basename(pathname)}`))
       return (await fixture.exists()) ? new Response(fixture) : new Response('', { status: 404 })
     },
@@ -146,20 +182,19 @@ async function check(browser: string): Promise<boolean> {
       if (server === 'stopped') await files.stop(true)
       report = Promise.withResolvers()
       visits++
-      const url = `http://localhost:${pages.port}/?visit=${visits}&files=${filesUrl}`
+      const query = `visit=${visits}&files=${filesUrl}${setup.jspi ? '' : '&no-jspi'}`
+      const url = `http://localhost:${pages.port}/?${query}`
       const result = await visit(browser, profile, url, report.promise)
       const wrong = problems(result)
-      const engine = 'error' in result ? '' : ` (${result.backend})`
-      console.log(
-        `  the files' server ${server}${engine}: ${wrong.length > 0 ? wrong.join('; ') : 'ok'}`,
-      )
+      const outcome = wrong.length > 0 ? wrong.join('; ') : 'ok'
+      console.log(`  ${setup.name}, the files' server ${server}: ${outcome}`)
       if (wrong.length > 0) passed = false
     }
     const engines = asked.filter((name) => name.startsWith('ort'))
     // One build, once: the second visit asks a server that is stopped.
-    if (engines.length === 1) return passed
+    if (engines.join() === setup.build) return passed
     console.log(
-      `  ONNX Runtime downloads: one expected, not ${engines.length} (${engines.join(', ')})`,
+      `  ONNX Runtime: expected ${setup.build}, downloaded ${engines.join(', ') || 'none'}`,
     )
     return false
   } finally {
@@ -168,15 +203,15 @@ async function check(browser: string): Promise<boolean> {
   }
 }
 
-const browsers = process.argv.slice(2)
+const browsers = process.argv.slice(2).filter((arg) => arg !== '--webgpu')
 if (browsers.length === 0) {
-  console.error('usage: bun run web:check <browser binary>...')
+  console.error('usage: bun run web:check [--webgpu] <browser binary>...')
   process.exit(2)
 }
 let failed = false
 for (const browser of browsers) {
   const version = await Bun.$`${browser} --version`.nothrow().quiet().text()
   console.log(version.trim() || browser)
-  if (!(await check(browser))) failed = true
+  for (const setup of SETUPS) if (!(await check(browser, setup))) failed = true
 }
 process.exit(failed ? 1 : 0)
