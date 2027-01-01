@@ -23,13 +23,11 @@ const MODEL = require('./assets/models/docaligner-fastvit-t8.onnx')
 
 export function Scan({ onPage }: { onPage: (page: Page) => void }) {
   const [assets] = useAssets(MODEL)
-  const modelPath = assets?.[0]?.localUri
-  if (!modelPath) return null
   return (
     <DocumentScannerView
       style={{ flex: 1 }}
       manifest={manifest}
-      modelPath={modelPath}
+      modelPath={assets?.[0]?.localUri}
       web={webFiles}
       onCapture={onPage}
     />

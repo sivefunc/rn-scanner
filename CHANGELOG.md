@@ -41,6 +41,7 @@ On npm since 0.2.0.
 
 - **The package contains compiled JavaScript and type declarations**, and says in `exports` what is public. Imports
   such as `rn-scanner/src/...` no longer work.
+- **`modelPath` may be null or undefined** while the app does not have the file yet: the detector waits for it.
 - **`modelPath` also takes a `file://` URI** on iOS and Android, as expo-asset gives it. Its path is decoded: after an
   over-the-air update on iOS it contains `Application%20Support`, and an app that only removed `file://` had no
   detector then.

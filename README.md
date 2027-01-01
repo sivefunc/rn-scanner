@@ -105,13 +105,11 @@ const MODEL = require('./assets/models/docaligner-fastvit-t8.onnx')
 
 export function Scan({ onPage }: { onPage: (page: Page) => void }) {
   const [assets] = useAssets(MODEL)
-  const modelPath = assets?.[0]?.localUri
-  if (!modelPath) return null
   return (
     <DocumentScannerView
       style={{ flex: 1 }}
       manifest={manifest}
-      modelPath={modelPath}
+      modelPath={assets?.[0]?.localUri}
       web={webFiles}
       onCapture={onPage}
       onError={(e) => console.warn(e.message)}
@@ -120,7 +118,8 @@ export function Scan({ onPage }: { onPage: (page: Page) => void }) {
 }
 ```
 
-`modelPath` is the model's file: a path or a `file://` URI, as expo-asset gives it, and a URL on the web.
+`modelPath` is the model's file: a path or a `file://` URI, as expo-asset gives it, and a URL on the web. While it is
+still undefined the camera is shown and the detector waits.
 
 Its `ref` (`DocumentScannerViewRef`) has `capture()` for a capture button, `rearm()` and
 `setTorch(on)`. After a page is taken, automatically or with `capture()`, auto-capture is paused

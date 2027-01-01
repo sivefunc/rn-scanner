@@ -64,8 +64,9 @@ function useViewDetector(props: DocumentScannerViewProps) {
   )
   const start = useCallback(() => {
     if (pair.vision) return startVision(pair.detector, DEFAULT_MIN_CONFIDENCE)
-    // Set whenever `provider` is the model's (ModelDetectorProps).
-    return loadInto(pair.detector, manifest as ModelManifest, modelPath as string, {
+    // `manifest` is set whenever `provider` is the model's (ModelDetectorProps).
+    if (!modelPath) return undefined
+    return loadInto(pair.detector, manifest as ModelManifest, modelPath, {
       coreML,
       ...(threads === undefined ? {} : { threads }),
       ...(fallback ? { fallback } : {}),

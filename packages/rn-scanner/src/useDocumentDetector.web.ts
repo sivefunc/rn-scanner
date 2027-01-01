@@ -17,8 +17,8 @@ export interface UseDocumentDetectorOptions extends DetectorOptions {
    * reloads the model. Keep `web` stable too.
    */
   readonly manifest: ModelManifest
-  /** URL of the model file. */
-  readonly modelPath: string
+  /** URL of the model file; null or undefined while the app does not have it yet: the detector waits for it. */
+  readonly modelPath: string | null | undefined
 }
 
 /** What `useDocumentDetector` returns on the web. */
@@ -119,7 +119,7 @@ export function useDocumentDetector({
     Promise.resolve()
       // Not after cleanup: `release` has run by then, and configuring would start a new worker.
       .then(() => {
-        if (!active) return undefined
+        if (!active || !modelPath) return undefined
         return loadInto(detector, manifest, modelPath, {
           web,
           ...(threads === undefined ? {} : { threads }),

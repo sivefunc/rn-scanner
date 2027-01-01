@@ -36,8 +36,11 @@ export interface UseDocumentDetectorOptions extends DetectorOptions {
    * reloads the model.
    */
   readonly manifest: ModelManifest
-  /** The model file on the device: an absolute path, or a `file://` URI (expo-asset's `localUri`). */
-  readonly modelPath: string
+  /**
+   * The model file on the device: an absolute path, or a `file://` URI. Null or undefined while the app does not have
+   * it yet, as expo-asset's `localUri`: the detector waits for it.
+   */
+  readonly modelPath: string | null | undefined
 }
 
 /** What `useDocumentDetector` returns. */
@@ -69,8 +72,9 @@ export function useDocumentDetector({
   fallback,
 }: UseDocumentDetectorOptions): DocumentDetectorState {
   const detector = useMemo(() => createDocumentDetector(), [])
-  const start = useCallback(() => {
-    return loadInto(detector, manifest, modelPath, {
+  const start = useCallback(async () => {
+    if (!modelPath) return
+    await loadInto(detector, manifest, modelPath, {
       ...(threads === undefined ? {} : { threads }),
       ...(coreML ? { coreML } : {}),
       ...(fallback ? { fallback } : {}),

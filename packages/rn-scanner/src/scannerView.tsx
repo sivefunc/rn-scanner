@@ -59,8 +59,11 @@ export interface ModelDetectorProps {
   readonly provider?: 'model'
   /** The model's manifest. Keep its identity stable: a new object reloads the model. */
   readonly manifest: ModelManifest
-  /** The model file on the device, its path or `file://` URI; on the web, its URL. */
-  readonly modelPath: string
+  /**
+   * The model file on the device, its path or `file://` URI; on the web, its URL. Null or undefined while the app does
+   * not have it yet, as expo-asset's `localUri`: the camera is shown, and the detector waits for it.
+   */
+  readonly modelPath: string | null | undefined
   /**
    * A second model for when this one finds nothing; none by default (see `FallbackModel`). Keep
    * its identity stable: a new object reloads both models. Pages it found get its `detectorId`.
