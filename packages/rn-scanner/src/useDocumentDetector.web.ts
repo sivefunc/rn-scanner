@@ -29,7 +29,7 @@ export interface DocumentDetectorState {
   readonly detector: WebDocumentDetector
   /**
    * Pass it as the `ref` of a `<video>` that plays a camera stream (`getUserMedia`): every frame
-   * the video presents is handed to `detector` while it is idle (`requestVideoFrameCallback`),
+   * the video presents is handed to `detector` while it is idle,
    * so at most one frame is in the worker and the others are skipped.
    */
   readonly frameOutput: (video: HTMLVideoElement | null) => () => void
@@ -40,17 +40,39 @@ export interface DocumentDetectorState {
 }
 
 /**
+ * Calls `onFrame` once, at the next frame `video` shows. Returns what cancels it.
+ *
+ * Firefox has `requestVideoFrameCallback` since 132: before, the video's clock is read before each paint, and
+ * `onFrame` may get the same frame again.
+ */
+function atNextFrame(video: HTMLVideoElement, onFrame: () => void): () => void {
+  const tells: boolean = 'requestVideoFrameCallback' in video
+  if (tells) {
+    const handle = video.requestVideoFrameCallback(onFrame)
+    return () => video.cancelVideoFrameCallback(handle)
+  }
+  const shown = video.currentTime
+  let handle = 0
+  const look = () => {
+    if (video.currentTime !== shown) return onFrame()
+    handle = requestAnimationFrame(look)
+  }
+  handle = requestAnimationFrame(look)
+  return () => cancelAnimationFrame(handle)
+}
+
+/**
  * Hands each new frame of `video` to `detector` while it is idle, until the returned function is
  * called. Frames go as `VideoFrame`s (no pixel copy), or as `ImageBitmap`s in browsers without
  * `VideoFrame`.
  */
 export function feedVideo(detector: WebDocumentDetector, video: HTMLVideoElement): () => void {
-  let handle = 0
+  let cancel = () => {}
   let stopped = false
   const onFrame = () => {
     if (stopped) return
     // Before the frame is read: one that cannot be must not end the loop.
-    handle = video.requestVideoFrameCallback(onFrame)
+    cancel = atNextFrame(video, onFrame)
     if (detector.busy || video.videoWidth === 0) return
     if (typeof VideoFrame === 'function') {
       try {
@@ -66,10 +88,10 @@ export function feedVideo(detector: WebDocumentDetector, video: HTMLVideoElement
       )
     }
   }
-  handle = video.requestVideoFrameCallback(onFrame)
+  cancel = atNextFrame(video, onFrame)
   return () => {
     stopped = true
-    video.cancelVideoFrameCallback(handle)
+    cancel()
   }
 }
 

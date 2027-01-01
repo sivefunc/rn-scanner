@@ -33,7 +33,7 @@ export interface DocumentDetector extends HybridObject<{ ios: 'c++'; android: 'c
    * camera frames. Replaces any model loaded before.
    *
    * @param model     What the model expects, from its manifest.
-   * @param modelPath Absolute path of the `.onnx` file on the device (no `file://` prefix).
+   * @param modelPath The `.onnx` file on the device: an absolute path, or a `file://` URI.
    * @param fallback  A second model, loaded too, that runs when `model` finds nothing (see
    *                  `FallbackModel`); none when unset. It costs a second ONNX Runtime session.
    * @throws (rejects) when a file cannot be loaded or a model is not usable.

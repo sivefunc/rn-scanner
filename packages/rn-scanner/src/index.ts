@@ -4,7 +4,14 @@ export type { DetectorOptions, FallbackModel, WebFiles } from './detectorModel'
 export { ManifestError, type ModelManifest, parseManifest } from './manifest'
 export type { CaptureOptions, CaptureSettings, CaptureTimings, Page } from './capture'
 export { capturePage, pageFromImage, photoResolution } from './capture'
-export type { QualityPreset, QualityThresholds, QuadSource, RedetectMode } from './logic'
+export {
+  type Guidance,
+  QUALITY_PRESETS,
+  type QualityPreset,
+  type QualityThresholds,
+  type QuadSource,
+  type RedetectMode,
+} from './logic'
 export {
   DocumentScannerView,
   type DocumentScannerViewProps,
@@ -50,4 +57,5 @@ export {
   type ScannerDetector,
   useDocumentScanner,
 } from './useDocumentScanner'
+export { type RefocusOptions, useRefocus } from './useRefocus'
 export { type ReplayOptions, useReplaySource } from './useReplaySource'

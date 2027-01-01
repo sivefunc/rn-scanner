@@ -1,0 +1,21 @@
+{
+  // The published JavaScript and its types, as iOS and Android resolve the files (scripts/build-lib.ts).
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "noEmitOnError": true,
+    "rootDir": "src",
+    "outDir": "lib",
+    "declaration": true,
+    "declarationDir": "types/native",
+    "sourceMap": true,
+    // As in the example's check: React Native's own props do not take it.
+    "exactOptionalPropertyTypes": false,
+    // What is newer than the app's engine is the work of the app's own bundler.
+    "target": "ESNext",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["react-native"]
+  },
+  "files": ["src/index.ts", "src/expo.ts"]
+}

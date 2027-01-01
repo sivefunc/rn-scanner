@@ -85,6 +85,7 @@ them on the PR. Its `js`, `cpp` and `wasm` jobs run `fmt:check` and the rows bel
 | `bun run native:test`                       | Native module's platform-free C++, host build + doctest; on macOS also the Apple Vision runner                                                                                                                                                                                                                     |
 | `bun run wasm:build` / `wasm:test`          | Core with Emscripten 7.0.5 (same version as CI); C++ suite and wrapper tests on it                                                                                                                                                                                                                                 |
 | `bun run web:build`                         | The web detector's worker, a script per build of ONNX Runtime (`wasm/worker*.js.txt`); needs `wasm:build` first                                                                                                                                                                                                    |
+| `bun run lib:build`                         | Compiles `packages/rn-scanner` for npm: `lib/` and the types of each platform. The repository itself runs on the sources, through `paths` in the tsconfig files                                                                                                                                                    |
 | `bun run web:check [--webgpu] <browser>...` | The built worker in real browsers, headless; a second visit has the server of the model and WebAssembly files stopped (the page is still served). CI runs it on Chromium 92, Chrome and Firefox, and on Chrome with `--webgpu`. After a change to the worker or to ONNX Runtime, run both on a computer with a GPU |
 | `bun run model:fetch <model package>`       | Download the model from the manifest's `url`, check its sha256 (`bun run fetch` in a package does it)                                                                                                                                                                                                              |
 | `bun run model:check <model package>`       | Whether a model package is ready for a PR: manifest, sha256, shapes, smoke and empty-scene checks                                                                                                                                                                                                                  |
@@ -147,7 +148,8 @@ Gotchas:
   WebAssembly one, with a short script. Two guessed ones failed only in CI.
 - After an over-the-air update (expo-updates), expo-asset's `localUri` on iOS is a percent-encoded URI
   (`Application%20Support`). Removing `file://` is not enough, and neither a development build nor the
-  version of the store shows it: test the model's loading on an updated build too.
+  version of the store shows it. The detector decodes it (`cpp/filePath.hpp`); an app that opens a file of
+  its bundle by its path has to do so too, and to test it on an updated build.
 - VisionCamera's `focusTo` starts no focus scan on Android unless `adaptiveness` is `'locked'`: with
   its default the call succeeds and the lens stays where it is (VisionCamera 5.2.5, CameraX 1.7).
 - The static web export (`expo export --platform web`) has asset paths under

@@ -21,7 +21,7 @@ import {
 } from 'react-native'
 import { createCaptureRunner } from './captureRunner'
 import type { FallbackModel, WebFiles } from './detectorModel'
-import { createRefocus, type Size } from './logic'
+import type { Size } from './logic'
 import type { ModelManifest } from './manifest'
 import { Overlay, type OverlayStyle } from './Overlay'
 import type { CaptureOptions, CaptureSettings, Page } from './page'
@@ -57,7 +57,7 @@ export interface ModelDetectorProps {
   readonly provider?: 'model'
   /** The model's manifest. Keep its identity stable: a new object reloads the model. */
   readonly manifest: ModelManifest
-  /** Absolute path of the model file on the device, without a `file://` prefix; on the web, its URL. */
+  /** The model file on the device, its path or `file://` URI; on the web, its URL. */
   readonly modelPath: string
   /**
    * A second model for when this one finds nothing; none by default (see `FallbackModel`). Keep
@@ -111,7 +111,7 @@ export interface ScannerViewBaseProps<I> {
    * Web only, and required there: the URLs of the WebAssembly files (see `WebFiles`). Keep it
    * stable: a new object reloads the model. Ignored on iOS and Android.
    */
-  readonly web?: WebFiles
+  readonly web?: WebFiles | undefined
   /** Runs the camera. Default true; false stops it, for example while the app shows a page. */
   readonly isActive?: boolean
   /**
@@ -306,36 +306,6 @@ export function useScannerCore<I>(
   }, [failing])
 
   return state
-}
-
-/**
- * Asks the camera to focus on the page (see `createRefocus`), unless `refocus` is false.
- *
- * @param onHold  Whether it is also asked as soon as the page is held still, sharp or not.
- * @param focusAt Makes the camera focus at a point of the view. When it fails, or finds nothing, nothing
- *                changes: it is asked again.
- */
-export function useRefocus(
-  { failing, viewQuad }: ScannerState,
-  refocus: ScannerViewProps<unknown>['refocus'],
-  onHold: boolean,
-  focusAt: (x: number, y: number) => Promise<void>,
-) {
-  const rule = useMemo(createRefocus, [])
-  const seen = useRef<ScannerState['failing'] | null>(null)
-  const latestFocusAt = useRef(focusAt)
-  latestFocusAt.current = focusAt
-  useEffect(() => {
-    // Every detection of a page brings a new array. After a missed one the scanner repeats the last
-    // state, array included: the page may be gone, so that neither asks nor counts as blurred.
-    if (failing === seen.current) return
-    seen.current = failing
-    if (!rule.update(failing, performance.now(), onHold) || refocus === false || !viewQuad) return
-    rule.asked(performance.now())
-    const x = viewQuad.reduce((sum, p) => sum + p.x, 0) / 4
-    const y = viewQuad.reduce((sum, p) => sum + p.y, 0) / 4
-    latestFocusAt.current(x, y).catch(() => {})
-  }, [rule, failing, viewQuad, refocus, onHold])
 }
 
 /**

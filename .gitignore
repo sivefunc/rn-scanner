@@ -10,6 +10,10 @@ build-native/
 packages/rn-scanner/wasm/*
 !packages/rn-scanner/wasm/core.d.ts
 
+# What npm gets, compiled by `bun run lib:build`.
+packages/rn-scanner/lib/
+packages/rn-scanner/types/
+
 # Working notes of local agent tooling; never part of the repository.
 .superpowers/
 

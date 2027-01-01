@@ -48,7 +48,7 @@ export interface WebFiles {
 export interface FallbackModel {
   /** The fallback model's manifest. Keep its identity stable: a new object reloads both models. */
   readonly manifest: ModelManifest
-  /** Its model file: an absolute path without `file://` on iOS and Android, a URL on the web. */
+  /** Its model file: a path or a `file://` URI on iOS and Android, a URL on the web. */
   readonly modelPath: string
   /**
    * Camera frames in a row on which the main model finds nothing before the fallback runs; a
@@ -78,7 +78,7 @@ export interface DetectorOptions {
    */
   readonly coreML?: boolean
   /** Web only, and required there: the URLs of the detector's files. Ignored on iOS and Android. */
-  readonly web?: WebFiles
+  readonly web?: WebFiles | undefined
   /**
    * A second model for when the main one finds nothing; none by default (see `FallbackModel`).
    * In the hooks, keep its identity stable: a new object reloads both models.

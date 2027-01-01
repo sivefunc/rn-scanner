@@ -54,3 +54,37 @@ test('a frame that cannot be read is skipped, and the next ones still arrive', (
   present()
   expect(frames).toBe(2)
 })
+
+test('a browser that does not tell when the video shows a frame still feeds the detector', () => {
+  const saved = [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame]
+  let painted = (_: number) => {}
+  const paint = () => painted(0)
+  globalThis.requestAnimationFrame = (f) => {
+    painted = f
+    return 7
+  }
+  const cancelled: number[] = []
+  globalThis.cancelAnimationFrame = (handle) => cancelled.push(handle ?? 0)
+  try {
+    const video = { videoWidth: 640, currentTime: 0 }
+    let frames = 0
+    const detector = { busy: false, enqueue: () => ++frames } as unknown as WebDocumentDetector
+    const stop = feedVideo(detector, video as HTMLVideoElement)
+    paint()
+    expect(frames).toBe(0) // the video has not moved
+    video.currentTime = 0.1
+    paint()
+    paint()
+    expect(frames).toBe(1)
+    video.currentTime = 0.2
+    paint()
+    expect(frames).toBe(2)
+    stop()
+    expect(cancelled).toEqual([7])
+  } finally {
+    ;[globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame] = saved as [
+      typeof requestAnimationFrame,
+      typeof cancelAnimationFrame,
+    ]
+  }
+})
