@@ -18,11 +18,8 @@ export function absoluteUrls(
   const resolve = (url: string) => new URL(url, base).href
   return {
     modelUrl: resolve(modelUrl),
-    files: {
-      coreWasm: resolve(files.coreWasm),
-      ortWasm: resolve(files.ortWasm),
-      ortWasmJspi: resolve(files.ortWasmJspi),
-      ortWasmCpu: resolve(files.ortWasmCpu),
-    },
+    files: Object.fromEntries(
+      Object.entries(files).map(([name, url]) => [name, resolve(url)]),
+    ) as unknown as WebFiles,
   }
 }

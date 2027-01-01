@@ -84,7 +84,7 @@ them on the PR. Its `js`, `cpp` and `wasm` jobs run `fmt:check` and the rows bel
 | `bun run cpp:test`                          | C++ core, native build + doctest                                                                                                                                                                                                                                                                                   |
 | `bun run native:test`                       | Native module's platform-free C++, host build + doctest; on macOS also the Apple Vision runner                                                                                                                                                                                                                     |
 | `bun run wasm:build` / `wasm:test`          | Core with Emscripten 7.0.5 (same version as CI); C++ suite and wrapper tests on it                                                                                                                                                                                                                                 |
-| `bun run web:build`                         | The web detector's worker, a script per build of ONNX Runtime (`wasm/worker-source*.js`); needs `wasm:build` first                                                                                                                                                                                                 |
+| `bun run web:build`                         | The web detector's worker, a script per build of ONNX Runtime (`wasm/worker*.js.txt`); needs `wasm:build` first                                                                                                                                                                                                    |
 | `bun run web:check [--webgpu] <browser>...` | The built worker in real browsers, headless; a second visit has the server of the model and WebAssembly files stopped (the page is still served). CI runs it on Chromium 92, Chrome and Firefox, and on Chrome with `--webgpu`. After a change to the worker or to ONNX Runtime, run both on a computer with a GPU |
 | `bun run model:fetch <model package>`       | Download the model from the manifest's `url`, check its sha256 (`bun run fetch` in a package does it)                                                                                                                                                                                                              |
 | `bun run model:check <model package>`       | Whether a model package is ready for a PR: manifest, sha256, shapes, smoke and empty-scene checks                                                                                                                                                                                                                  |
@@ -119,7 +119,7 @@ Gotchas:
 - The parity reference tensors in `packages/rn-scanner/src/web/fixtures/` come from the native build
   (`packages/rn-scanner/cpp/core/tools/parity_fixture.cpp`); regenerate them only when preprocessing
   changes on purpose (see that folder's README).
-- The web example and the browser load the worker from one of `wasm/worker-source*.js`, the one with the
+- The web example and the browser load the worker from one of `wasm/worker*.js.txt`, the one with the
   build of ONNX Runtime the browser can use (one script cannot hold several: each of its threads would
   start them all): after changing anything under `packages/rn-scanner/src/web/` that the worker imports, run `bun run web:build`
   again (Metro does not rebuild it).
@@ -127,7 +127,7 @@ Gotchas:
   never edit them by hand; settings go in `app.json` or a config plugin. After adding a native
   dependency run `bunx expo prebuild --clean`, which deletes and regenerates both folders.
 - The web worker runs from a `blob:` URL, which is no base for relative URLs: the main thread
-  resolves every URL the worker fetches (model, WebAssembly) against the page
+  resolves every URL against the page
   (`src/web/urls.ts`), and the worker fetches ONNX Runtime's `.wasm` itself, so ONNX Runtime never
   resolves a path of its own. A new file the worker fetches goes the same way. ONNX Runtime starts
   its threads from that same `blob:` URL, so the whole script also runs in every thread (a worker

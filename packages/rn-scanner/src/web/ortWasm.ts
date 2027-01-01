@@ -14,7 +14,7 @@ import { download } from './download'
  * @throws (rejects) when the file cannot be fetched or is not WebAssembly, or when `signal` aborts.
  */
 export async function compileWasm(url: string, signal: AbortSignal): Promise<WebAssembly.Module> {
-  const response = await download(url, signal)
+  const response = await download(url, { signal })
   const type = response.headers.get('content-type')?.trim().toLowerCase()
   return type === 'application/wasm'
     ? WebAssembly.compileStreaming(response)

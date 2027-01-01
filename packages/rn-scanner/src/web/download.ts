@@ -1,4 +1,5 @@
-// The downloads of the web detector: the model and the WebAssembly files, 10 to 40 MB on the first visit.
+// The downloads of the web detector: the model, the WebAssembly files and the worker's script, 20 to 40 MB
+// on the first visit (about 10 compressed).
 
 /**
  * Fetches `url` as the page would. Without a connection, the copy the browser keeps from an earlier visit
@@ -8,13 +9,22 @@
  * server sends no `Cache-Control`. The browser's own cache, not a Cache Storage read here: for a file
  * from there Chrome does not keep the compiled code (https://github.com/sivefunc/rn-scanner/pull/56).
  *
- * @throws (rejects) when the file cannot be had or the server refuses it, or when `signal` aborts.
+ * @param init The request's `signal` and `priority`; its `cache` is this function's.
+ * @throws (rejects) when the file cannot be had or the server refuses it, or when the signal aborts. Also for
+ *         a web page in its place, which a server for single-page apps answers to any address it does not
+ *         know, with status 200.
  */
-export async function download(url: string, signal: AbortSignal): Promise<Response> {
-  const response = await fetch(url, { signal }).catch((e) => {
-    if (signal.aborted) throw e
-    return fetch(url, { signal, cache: 'force-cache' })
+export async function download(
+  url: string,
+  init: { readonly signal?: AbortSignal; readonly priority?: 'low' } = {},
+): Promise<Response> {
+  const response = await fetch(url, init).catch((e) => {
+    if (init.signal?.aborted) throw e
+    return fetch(url, { ...init, cache: 'force-cache' })
   })
   if (!response.ok) throw new Error(`cannot fetch ${url}: HTTP ${response.status}`)
+  if (response.headers.get('content-type')?.startsWith('text/html')) {
+    throw new Error(`cannot fetch ${url}: the server answered with a web page`)
+  }
   return response
 }

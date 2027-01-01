@@ -9,8 +9,9 @@
 import { useEffect, useState } from 'react'
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { type FrameResult, loadDetector, type Point, parseManifest } from 'rn-scanner'
+import { webFiles } from 'rn-scanner/expo'
 import { assetPath } from './assets'
-import { loadImage, WEB_FILES } from './platform'
+import { loadImage } from './platform'
 
 const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp16_weights.onnx')
 const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
@@ -49,7 +50,7 @@ async function runSelfTest(coreML: boolean): Promise<Outcome> {
   const [modelPath, image] = await Promise.all([assetPath(MODEL), loadImage(PHOTO)])
   const start = performance.now()
   const detector = await loadDetector(parseManifest(MANIFEST), modelPath, {
-    web: WEB_FILES,
+    web: webFiles,
     coreML,
   })
   const loadMs = performance.now() - start

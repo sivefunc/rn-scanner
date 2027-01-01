@@ -359,16 +359,21 @@ Measured on a budget phone, step by step, also inside the model:
 
 The API is the one of iOS and Android, with these differences:
 
-- `modelPath` is the model's URL, and the detector needs the URLs of its WebAssembly files, passed as
-  `web: { coreWasm, ortWasm, ortWasmJspi, ortWasmCpu }` (`DetectorOptions`, `useDocumentDetector`, and the
-  `web` prop of `DocumentScannerView`): `wasm/core.wasm` of this package, and three builds of ONNX Runtime
-  from `onnxruntime-web`, listed [below](#the-first-download-and-offline). With Metro (Expo), add `wasm`
-  and `onnx` to `resolver.assetExts` and take the URLs with expo-asset
-  (`apps/example/src/platform.web.tsx`).
-- The worker is a prebuilt script inside the package (`wasm/worker-source*.js`, one for each build of ONNX
-  Runtime, built by `bun run web:build`), started from a `blob:` URL, so the app's bundler never processes ONNX Runtime Web. A Content Security Policy must allow `worker-src blob:`. The detector resolves the
-  model and WebAssembly URLs against the page before handing them to the worker, since a `blob:`
-  worker has no base for relative URLs.
+- `modelPath` is the model's URL, and the detector needs the URLs of its files, passed as `web`
+  (`DetectorOptions`, `useDocumentDetector`, and the `web` prop of `DocumentScannerView`). In an Expo app they
+  come ready, with `wasm`, `onnx` and `txt` in `resolver.assetExts` of `metro.config.js`:
+
+  ```ts
+  import { webFiles } from 'rn-scanner/expo' // undefined on iOS and Android
+  ```
+
+  Elsewhere, serve the seven files of `WebFiles` and pass their URLs: `wasm/core.wasm` and three
+  `wasm/worker*.js.txt` of this package, and three builds of ONNX Runtime from `onnxruntime-web`, listed
+  [below](#the-first-download-and-offline).
+
+- The worker's script is a prebuilt file, one for each build of ONNX Runtime. The detector downloads the one
+  it needs, so none of it is in the app's bundle, and starts it from a `blob:` URL. A Content Security Policy
+  must allow `worker-src blob:`.
 - ONNX Runtime Web uses WebGPU when the browser has it, else WebAssembly, on one thread by default
   (below). The detector picks the smallest build that uses what the browser has, and the browser downloads
   only that one.
@@ -388,6 +393,7 @@ The files are downloaded on first use, and the browser keeps them:
 | or `ortWasm`: `onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm`  | with WebGPU, older                                        | 29.5 MB | 7.0 / 5.9 / 4.1 MB                      |
 | or `ortWasmCpu`: `onnxruntime-web/ort-wasm-simd-threaded.wasm`    | without WebGPU                                            | 14.8 MB | 3.9 / 3.4 / 2.4 MB                      |
 | The default model                                                 | all                                                       | 6.7 MB  | 6.2 / 6.2 / 5.9 MB                      |
+| The worker's script that goes with the build, and `core.wasm`     | all                                                       | 0.5 MB  | 0.1 MB                                  |
 
 JSPI is JavaScript Promise Integration: WebAssembly waits for the GPU by itself. Without it, ONNX Runtime
 needs a larger build to do so. On a budget phone the `ortWasmJspi` build was ready in two thirds of the time and

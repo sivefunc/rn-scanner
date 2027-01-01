@@ -1,7 +1,13 @@
 {
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
-    "strict": true
+    "strict": true,
+    // The library's sources, also the ones the package does not export. Metro follows this too.
+    "paths": {
+      "rn-scanner": ["../../packages/rn-scanner/src/index.ts"],
+      "rn-scanner/expo": ["../../packages/rn-scanner/src/expo.ts"],
+      "rn-scanner/src/*": ["../../packages/rn-scanner/src/*"]
+    }
   },
   // Bun scripts and tests, checked with the root tsconfig.
   "exclude": ["scripts", "src/**/*.test.ts"]

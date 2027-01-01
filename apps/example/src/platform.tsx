@@ -4,7 +4,6 @@
 import { Image as RNImage, StyleSheet } from 'react-native'
 import { type Image, Images, loadImage as loadNitroImage } from 'react-native-nitro-image'
 import { Camera, type CameraFrameOutput } from 'react-native-vision-camera'
-import type { WebFiles } from 'rn-scanner'
 import { assetPath } from './assets'
 
 export { useCameraPermission } from 'react-native-vision-camera'
@@ -24,9 +23,6 @@ export async function loadImage(module: number): Promise<StillImage> {
   }
   return loadNitroImage(module)
 }
-
-/** The WebAssembly files of the web detector: none on iOS and Android. */
-export const WEB_FILES: WebFiles | undefined = undefined
 
 /** The back camera filling its parent with `contain`, feeding `frameOutput`. */
 export function CameraPreview({ frameOutput }: { frameOutput: CameraFrameOutput }) {

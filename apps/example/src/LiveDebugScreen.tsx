@@ -13,6 +13,7 @@ import {
   type Point,
   useDocumentDetector,
 } from 'rn-scanner'
+import { webFiles } from 'rn-scanner/expo'
 // Not exported by the package: the scanner's decisions and the results as they arrive, to time them.
 import { subscribeToResults } from 'rn-scanner/src/resultListeners'
 import { createScanner } from 'rn-scanner/src/scanner'
@@ -26,7 +27,7 @@ import {
   stepsOf,
   summarize,
 } from './perf'
-import { CameraPreview, useCameraPermission, WEB_FILES } from './platform'
+import { CameraPreview, useCameraPermission } from './platform'
 
 /** Length of the performance run, milliseconds (spec §8). */
 const RUN_MS = 120_000
@@ -229,7 +230,7 @@ function LiveCamera({ choice, modelPath }: { choice: ModelChoice; modelPath: str
   const { detector, frameOutput, result, error } = useDocumentDetector({
     manifest: choice.manifest,
     modelPath,
-    web: WEB_FILES,
+    web: webFiles,
   })
   const stats = useStats(result)
   const run = usePerfRun(detector, result, choice.manifest.id)

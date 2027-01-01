@@ -165,7 +165,7 @@ function inTurn<T>(f: () => Promise<T>): Promise<T> {
 }
 
 async function fetchBytes(url: string, signal: AbortSignal): Promise<ArrayBuffer> {
-  return (await download(url, signal)).arrayBuffer()
+  return (await download(url, { signal })).arrayBuffer()
 }
 
 /**

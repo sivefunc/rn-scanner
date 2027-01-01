@@ -9,8 +9,9 @@ import {
   type Page,
   type ScannerState,
 } from 'rn-scanner'
+import { webFiles } from 'rn-scanner/expo'
 import { assetPath } from './assets'
-import { useCameraPermission, WEB_FILES } from './platform'
+import { useCameraPermission } from './platform'
 
 const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp16_weights.onnx')
 const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
@@ -118,7 +119,7 @@ function Scanner({ modelPath }: { modelPath: string }) {
         style={styles.fill}
         manifest={MANIFEST}
         modelPath={modelPath}
-        web={WEB_FILES}
+        web={webFiles}
         isActive={page === null}
         overlay={OVERLAY}
         onDetection={onDetection}

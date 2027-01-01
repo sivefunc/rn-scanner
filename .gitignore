@@ -9,9 +9,6 @@ build-native/
 # The WebAssembly build output; its type declaration is written by hand.
 packages/rn-scanner/wasm/*
 !packages/rn-scanner/wasm/core.d.ts
-!packages/rn-scanner/wasm/worker-source.d.ts
-!packages/rn-scanner/wasm/worker-source-cpu.d.ts
-!packages/rn-scanner/wasm/worker-source-jspi.d.ts
 
 # Working notes of local agent tooling; never part of the repository.
 .superpowers/

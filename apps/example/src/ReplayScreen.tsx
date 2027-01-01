@@ -20,8 +20,9 @@ import {
   type Quad,
   type ScannerState,
 } from 'rn-scanner'
+import { webFiles } from 'rn-scanner/expo'
 import { MODELS, useModelPath } from './models'
-import { loadImage, type StillImage, WEB_FILES } from './platform'
+import { loadImage, type StillImage } from './platform'
 
 /** The frames; the sources are listed in `assets/replay/README.md`. */
 const FRAMES = [
@@ -108,7 +109,7 @@ function Replay({ manifest, modelPath, frames, onNextModel, position }: ReplayPr
         provider={vision ? 'apple-vision' : 'model'}
         manifest={manifest}
         modelPath={modelPath}
-        web={WEB_FILES}
+        web={webFiles}
         source={{ replay }}
         isActive={page === null}
         overlay={OVERLAY}

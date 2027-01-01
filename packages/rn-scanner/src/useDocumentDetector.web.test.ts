@@ -1,12 +1,8 @@
 /// <reference types="bun" />
 // The camera loop of the web detector, against a fake video.
-import { afterAll, beforeAll, expect, mock, test } from 'bun:test'
+import { afterAll, beforeAll, expect, test } from 'bun:test'
 import type { WebDocumentDetector } from './detector.web'
-
-// The prebuilt worker script is not needed (and may not be built): no worker is started.
-mock.module('../wasm/worker-source.js', () => ({ default: '' }))
-mock.module('../wasm/worker-source-cpu.js', () => ({ default: '' }))
-mock.module('../wasm/worker-source-jspi.js', () => ({ default: '' }))
+import { feedVideo } from './useDocumentDetector.web'
 
 let unreadable = false
 class FakeVideoFrame {
@@ -22,8 +18,7 @@ afterAll(() => {
   Object.assign(globalThis, { VideoFrame: saved })
 })
 
-test('a frame that cannot be read is skipped, and the next ones still arrive', async () => {
-  const { feedVideo } = await import('./useDocumentDetector.web')
+test('a frame that cannot be read is skipped, and the next ones still arrive', () => {
   let callback: (() => void) | null = null
   const video = {
     videoWidth: 640,
