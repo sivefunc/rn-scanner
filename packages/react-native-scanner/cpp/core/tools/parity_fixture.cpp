@@ -1,6 +1,6 @@
 // Writes the host-build reference for the WebAssembly parity test
-// (packages/react-native-scanner/src/web/core.test.ts): preprocess() of a fixed RGBA gradient under a few
-// input specs, computed by the native build of the core.
+// (packages/react-native-scanner/src/web/core.test.ts): preprocess() of a fixed RGBA gradient under
+// a few input specs, computed by the native build of the core.
 //
 // Regenerate after a change to preprocess: the commands are in
 // packages/react-native-scanner/src/web/fixtures/README.md.

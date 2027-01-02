@@ -25,14 +25,15 @@ size_t elementCount(const std::vector<int64_t>& shape) {
 }
 
 // ONNX Runtime 1.31.1 on Android and iOS contains Microsoft's 1DS telemetry client, on by default
-// in its official builds. react-native-scanner sends nothing. `DisableTelemetryEvents` alone is too late:
-// creating the environment already uploads a `ProcessInfo` event (device model, CPU, OS, app name,
-// an installation id), seen on the iOS simulator as a POST to mobile.events.data.microsoft.com.
-// The library reads the environment variable ORT_DISABLE_TELEMETRY (a string in its binary, next
-// to the CI variables that also turn it off), so it is set before the first environment exists.
-// The variable and the environment are per process, so this also covers other ONNX Runtime users
-// in the same app. setenv runs once, before any ONNX Runtime thread that could read it.
-// https://onnxruntime.ai/docs/api/c/struct_ort_api.html (DisableTelemetryEvents)
+// in its official builds. react-native-scanner sends nothing. `DisableTelemetryEvents` alone is too
+// late: creating the environment already uploads a `ProcessInfo` event (device model, CPU, OS, app
+// name, an installation id), seen on the iOS simulator as a POST to
+// mobile.events.data.microsoft.com. The library reads the environment variable
+// ORT_DISABLE_TELEMETRY (a string in its binary, next to the CI variables that also turn it off),
+// so it is set before the first environment exists. The variable and the environment are per
+// process, so this also covers other ONNX Runtime users in the same app. setenv runs once, before
+// any ONNX Runtime thread that could read it. https://onnxruntime.ai/docs/api/c/struct_ort_api.html
+// (DisableTelemetryEvents)
 //
 // RNSCANNER_ORT_TELEMETRY is defined only when the app opts in at build time
 // (`RnScanner_enableOrtTelemetry=true` in gradle.properties on Android,
@@ -143,13 +144,15 @@ Ort::Session openSession(const Ort::Env& env, const std::string& modelPath,
         if (part.GetEpName() == "CoreMLExecutionProvider") usesCoreML = true;
       }
       if (!usesCoreML) {
-        std::fprintf(stderr, "[react-native-scanner] CoreML takes no part of this model, using the CPU\n");
+        std::fprintf(stderr,
+                     "[react-native-scanner] CoreML takes no part of this model, using the CPU\n");
       }
       return session;
     } catch (const Ort::Exception& e) {
       // CoreML refuses some models when it compiles them (makeacopy-docquad, for one). They still
       // run on the CPU, so the scanner works; the log says why it is not faster.
-      std::fprintf(stderr, "[react-native-scanner] CoreML cannot run this model, using the CPU: %s\n",
+      std::fprintf(stderr,
+                   "[react-native-scanner] CoreML cannot run this model, using the CPU: %s\n",
                    e.what());
     }
   }

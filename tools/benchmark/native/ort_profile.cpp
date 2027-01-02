@@ -9,8 +9,8 @@
 // frames. Runs the model twice over: without the profiler, whose p50 says what the profiler costs,
 // then with it. Prints one line of JSON.
 //
-// The settings are those of `sessionOptions` in packages/react-native-scanner/cpp/OrtSession.cpp on Android.
-// Repeated here, because the library has no profiling switch: keep the two the same.
+// The settings are those of `sessionOptions` in packages/react-native-scanner/cpp/OrtSession.cpp on
+// Android. Repeated here, because the library has no profiling switch: keep the two the same.
 
 #include <onnxruntime_cxx_api.h>
 #include <onnxruntime_session_options_config_keys.h>
@@ -72,8 +72,7 @@ Times measure(Ort::Env& env, const char* model, const char* inputName,
   const auto memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
   std::vector<float> input(kInputFloats);
   const int64_t shape[] = {1, 3, 256, 256};
-  Ort::Value tensor =
-      Ort::Value::CreateTensor<float>(memory, input.data(), input.size(), shape, 4);
+  Ort::Value tensor = Ort::Value::CreateTensor<float>(memory, input.data(), input.size(), shape, 4);
   const size_t count = bytes.size() / (kInputFloats * sizeof(float));
   Times out;
   for (int k = 0; k < kWarmup + runs; ++k) {
@@ -111,9 +110,10 @@ int main(int argc, char** argv) {
     Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "ort_profile");
     const Times plain = measure(env, argv[1], argv[2], bytes, runs, gapMs, nullptr);
     const Times profiled = measure(env, argv[1], argv[2], bytes, runs, gapMs, argv[6]);
-    std::printf("{\"p50\":%.3f,\"p95\":%.3f,\"profiledP50\":%.3f,\"profile\":\"%s\",\"warmup\":%d}\n",
-                percentile(plain.ms, 0.5), percentile(plain.ms, 0.95),
-                percentile(profiled.ms, 0.5), profiled.profile.c_str(), kWarmup);
+    std::printf(
+        "{\"p50\":%.3f,\"p95\":%.3f,\"profiledP50\":%.3f,\"profile\":\"%s\",\"warmup\":%d}\n",
+        percentile(plain.ms, 0.5), percentile(plain.ms, 0.95), percentile(profiled.ms, 0.5),
+        profiled.profile.c_str(), kWarmup);
     return 0;
   } catch (const std::exception& e) {
     std::fprintf(stderr, "%s\n", e.what());
