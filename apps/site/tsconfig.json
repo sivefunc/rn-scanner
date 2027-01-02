@@ -1,0 +1,26 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["DOM", "DOM.Iterable", "ESNext"],
+    "jsx": "react-jsx",
+    // In React a prop that is undefined is a prop that is not there.
+    "exactOptionalPropertyTypes": false,
+    "types": ["react", "react-dom", "node"],
+    "incremental": true,
+    "allowJs": true,
+    "plugins": [{ "name": "next" }],
+    "paths": {
+      "@/*": ["./src/*"],
+      "@sivefunc/react-native-scanner/src/*": ["../../packages/react-native-scanner/src/*"]
+    }
+  },
+  "include": [
+    "next-env.d.ts",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts",
+    "src",
+    "source.config.ts"
+  ],
+  // The tests run in Bun and are checked with its types, from the root.
+  "exclude": ["node_modules", "src/**/*.test.ts"]
+}

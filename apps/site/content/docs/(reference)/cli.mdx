@@ -1,0 +1,15 @@
+---
+title: Command line
+description: 'Download a model and check it.'
+---
+
+```sh
+npx @sivefunc/react-native-scanner model                     # the default model, into assets/models
+npx @sivefunc/react-native-scanner model docaligner-lcnet100 # another one
+npx @sivefunc/react-native-scanner model --to src/models     # into another folder
+npx @sivefunc/react-native-scanner models                    # the list
+```
+
+It downloads the file from its link, checks its sha256 against the manifest and puts its license next to it. Commit the file, or run the command in `postinstall`. Node 20 or later.
+
+Write the whole name, with `@sivefunc/`: `react-native-scanner` alone is another package on npm.

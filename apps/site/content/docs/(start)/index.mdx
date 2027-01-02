@@ -1,0 +1,41 @@
+---
+title: Introduction
+description: 'Point a phone at a page, and get it back straight.'
+---
+
+<Scan />
+
+The library finds the four corners of the page, tells the person what to fix, waits until it is sharp and still, takes the photo and straightens it. All of it happens on the device.
+
+## Three ways to use it
+
+**One component.** Camera, outline, advice and automatic capture, ready to use. [The scanner view](/docs/scanner-view)
+
+```tsx
+<DocumentScannerView manifest={manifest} modelPath={modelPath} onCapture={save} />
+```
+
+**Two hooks.** The corners, the advice and the countdown as plain state, for a screen you draw. [Headless](/docs/headless)
+
+```tsx
+const { detector, frameOutput } = useDocumentDetector({ manifest, modelPath })
+const { state } = useDocumentScanner(detector, { onCapture })
+```
+
+**No camera.** A photo goes in, a straight page comes out. [Still images](/docs/still-images)
+
+```ts
+const { found, quad } = await detector.detectImage(image)
+```
+
+## Where it works
+
+iPhone, Android and the web run the same C++ and the same model, so a page scans the same on the three.
+
+|         | Checked                                                     | Still to check |
+| ------- | ----------------------------------------------------------- | -------------- |
+| Android | Emulator and a budget phone, with 30 minutes of live camera | Other phones   |
+| iPhone  | Simulator                                                   | A real iPhone  |
+| Web     | Chrome, Firefox, and Chromium from 2021                     | A webcam       |
+
+It is version 0.x: the API can still change, and the [changelog](/docs/changelog) says what did.

@@ -1,0 +1,295 @@
+/* The figures of the docs. */
+
+.pane {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  /* Its color until the photo is here, and without WebGL2. */
+  background: var(--c0);
+  color: #fff;
+}
+.pane.wide {
+  aspect-ratio: 16 / 9.4;
+}
+.pane canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.caption {
+  position: absolute;
+  right: 20px;
+  bottom: clamp(16px, 2.6vw, 30px);
+  left: clamp(18px, 3vw, 34px);
+}
+.caption strong {
+  display: block;
+  font-size: clamp(28px, 3.4vw, 50px);
+  font-weight: 780;
+  font-stretch: 78%;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  text-shadow: 0 1px 14px rgb(0 0 0 / 0.35);
+}
+.caption span {
+  display: block;
+  max-width: 56ch;
+  margin-top: 9px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.choice button {
+  padding: 8px 16px;
+  border-radius: 20px;
+  background: var(--wash);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.choice.code button {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 14px;
+  font-weight: 550;
+}
+.choice button:hover {
+  background: var(--c3);
+  color: var(--c0);
+}
+.choice button[aria-pressed='true'] {
+  background: var(--c1);
+  color: var(--on-c1);
+}
+.figure > .code-block,
+.step-code {
+  margin-top: 14px;
+}
+/* As tall as the longest step, so that the page does not move when it changes. */
+.step-code {
+  min-height: 16.5em;
+}
+
+.phone-pane {
+  background: var(--c1);
+}
+.phone {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  overflow: hidden;
+  width: min(84%, 900px);
+  aspect-ratio: 1.86;
+  border-radius: 30px;
+  box-shadow:
+    0 0 0 7px #0b0c0f,
+    0 26px 60px -18px rgb(0 0 0 / 0.7);
+  translate: -50% -50%;
+}
+.bubble {
+  position: absolute;
+  top: 5%;
+  left: 50%;
+  padding: 6px 14px;
+  border-radius: 16px;
+  background: rgb(0 0 0 / 0.66);
+  font-size: 14px;
+  line-height: 1.3;
+  white-space: nowrap;
+  translate: -50% 0;
+}
+.shutter {
+  position: absolute;
+  top: 50%;
+  right: 3.5%;
+  display: grid;
+  place-items: center;
+  width: clamp(38px, 6cqw, 52px);
+  aspect-ratio: 1;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  translate: 0 -50%;
+}
+.shutter b {
+  width: 74%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.ring {
+  position: absolute;
+  right: clamp(16px, 3vw, 34px);
+  bottom: clamp(16px, 2.6vw, 30px);
+  width: clamp(64px, 9vw, 112px);
+  rotate: -90deg;
+}
+.ring circle {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.3);
+  stroke-width: 13;
+}
+.ring circle + circle {
+  stroke: #fff;
+  stroke-dasharray: 1;
+  stroke-linecap: round;
+}
+.slider {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  margin-top: 18px;
+  font:
+    550 15px var(--font-geist-mono),
+    monospace;
+}
+.slider input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  accent-color: var(--c1);
+}
+.slider output {
+  width: 3em;
+  text-align: right;
+}
+
+.sheet {
+  padding: clamp(20px, 4vw, 56px);
+  background: var(--c3);
+}
+.sheet img {
+  width: 100%;
+  box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.4);
+}
+
+.duo {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 12px;
+}
+.duo .pane {
+  height: clamp(300px, 38vw, 470px);
+}
+.handles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.handles polygon {
+  fill: rgb(255 255 255 / 0.16);
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.handles circle {
+  fill: var(--c1);
+  stroke: #fff;
+  stroke-width: 4;
+  cursor: grab;
+  /* The page does not scroll while a corner is dragged with a finger. */
+  touch-action: none;
+}
+.handles circle:active {
+  cursor: grabbing;
+}
+.quad {
+  padding: 18px 24px;
+  font-size: 14.5px;
+  line-height: 1.7;
+}
+.quad span {
+  display: block;
+  width: fit-content;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border-radius: 4px;
+}
+.quad b {
+  color: var(--accent);
+  font-weight: 650;
+}
+.quad .held {
+  background: var(--c3);
+  color: var(--c0);
+}
+
+.models > * {
+  display: grid;
+  grid-template-columns: 1.1fr 1.2fr 1.2fr 1.2fr;
+  gap: 20px;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+}
+.models p {
+  padding: 0 16px 8px;
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.3;
+}
+.models button {
+  padding: 13px 16px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+.models button:hover {
+  background: var(--wash);
+}
+.models button[aria-checked='true'] {
+  background: var(--c3);
+  color: var(--c0);
+}
+.models b {
+  font-size: 20px;
+  font-weight: 720;
+  letter-spacing: -0.015em;
+}
+.measure {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.measure i {
+  flex: none;
+  min-width: 3px;
+  height: 14px;
+  border-radius: 0 4px 4px 0;
+  background: var(--c1);
+}
+[data-theme='dark'] [data-hue='ink'] .measure i {
+  background: var(--c2);
+}
+
+@media (max-width: 860px) {
+  .pane.wide {
+    aspect-ratio: 4 / 3.6;
+  }
+  .phone {
+    border-radius: 20px;
+  }
+  .duo {
+    grid-template-columns: 1fr;
+  }
+  .models p {
+    display: none;
+  }
+  .models button {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 14px;
+  }
+  .models b {
+    grid-column: 1 / -1;
+  }
+}

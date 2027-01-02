@@ -1,0 +1,27 @@
+---
+title: How detection works
+description: 'From a camera frame to four corners, in 115 milliseconds.'
+---
+
+<Steps />
+
+Press each step. The photo, the heatmaps and the corners are what the default model really answered, and the times were measured on a Galaxy A07, a budget Android phone.
+
+## It never blocks the camera
+
+The camera hands each frame to C++ and goes on. The model works on a thread of its own, and only the result reaches JavaScript: four corners and a few numbers, never the picture.
+
+Frames that arrive while it is busy are dropped. Nothing waits in line, so the outline follows the page and not its past.
+
+## The same core everywhere
+
+```
+iPhone, Android   C++ core  +  ONNX Runtime   in a Nitro module
+Web               C++ core  +  ONNX Runtime   as WebAssembly, in a worker
+```
+
+On the test photo, the largest difference in a corner between platforms is 0.00000006 of the picture.
+
+## What decides
+
+TypeScript takes the corners from there: it smooths them, checks the light, the focus and the angle, chooses [what to say](/docs/guidance), and [counts down](/docs/auto-capture).

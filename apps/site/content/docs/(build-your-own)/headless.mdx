@@ -1,0 +1,78 @@
+---
+title: Headless
+description: 'Your camera and your screen: two hooks that give you everything as plain state.'
+---
+
+`useDocumentDetector` loads the model and gives a VisionCamera frame output; `useDocumentScanner`
+turns its results into the scanner state (quad, guidance, stability, auto-capture). Draw it as you
+like; `capturePage` makes a page from a photo output.
+
+```tsx
+import { useState } from 'react'
+import { Button, StyleSheet, Text, View } from 'react-native'
+import { Camera, usePhotoOutput } from 'react-native-vision-camera'
+import {
+  capturePage,
+  type Page,
+  photoResolution,
+  useDocumentDetector,
+  useDocumentScanner,
+} from '@sivefunc/react-native-scanner'
+import manifest from '@sivefunc/react-native-scanner/models/docaligner-fastvit-t8'
+
+export function MyScanner({ modelPath, onPage }: { modelPath: string; onPage: (p: Page) => void }) {
+  const { detector, frameOutput, result, error } = useDocumentDetector({
+    manifest,
+    modelPath,
+  })
+  const photoOutput = usePhotoOutput({ targetResolution: photoResolution('document') })
+  const [view, setView] = useState({ width: 0, height: 0 })
+  const { state, reset } = useDocumentScanner(detector, {
+    view: { ...view, mode: 'cover' }, // for state.viewQuad, in this view's pixels
+    // Returns the capture's promise: auto-capture stays `capturing` until it settles, then
+    // `paused` until `reset()` (the next page), unless `autoCapture.rearmAfterMs` is set. A
+    // rejection (the capture failed) re-arms it instead, so the page is tried again.
+    onCapture: () => {
+      const live = state.quad && result ? { quad: state.quad, frame: result.frame } : null
+      const detectorId = `${manifest.id}@${manifest.version}`
+      return capturePage(photoOutput, detector, { filter: 'color', detectorId, live }).then(
+        onPage,
+        (e: Error) => {
+          console.warn(e.message)
+          throw e
+        },
+      )
+    },
+  })
+  return (
+    <View style={{ flex: 1 }} onLayout={(e) => setView(e.nativeEvent.layout)}>
+      <Camera
+        style={StyleSheet.absoluteFill}
+        device="back"
+        isActive
+        outputs={[frameOutput, photoOutput]}
+        orientationSource="interface"
+        resizeMode="cover"
+      />
+      <Text>{error ?? state.guidance}</Text>
+      {state.autoCapture.state === 'paused' && <Button title="Next page" onPress={reset} />}
+    </View>
+  )
+}
+```
+
+- The camera must use `orientationSource="interface"`, so frames are upright relative to the
+  screen.
+- Both hooks re-render the component that calls them at every detection, about five times a second on a
+  budget phone. Keep them in a small component of their own, apart from what is expensive to draw. In an app
+  with a Skia overlay on the same screen, every detection drew it again and the graphics memory of a Galaxy
+  A07 grew by about 6 MB a second, to over 400 MB; with the hooks apart it stayed at 25 MB.
+- When the preview stream's aspect differs from the frames' (the frames are 4:3), pass its size
+  as `view.preview`, or `viewQuad` is offset; `DocumentScannerView` reads it from its own preview
+  output.
+- Corners are normalized 0..1 in the upright frame, ordered top-left, top-right, bottom-right,
+  bottom-left.
+- `state.guidance` (type `Guidance`) is the one thing to tell the user. To change one limit of the checks and
+  keep the rest: `quality: { ...QUALITY_PRESETS.balanced, maxCoverage: 0.8 }`.
+- `useRefocus(state, focusAt)` asks your camera to focus when a page held still stays blurred, as the view
+  does.

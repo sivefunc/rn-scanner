@@ -1,0 +1,62 @@
+---
+title: Guidance
+description: 'One thing to fix at a time, in your words.'
+---
+
+<Advice />
+
+For every frame the library says one thing: what to fix first, or that it is ready. Press each one: these are its real answers for these photos.
+
+## Choose the words
+
+The library has no texts of its own.
+
+```tsx
+<DocumentScannerView
+  overlay={{
+    guidance: {
+      'no-document': 'Point the camera at a page',
+      partial: 'Fit the whole page in view',
+      'too-close': 'Move back',
+      'too-far': 'Move closer',
+      'bad-angle': 'Hold the phone straight over the page',
+      'too-dark': 'More light needed',
+      glare: 'Avoid reflections',
+      blurred: 'Hold steady to focus',
+      moving: 'Hold still',
+      'hold-still': 'Hold still…',
+      ready: 'Capturing…',
+    },
+  }}
+/>
+```
+
+## What comes first
+
+When several things are wrong you get the first of this list. `state.failing` has them all.
+
+|                        | It means                              | Limit            |
+| ---------------------- | ------------------------------------- | ---------------- |
+| `no-document`          | There is no page                      |                  |
+| `partial`              | The page touches the edge of the view |                  |
+| `too-close`            | The page covers too much of the view  |                  |
+| `too-far`              | The page is too small                 | 10 % of the view |
+| `bad-angle`            | A corner is far from a right angle    | 25 degrees       |
+| `too-dark`             | There is little light                 | 0.25 of 1        |
+| `glare`                | Part of the page is burnt white       | 2 % of the page  |
+| `blurred`              | It is out of focus                    | sharpness 80     |
+| `moving`, `hold-still` | The page is not steady yet            |                  |
+| `ready`                | Nothing left to fix                   |                  |
+
+## Be stricter, or kinder
+
+```tsx
+<DocumentScannerView quality="strict" />
+
+// or change one limit and keep the rest
+<DocumentScannerView
+  quality={{ ...QUALITY_PRESETS.balanced, minBrightness: 0.3 }}
+/>
+```
+
+The limits in the table are those of `'balanced'`, the default. There are also `'strict'` and `'permissive'`, all in [`QUALITY_PRESETS`](/docs/api/QUALITY_PRESETS).

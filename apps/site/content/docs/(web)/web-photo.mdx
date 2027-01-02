@@ -1,0 +1,29 @@
+---
+title: The photo on the web
+description: 'A video frame or a photo, and why it matters.'
+---
+
+On iOS and Android a capture takes a photo. In the browser that is not always best: Chrome on Android
+closes the video to take one, for about a second on a budget phone, while a frame of the video is there at
+once. `capture.webSource` says which one a capture keeps:
+
+| `webSource`        | What is kept                                                                                               |
+| ------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `'auto'` (default) | The video frame on show when it is large enough, else a photo                                              |
+| `'photo'`          | A photo (`takePhoto()`: Chrome, Samsung Internet, Safari since 18.4), unless the frame is as large already |
+| `'video'`          | Always the video frame                                                                                     |
+
+- Large enough is 1440x1920 for the default `photoSize`, and `photoSize` itself for another one: with
+  `photoSize: 'max'` a capture is a photo. From 1440x1920 printed pages read nearly as well as from the
+  photo, and a capture took a budget phone less than half the time
+  ([measurements](https://github.com/sivefunc/rn-scanner/pull/52)).
+- `DocumentScannerView` asks the camera for the video that goes with the choice: 1920x1440 when a frame
+  will be kept, 1280x960 when a photo will. With `'video'` and a `photoSize` in pixels, that size. In a
+  test that kept frames of 2560x1920 one after another, the browser of a budget phone closed the page.
+- In Safari `DocumentScannerView` asks for 1280x960 with `'auto'`, so a capture is a photo: Safari adds it to
+  the camera that is running. Not tried on an iPhone.
+- The live search looks at frames shrunk to 1280 pixels, so a larger video does not slow it down.
+- Without a photo (a browser that takes none, such as Firefox; a camera that gives none in 10 seconds, or one
+  no larger than the frame; the console says so) the frame is kept.
+- With your own `<video>`, `capturePage` follows the same rules with the frames you asked for, in Safari
+  too: from a frame of 1440x1920 it takes a photo only with `webSource: 'photo'`.

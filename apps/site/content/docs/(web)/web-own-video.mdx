@@ -1,0 +1,46 @@
+---
+title: Your own video
+description: 'The same two hooks, on a <video> of yours.'
+---
+
+On the web the same two hooks run on your own `<video>`. Import them from `@sivefunc/react-native-scanner/web`, which is the same
+code with the web's types, and only in web files:
+
+```tsx
+import { useCallback, useState } from 'react'
+import { webFiles } from '@sivefunc/react-native-scanner/expo'
+import {
+  focusAgain,
+  useDocumentDetector,
+  useDocumentScanner,
+  useRefocus,
+} from '@sivefunc/react-native-scanner/web'
+import manifest from '@sivefunc/react-native-scanner/models/docaligner-fastvit-t8'
+
+export function MyWebScanner({ modelPath, stream }: { modelPath: string; stream: MediaStream }) {
+  const { detector, frameOutput, error } = useDocumentDetector({
+    manifest,
+    modelPath,
+    web: webFiles,
+  })
+  const [view, setView] = useState({ width: 0, height: 0 })
+  const { state } = useDocumentScanner(detector, { view: { ...view, mode: 'cover' } })
+  const [track] = stream.getVideoTracks()
+  useRefocus(state, async () => (track ? focusAgain(track) : false))
+  const video = useCallback(
+    (v: HTMLVideoElement | null) => {
+      if (!v) return
+      v.srcObject = stream
+      setView({ width: v.clientWidth, height: v.clientHeight })
+      return frameOutput(v) // React calls what it returns when the video goes away
+    },
+    [stream, frameOutput],
+  )
+  return (
+    <div>
+      <video ref={video} autoPlay muted playsInline style={{ width: '100%', objectFit: 'cover' }} />
+      {error ?? state.guidance}
+    </div>
+  )
+}
+```

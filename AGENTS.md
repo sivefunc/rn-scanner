@@ -36,7 +36,7 @@ changing it.
 ## How work lands
 
 - `main` is protected: required checks `js`, `cpp`, `wasm`; no force pushes. CI also runs `vision`
-  (macOS: the Apple Vision runner's tests), which is not a required check. Every change is a PR;
+  (macOS: the Apple Vision runner's tests) and `site` (its build), which are not required checks. Every change is a PR;
   commits follow Conventional Commits.
 - CI's `android` and `ios` jobs (the example app built for each platform, 13 to 16 minutes each)
   run only on a release tag (`v*`) or by hand (Actions tab, "Run workflow"), not on pull requests.
@@ -64,7 +64,9 @@ changing it.
   manifests, and `npx @sivefunc/react-native-scanner model` downloads a file from its link and checks it.
 - `.coderabbit.yaml` holds the review rules per path; keep it in sync with this file.
 - Docs move with the code: the last task of every plan, and any PR that adds a command, a package
-  or a workflow rule, updates `README.md` (what works, layout, commands) and this file.
+  or a workflow rule, updates `README.md` (what works, layout, commands) and this file. A PR that changes what the
+  library does also changes its guide in `apps/site/content/docs`. Three pages of the site are files of the repository
+  (`CHANGELOG.md`, `docs/ADDING-A-MODEL.md`, `docs/PROVIDERS.md`): edit the file.
 - When a block of work is merged and pushed, delete `node_modules` and build output in that
   checkout (`build*/`, `tools/benchmark/pictures/`, the generated `apps/example/android` and `apps/example/ios`,
   `packages/react-native-scanner/ios/onnxruntime/`) before leaving it idle; reinstall when work resumes.
@@ -97,6 +99,23 @@ them on the PR. Its `js`, `cpp` and `wasm` jobs run `fmt:check` and the rows bel
 | `bun tools/benchmark/src/native.ts ...`              | macOS: model files on the native ONNX Runtime, CPU against CoreML (tools/benchmark/README.md)                                                                                                                                                                                                                      |
 | `bun tools/benchmark/src/profile.ts ...`             | Android phone over adb: the model's time operator by operator (tools/benchmark/README.md)                                                                                                                                                                                                                          |
 | `bun run specs` (in `packages/react-native-scanner`) | Regenerate Nitro's code in `nitrogen/generated` after a change to a `*.nitro.ts` spec                                                                                                                                                                                                                              |
+
+### The site
+
+`apps/site` (Next.js, Fumadocs) is exported to static files. In that folder: `bun run dev`, and `bun run build`, which
+writes `out/` and fails on a link that goes nowhere. Both first make the API's pages from the library's types.
+
+- Every exported function and type needs a doc comment: without one the site does not build.
+- The figures show the library's real answers for the photos in `public/photos`. After a change of the default model, of
+  the quality limits or of a photo, run `bun apps/site/scripts/answers.ts` (its header says what it needs).
+- The photos are listed with source and license in `public/photos/README.md`: CC0 or public domain, and never a person, a
+  name or somebody's document.
+- All pictures are drawn by one WebGL2 context (`src/photos/painter.ts`), because a browser allows few. A new picture uses
+  `useScene`, not a context of its own.
+- The script that sets the theme is the first thing in the body. In a `<head>` written in the layout, React sometimes
+  failed to take the page over and drew it again without the theme (error 418, React 19.3, only under load).
+- Look at a change in Chrome, Firefox and Safari: Firefox rounds the width of each letter in a canvas, and the titles came
+  out too wide only there.
 
 ### Example app and devices
 

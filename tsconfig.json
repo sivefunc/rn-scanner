@@ -15,6 +15,8 @@
     "packages/*/scripts",
     "apps/example/scripts",
     "apps/example/src/perf*.ts",
+    "apps/site/scripts",
+    "apps/site/src/**/*.test.ts",
     "tools/*/src"
   ],
   // The React Native entry and Nitro specs are checked with React Native's types, through the

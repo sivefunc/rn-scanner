@@ -1,0 +1,51 @@
+---
+title: First download and offline
+description: 'What the browser downloads, keeps, and how to have it ready.'
+---
+
+The files are downloaded on first use, and the browser keeps them:
+
+| File                                                              | For browsers                                              | Size    | Compressed (gzip / zstd -3 / Brotli 11) |
+| ----------------------------------------------------------------- | --------------------------------------------------------- | ------- | --------------------------------------- |
+| `ortWasmJspi`: `onnxruntime-web/ort-wasm-simd-threaded.jspi.wasm` | with WebGPU and JSPI (Chrome 137, Firefox 153, Safari 27) | 17.9 MB | 4.5 / 4.0 / 2.8 MB                      |
+| or `ortWasm`: `onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm`  | with WebGPU, older                                        | 29.5 MB | 7.0 / 5.9 / 4.1 MB                      |
+| or `ortWasmCpu`: `onnxruntime-web/ort-wasm-simd-threaded.wasm`    | without WebGPU                                            | 14.8 MB | 3.9 / 3.4 / 2.4 MB                      |
+| The default model                                                 | all                                                       | 6.7 MB  | 6.2 / 6.2 / 5.9 MB                      |
+| The worker's script that goes with the build, and `core.wasm`     | all                                                       | 0.5 MB  | 0.1 MB                                  |
+
+JSPI is JavaScript Promise Integration: WebAssembly waits for the GPU by itself. Without it, ONNX Runtime
+needs a larger build to do so. On a budget phone the `ortWasmJspi` build was ready in two thirds of the time and
+Chrome took less than half the memory ([measurements](https://github.com/sivefunc/rn-scanner/pull/58)).
+
+What the server sends decides how long that takes, and how the next visit goes:
+
+- **Compress the `.wasm` files.** Servers differ: Caddy does it by default once `encode` is on, nginx only
+  compresses the types listed in `gzip_types`. Chrome also keeps no file larger than an eighth of its
+  cache, which shrinks with the free space: by its source code, 29.5 MB is too much with less than about
+  1.2 GB free, and would be downloaded at every visit.
+- **Send them as `application/wasm`, without `Cache-Control: no-store`.** Chrome then also keeps the
+  compiled code, and the next visit loads the detector in about half the time
+  ([measured on a budget phone](https://github.com/sivefunc/rn-scanner/pull/45)).
+- **Give each version of a file its own URL**, as Metro does in a production build, with
+  `Cache-Control: public, max-age=31536000, immutable`.
+
+To have them before the camera opens, call `preloadDetector` on the screen before it:
+
+```ts
+import { webFiles } from '@sivefunc/react-native-scanner/expo'
+import { preloadDetector } from '@sivefunc/react-native-scanner/web'
+
+preloadDetector({ modelPath, web: webFiles }).catch(() => {}) // the camera asks again for what is missing
+```
+
+It only downloads: no worker starts, and its requests have a low priority.
+
+Without a connection the detector takes the copies the browser keeps, however old, so an app whose page
+opens offline has its scanner too, after one visit with the scanner open. CI checks the
+detector's part in Chromium 92, Chrome and Firefox: the page is served, and the server of the model and the
+WebAssembly files is stopped.
+
+The browser drops those copies when its cache fills up with other sites. An app with a service worker can
+keep them longer: answer the requests for these files from Cache Storage, and delete them there when
+their URL changes. Chrome keeps the compiled code then too. The browser may still clear them when the
+device runs out of space, unless it grants the app `navigator.storage.persist()`.

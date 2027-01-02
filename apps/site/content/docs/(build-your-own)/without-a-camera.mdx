@@ -1,0 +1,14 @@
+---
+title: Without a camera
+description: 'Simulators, tests and demos.'
+---
+
+A scanner can read still images instead of the camera. It asks for no permission and does everything else the same: outline, guidance, automatic capture.
+
+```tsx
+<DocumentScannerView source={{ replay: images }} manifest={manifest} modelPath={modelPath} />
+```
+
+Headless, `useReplaySource` does the same for your own screen.
+
+The iOS simulator and an Android emulator without a camera can only use this.

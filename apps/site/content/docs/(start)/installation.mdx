@@ -1,0 +1,62 @@
+---
+title: Installation
+description: 'The package, the model and what each platform needs.'
+---
+
+```sh
+npm install @sivefunc/react-native-scanner
+npx @sivefunc/react-native-scanner model # the default model, into assets/models
+```
+
+The second command downloads the model that finds the page (6.7 MB), checks its sha256 and puts it in the app's folder,
+with its license: commit it, or run the command in `postinstall`. The app bundles it, so nothing is downloaded from here
+while it runs. `npx @sivefunc/react-native-scanner models` lists the others, and [Models](/docs/models) compares them. The library needs
+React Native's New Architecture, and an app with native code of its own: a development build in Expo, not
+Expo Go.
+
+1. What the app also needs, with the versions the library is developed and tested with. In an Expo app,
+   `npx expo install` picks the ones of its SDK:
+
+   | Package                                                                   | Version                         | For                                                        |
+   | ------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------- |
+   | `react-native-vision-camera`                                              | 5.2.5                           | camera, frames, photos (iOS, Android)                      |
+   | `react-native-vision-camera-worklets`, `react-native-worklets`            | 5.2.5, 0.13.3                   | VisionCamera's frame output                                |
+   | `react-native-nitro-modules`, `react-native-nitro-image`                  | 0.37.2, 0.15.2                  | the native module and its still images                     |
+   | `react-native-svg`                                                        | 15.16.0                         | the view's default overlay                                 |
+   | `expo-asset`                                                              | 58.0.21                         | the model as a file, `@sivefunc/react-native-scanner/expo` |
+   | `onnxruntime-web`, `react-native-web`, `react-dom`, `@expo/metro-runtime` | 1.31.1, 0.21.4, 19.3.0, 58.0.19 | web only                                                   |
+
+   `onnxruntime-web` has to be exactly 1.31.1: the web worker is built for it.
+
+2. Metro bundles the model as an asset, and on the web also the files of the detector:
+
+   ```js
+   // metro.config.js
+   const { getDefaultConfig } = require('expo/metro-config')
+   const config = getDefaultConfig(__dirname)
+   config.resolver.assetExts.push('onnx', 'wasm', 'txt')
+   module.exports = config
+   ```
+
+3. An app that uses it only on the web can leave its native part out of iOS and Android, in `package.json`. It
+   then imports the library only from `.web` files:
+
+   ```json
+   { "expo": { "autolinking": { "exclude": ["@sivefunc/react-native-scanner"] } } }
+   ```
+
+4. Per platform:
+   - **Android:** nothing to add. Gradle fetches `onnxruntime-android` 1.31.1 from Maven Central
+     and stops the build if the AAR's sha256 differs from the pinned one. The app needs the
+     `CAMERA` permission.
+   - **iOS:** `pod install` runs `RnScanner.podspec`, which downloads ONNX Runtime 1.31.1 for iOS
+     once (the NuGet package `Microsoft.ML.OnnxRuntime`, 160 MB) into
+     `~/Library/Caches/react-native-scanner` (or `$RNSCANNER_CACHE_DIR`), checks its sha256, and links it
+     statically. The app needs `NSCameraUsageDescription`.
+   - **Web:** see [Web](/docs/web).
+
+   Not supported on iOS and Android: an app that also has `onnxruntime-react-native`, which brings a second copy
+   of ONNX Runtime.
+
+ONNX Runtime's telemetry is off by default on both native platforms; see
+[ONNX Runtime telemetry](/docs/telemetry).
