@@ -12,7 +12,7 @@ The file is modified: MakeACopy publishes the model in the NCNN format
 (app/src/main/assets/docquad/docquadnet256_trained_opset17.ncnn.param and .ncnn.bin, at commit
 961d5c94519551e635be9471cef8adf643745136). docquadnet256.onnx was converted from NCNN to ONNX by
 packages/models/makeacopy-docquad/scripts/convert of the react-native-scanner repository
-(https://github.com/sivefunc/rn-scanner): the same layers and weights, with a Sigmoid appended to the
+(https://github.com/sivefunc/react-native-scanner): the same layers and weights, with a Sigmoid appended to the
 corner output and the mask output left out. Its SHA-256 is recorded in manifest.json.
 
 The training datasets listed in manifest.json (trainingData) are named as published by MakeACopy

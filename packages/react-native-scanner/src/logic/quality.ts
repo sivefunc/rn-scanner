@@ -46,7 +46,7 @@ const MAX_COVERAGE = 0.6
  * `minSharpnessShare`: 30 photos of printed pages were blurred by steps and read again. With 26 % of their
  * sharpness left they had 1.8 % of the letters wrong instead of 0.5 %, and with 10 %, 26 %. On a budget
  * phone, a lens focused at 1.5 m instead of on the page left 29 %. In videos of pages filmed by hand, 116 of
- * 123 frames held still kept over 35 %. How it was measured: https://github.com/sivefunc/rn-scanner/pull/54
+ * 123 frames held still kept over 35 %. How it was measured: https://github.com/sivefunc/react-native-scanner/pull/54
  */
 export const QUALITY_PRESETS: Record<QualityPreset, QualityThresholds> = {
   balanced: {

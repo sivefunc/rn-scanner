@@ -7,7 +7,7 @@ On iOS and Android the model runs on two threads; in the browser, on one, unless
 `threads`. More threads change nothing where the browser has WebGPU, which goes first. Without it,
 measure on the phones you care about: on a budget phone with two fast cores and six slow ones a photo took
 either half the time or three times as long, when Chrome put one of the two threads on a slow core
-([measurements](https://github.com/sivefunc/rn-scanner/pull/44)).
+([measurements](https://github.com/sivefunc/react-native-scanner/pull/44)).
 
 The browser allows it only on a cross-origin isolated page, one whose server sends these two headers
 with the HTML:

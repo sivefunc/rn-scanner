@@ -39,7 +39,7 @@ It needs the New Architecture and a few other packages, and one line in `metro.c
 [Installation](https://scanner.joan.engineer/docs/installation) lists them.
 
 [Documentation](https://scanner.joan.engineer/docs) ·
-[Changelog](https://github.com/sivefunc/rn-scanner/blob/main/CHANGELOG.md) ·
-[What it was checked on](https://github.com/sivefunc/rn-scanner#what-it-was-checked-on)
+[Changelog](https://github.com/sivefunc/react-native-scanner/blob/main/CHANGELOG.md) ·
+[What it was checked on](https://github.com/sivefunc/react-native-scanner#what-it-was-checked-on)
 
 MIT. The web worker contains ONNX Runtime Web and Emscripten's runtime (`THIRD_PARTY_NOTICES`).

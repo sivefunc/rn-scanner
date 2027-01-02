@@ -50,7 +50,7 @@ react-native-scanner's own measurement, with `bun run bench` (see `tools/benchma
 ## The model file
 
 The `.onnx` file is not in git. It is published as an asset of the GitHub release
-[`models-docaligner-lcnet050-v1`](https://github.com/sivefunc/rn-scanner/releases/tag/models-docaligner-lcnet050-v1)
+[`models-docaligner-lcnet050-v1`](https://github.com/sivefunc/react-native-scanner/releases/tag/models-docaligner-lcnet050-v1)
 (the manifest's `url`) and downloaded by
 
 ```sh

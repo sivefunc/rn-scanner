@@ -27,7 +27,7 @@ export const connectionLost = (url: string, e: unknown): ScannerError =>
  *
  * A plain `fetch` fails there once the copy is stale, which it is at once, or after some hours, when the
  * server sends no `Cache-Control`. The browser's own cache, not a Cache Storage read here: for a file
- * from there Chrome does not keep the compiled code (https://github.com/sivefunc/rn-scanner/pull/56).
+ * from there Chrome does not keep the compiled code (https://github.com/sivefunc/react-native-scanner/pull/56).
  *
  * @param init The request's `signal` and `priority`; its `cache` is this function's.
  * @throws (rejects) ScannerError when the file cannot be had or the server refuses it, or when the signal aborts. Also for

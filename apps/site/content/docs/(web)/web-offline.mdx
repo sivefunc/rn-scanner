@@ -15,7 +15,7 @@ The files are downloaded on first use, and the browser keeps them:
 
 JSPI is JavaScript Promise Integration: WebAssembly waits for the GPU by itself. Without it, ONNX Runtime
 needs a larger build to do so. On a budget phone the `ortWasmJspi` build was ready in two thirds of the time and
-Chrome took less than half the memory ([measurements](https://github.com/sivefunc/rn-scanner/pull/58)).
+Chrome took less than half the memory ([measurements](https://github.com/sivefunc/react-native-scanner/pull/58)).
 
 What the server sends decides how long that takes, and how the next visit goes:
 
@@ -25,7 +25,7 @@ What the server sends decides how long that takes, and how the next visit goes:
   1.2 GB free, and would be downloaded at every visit.
 - **Send them as `application/wasm`, without `Cache-Control: no-store`.** Chrome then also keeps the
   compiled code, and the next visit loads the detector in about half the time
-  ([measured on a budget phone](https://github.com/sivefunc/rn-scanner/pull/45)).
+  ([measured on a budget phone](https://github.com/sivefunc/react-native-scanner/pull/45)).
 - **Give each version of a file its own URL**, as Metro does in a production build, with
   `Cache-Control: public, max-age=31536000, immutable`.
 

@@ -201,6 +201,6 @@ repository's model releases (FastViT-SA24 from docsaid.org, its authors' site).
 - The default model loses pages that fill more than about half of the frame (docs/PROVIDERS.md).
 - Thresholds other than the calibrated ones come from the design, not from measurements.
 
-[0.2.1]: https://github.com/sivefunc/rn-scanner/releases/tag/v0.2.1
-[0.2.0]: https://github.com/sivefunc/rn-scanner/releases/tag/v0.2.0
-[0.1.0]: https://github.com/sivefunc/rn-scanner/releases/tag/v0.1.0
+[0.2.1]: https://github.com/sivefunc/react-native-scanner/releases/tag/v0.2.1
+[0.2.0]: https://github.com/sivefunc/react-native-scanner/releases/tag/v0.2.0
+[0.1.0]: https://github.com/sivefunc/react-native-scanner/releases/tag/v0.1.0

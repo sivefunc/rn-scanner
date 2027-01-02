@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../../..', import.meta.url))
 const docs = fileURLToPath(new URL('../content/docs', import.meta.url))
-const ON_GITHUB = 'https://github.com/sivefunc/rn-scanner/blob/main'
+const ON_GITHUB = 'https://github.com/sivefunc/react-native-scanner/blob/main'
 /** Files that are pages of the site, for the links between them. */
 const PAGES: Record<string, string> = {
   'ADDING-A-MODEL.md': '/docs/adding-a-model',

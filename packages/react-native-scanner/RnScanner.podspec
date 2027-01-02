@@ -25,13 +25,13 @@ Pod::Spec.new do |s|
   s.name         = "RnScanner"
   s.version      = package["version"]
   s.summary      = package["description"]
-  s.homepage     = "https://github.com/sivefunc/rn-scanner"
+  s.homepage     = "https://github.com/sivefunc/react-native-scanner"
   s.license      = package["license"]
   s.authors      = "react-native-scanner contributors"
 
   # ONNX Runtime's iOS build needs iOS 15.1 (its MinimumOSVersion); React Native needs more.
   s.platforms    = { :ios => min_ios_version_supported }
-  s.source       = { :git => "https://github.com/sivefunc/rn-scanner.git", :tag => "#{s.version}" }
+  s.source       = { :git => "https://github.com/sivefunc/react-native-scanner.git", :tag => "#{s.version}" }
 
   s.source_files = [
     # The module (C++ HybridObject, ONNX Runtime session, frame mailbox and adapter)

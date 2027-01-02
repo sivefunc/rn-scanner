@@ -26,7 +26,7 @@ NCHW) and 36 (`/ 255.`). The image is read with OpenCV, hence BGR. The tensor na
 ## The model file
 
 The `.onnx` file is not in git. It is published as an asset of the GitHub release
-[`models-docaligner-lcnet100-v1`](https://github.com/sivefunc/rn-scanner/releases/tag/models-docaligner-lcnet100-v1)
+[`models-docaligner-lcnet100-v1`](https://github.com/sivefunc/react-native-scanner/releases/tag/models-docaligner-lcnet100-v1)
 (the manifest's `url`) and downloaded by
 
 ```sh

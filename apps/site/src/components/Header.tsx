@@ -20,7 +20,7 @@ export function Header({ section }: { section?: 'docs' | 'benchmarks' }) {
         <Link href="/benchmarks" aria-current={section === 'benchmarks' ? 'true' : undefined}>
           Benchmarks
         </Link>
-        <a href="https://github.com/sivefunc/rn-scanner">GitHub</a>
+        <a href="https://github.com/sivefunc/react-native-scanner">GitHub</a>
         <ThemeButton />
         {section && <MenuButton />}
       </nav>

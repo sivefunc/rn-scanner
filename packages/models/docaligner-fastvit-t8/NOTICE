@@ -9,7 +9,7 @@ The original file (SHA-256 950070fd4a46e25d46db7c35d0ed77612d9063f70d4543c7c504f
 obtained from the download link in docaligner/heatmap_reg/infer.py of the DocAligner repository at
 commit 3275b0f07f8e99d8c01cb0774dea2549be1416b6. react-native-scanner changed it with
 packages/models/docaligner-fastvit-t8/scripts/optimize/optimize.py of the react-native-scanner repository
-(https://github.com/sivefunc/rn-scanner): the weights are stored as float16, the Einsum nodes
+(https://github.com/sivefunc/react-native-scanner): the weights are stored as float16, the Einsum nodes
 are rewritten as multiplications and additions, and the batch dimension is fixed at 1. The model was
 not retrained. The SHA-256 of the modified file, fastvit_t8_h_e_bifpn_256_fp16_weights.onnx, is
 recorded in manifest.json.

@@ -10,7 +10,7 @@ import ts from 'typescript'
 const root = fileURLToPath(new URL('../../..', import.meta.url))
 const out = fileURLToPath(new URL('../content/docs/api', import.meta.url))
 const NAME = '@sivefunc/react-native-scanner'
-const SOURCES = 'https://github.com/sivefunc/rn-scanner/blob/main'
+const SOURCES = 'https://github.com/sivefunc/react-native-scanner/blob/main'
 /** The entries of the package, as in its `exports`. A name both of them have counts for the first. */
 const ENTRIES = { '': 'index.ts', '/web': 'webEntry.ts', '/expo': 'expo.ts' }
 const KINDS = ['Components', 'Hooks', 'Functions', 'Constants', 'Classes', 'Types'] as const

@@ -31,7 +31,7 @@ const ABOUT = {
   name: 'react-native-scanner',
   description: DESCRIPTION,
   url: SITE,
-  codeRepository: 'https://github.com/sivefunc/rn-scanner',
+  codeRepository: 'https://github.com/sivefunc/react-native-scanner',
   license: 'https://opensource.org/license/mit',
   programmingLanguage: ['TypeScript', 'C++'],
   runtimePlatform: ['React Native', 'iOS', 'Android', 'Web'],
@@ -189,7 +189,10 @@ export default function Home() {
               <Link href="/docs" className="button">
                 Read the docs
               </Link>
-              <a href="https://github.com/sivefunc/rn-scanner" className="button line-button">
+              <a
+                href="https://github.com/sivefunc/react-native-scanner"
+                className="button line-button"
+              >
                 See the code
               </a>
             </div>

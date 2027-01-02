@@ -21,12 +21,12 @@ repository, which also appends the `Sigmoid` and leaves out the mask head; `chec
 checked that it computes what NCNN computes (largest difference 9.16e-05 on 20 SmartDoc frames,
 limit 1e-4). The source commit, the upstream line behind every input field, the corner order, the
 sigmoid and the pixel-centre convention are in
-[that folder's README](https://github.com/sivefunc/rn-scanner/blob/main/packages/models/makeacopy-docquad/scripts/convert/README.md).
+[that folder's README](https://github.com/sivefunc/react-native-scanner/blob/main/packages/models/makeacopy-docquad/scripts/convert/README.md).
 
 ## The model file
 
 The `.onnx` file is not in git. It is published as an asset of the GitHub release
-[`models-makeacopy-docquad-v1`](https://github.com/sivefunc/rn-scanner/releases/tag/models-makeacopy-docquad-v1)
+[`models-makeacopy-docquad-v1`](https://github.com/sivefunc/react-native-scanner/releases/tag/models-makeacopy-docquad-v1)
 (the manifest's `url`) and downloaded by
 
 ```sh
