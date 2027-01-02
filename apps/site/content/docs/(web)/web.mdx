@@ -23,6 +23,9 @@ The API is the one of iOS and Android, with these differences:
 - ONNX Runtime Web uses WebGPU when the browser has it, else WebAssembly, on one thread by default
   ([Threads on the web](/docs/web-threads)). The detector picks the smallest build that uses what the browser has, and the browser downloads
   only that one.
+- On iPhones it needs iOS 16.4, the first with the WebAssembly SIMD that ONNX Runtime uses, in every browser there. Before
+  it, loading fails with `model-open`, so keep a shutter button that works without the detector. Checked with iOS 17, 18
+  and 27.
 - `useDocumentDetector` returns `frameOutput` as a ref for a `<video>` that plays a camera stream;
   `DocumentScannerView` opens the camera itself (`getUserMedia`). The camera needs HTTPS or
   localhost.
