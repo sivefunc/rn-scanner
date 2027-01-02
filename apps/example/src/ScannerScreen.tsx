@@ -8,13 +8,13 @@ import {
   type OverlayStyle,
   type Page,
   type ScannerState,
-} from 'rn-scanner'
-import { webFiles } from 'rn-scanner/expo'
+} from '@sivefunc/react-native-scanner'
+import { webFiles } from '@sivefunc/react-native-scanner/expo'
 import { assetPath } from './assets'
 import { useCameraPermission } from './platform'
 
-const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp16_weights.onnx')
-const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
+const MODEL = require('react-native-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp16_weights.onnx')
+const MANIFEST = require('react-native-scanner-model-docaligner-fastvit-t8/manifest.json')
 
 /** The app's words for each guidance; the library has none of its own. */
 const OVERLAY: OverlayStyle = {

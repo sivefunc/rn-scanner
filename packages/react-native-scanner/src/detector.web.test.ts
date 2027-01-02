@@ -285,7 +285,7 @@ test('a worker that fails while the camera runs reports it as a result', async (
   const failed = performance.now()
   worker().onerror?.({ preventDefault() {}, message: 'out of memory' })
   expect(results.map((r) => r.error)).toEqual([
-    "rn-scanner: the detector's worker failed: out of memory",
+    "react-native-scanner: the detector's worker failed: out of memory",
   ])
   // A time before the last frame's would read as a new camera session and re-arm auto-capture.
   expect(results[0]?.frame.timestampMs).toBeGreaterThanOrEqual(failed)

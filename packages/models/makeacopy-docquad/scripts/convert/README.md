@@ -32,17 +32,17 @@ commit:
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | Corner channel order of `out0`                | TL, TR, BR, BL. The training labels name corners by place: sorted by angle around the centroid, then rotated so that TL is the corner with the smallest x + y | 756 ("Argmax per channel (TL,TR,BR,BL)"), 678 to 737 (`canonicalizeQuadOrderV1`) |
 | Whether `out0` gets a sigmoid                 | Yes: `out0` holds logits. The peak probability is `sigmoid(max logit)`                                                                                        | 128 to 145 (`minPeakProb`)                                                       |
-| Pixel centre of a 64x64 cell in the 256 input | `(i + 0.5) * 4.0`, that is `(i + 0.5) / 64` of the input, the convention of rn-scanner's heatmap decoder (`decode.hpp`)                                       | 18, 756 to 782 (`corners256[c][0] = (bestX + 0.5) * 4.0`)                        |
+| Pixel centre of a 64x64 cell in the 256 input | `(i + 0.5) * 4.0`, that is `(i + 0.5) / 64` of the input, the convention of react-native-scanner's heatmap decoder (`decode.hpp`)                             | 18, 756 to 782 (`corners256[c][0] = (bestX + 0.5) * 4.0`)                        |
 
 So `convert.py` appends a `Sigmoid` to `out0`; the output `heatmap` holds values 0..1, as the
 `heatmap` decoder expects. The mask head (`out1`, a page mask of 64x64 logits) is left out of the
-ONNX graph: no rn-scanner decoder reads a mask yet, and leaving it out drops its two convolutions.
+ONNX graph: no react-native-scanner decoder reads a mask yet, and leaving it out drops its two convolutions.
 
 The decoder threshold (`decoder.threshold` 0.1 in `manifest.json`) is MakeACopy's live threshold,
 `MIN_LIVE_CONFIDENCE = 0.1` in
 `app/src/main/java/de/schliweb/makeacopy/ml/corners/ThrottledDocQuadLiveDetector.java` line 37.
 MakeACopy compares it with `minPeakProb x cornerMaskIou` (`DocQuadPostprocessor.java` line 1100);
-rn-scanner compares it with every corner's peak alone, which is at least that product, since the
+react-native-scanner compares it with every corner's peak alone, which is at least that product, since the
 mask is not decoded.
 
 The preprocessing, from `app/src/main/java/de/schliweb/makeacopy/ml/corners/DocQuadDetector.java`

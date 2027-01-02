@@ -6,8 +6,9 @@ import type { DetectorFallback, DetectorModel } from './types'
 
 /**
  * Where the web detector downloads its files from. Serve them as static assets of the app and pass their
- * URLs; an Expo app takes them ready from `rn-scanner/expo` (`webFiles`). A browser downloads `coreWasm` and,
- * of the three builds of ONNX Runtime, one: its WebAssembly and the worker's script made with it.
+ * URLs; an Expo app takes them ready from `@sivefunc/react-native-scanner/expo` (`webFiles`). A browser
+ * downloads `coreWasm` and, of the three builds of ONNX Runtime, one: its WebAssembly and the worker's
+ * script made with it.
  */
 export interface WebFiles {
   /** URL of `wasm/core.wasm` of this package (the C++ core). */

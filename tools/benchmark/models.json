@@ -6,7 +6,7 @@
     {
       "id": "docaligner-fastvit-t8",
       "name": "DocAligner FastViT-T8",
-      "fileFrom": "rn-scanner's GitHub release",
+      "fileFrom": "react-native-scanner's GitHub release",
       "smartdocInTraining": "Yes (DocAligner lists SmartDoc 2015 among its training and test data, without a split)",
       "published": {
         "name": "FastViT_T8",
@@ -21,7 +21,7 @@
     {
       "id": "docaligner-lcnet100",
       "name": "DocAligner LC100",
-      "fileFrom": "rn-scanner's GitHub release",
+      "fileFrom": "react-native-scanner's GitHub release",
       "smartdocInTraining": "Yes (as FastViT-T8)",
       "published": {
         "name": "LC100",
@@ -51,7 +51,7 @@
     {
       "id": "makeacopy-docquad",
       "name": "MakeACopy DocQuadNet-256",
-      "fileFrom": "rn-scanner's GitHub release (converted from NCNN)",
+      "fileFrom": "react-native-scanner's GitHub release (converted from NCNN)",
       "smartdocInTraining": "Yes (MakeACopy trains on a sequence-disjoint split of SmartDoc 2015; this benchmark uses every clip, so part of it was seen in training)",
       "published": null,
       "seen": {
@@ -61,7 +61,7 @@
     {
       "id": "docaligner-lcnet050",
       "name": "DocAligner PReg-LC050-XAtt",
-      "fileFrom": "rn-scanner's GitHub release",
+      "fileFrom": "react-native-scanner's GitHub release",
       "smartdocInTraining": "Yes (as FastViT-T8)",
       "published": {
         "name": "PReg-LC050-XAtt",

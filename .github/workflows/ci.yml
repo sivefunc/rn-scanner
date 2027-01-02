@@ -31,24 +31,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # A fixed clang-format version, so the format check changes only with this line.
       - run: sudo apt-get update && sudo apt-get install -y ninja-build clang-format-18
-      - run: cmake -S packages/rn-scanner/cpp/core -B build -G Ninja
+      - run: cmake -S packages/react-native-scanner/cpp/core -B build -G Ninja
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
       # The same suite under AddressSanitizer and UndefinedBehaviorSanitizer. On x86-64 a float
       # out of the int range does not saturate when converted, so such a conversion must never run.
       - run: >-
-          cmake -S packages/rn-scanner/cpp/core -B build-sanitize -G Ninja -DCMAKE_BUILD_TYPE=Debug
+          cmake -S packages/react-native-scanner/cpp/core -B build-sanitize -G Ninja -DCMAKE_BUILD_TYPE=Debug
           -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
       - run: cmake --build build-sanitize
       - run: ctest --test-dir build-sanitize --output-on-failure
       # Host tests of the native module's platform-free code (frame adapter, Vision corners), sanitized too.
       - run: >-
-          cmake -S packages/rn-scanner/cpp/tests -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Debug
+          cmake -S packages/react-native-scanner/cpp/tests -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Debug
           -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
       - run: cmake --build build-native
       - run: ctest --test-dir build-native --output-on-failure
       - run: >-
-          find packages/rn-scanner/cpp packages/rn-scanner/android/src packages/rn-scanner/ios -name '*.hpp' -o -name '*.cpp' -o -name '*.mm'
+          find packages/react-native-scanner/cpp packages/react-native-scanner/android/src packages/react-native-scanner/ios -name '*.hpp' -o -name '*.cpp' -o -name '*.mm'
           | xargs clang-format-18 --dry-run -Werror
   # The native module's host tests on macOS, where they include the Apple Vision runner
   # (ios/visionRunner.mm) on the real framework; `cpp` runs the others with sanitizers.
@@ -56,7 +56,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: cmake -S packages/rn-scanner/cpp/tests -B build-native
+      - run: cmake -S packages/react-native-scanner/cpp/tests -B build-native
       - run: cmake --build build-native --parallel
       - run: ctest --test-dir build-native --output-on-failure
   # The core compiled to WebAssembly: the C++ suite, the TypeScript wrapper tests and the
@@ -99,7 +99,7 @@ jobs:
       # fixture photo; model:check's own test, which must fail a wrong manifest on that model; and
       # the DocQuad model converted from NCNN, on a synthetic page.
       - run: >-
-          bun test packages/rn-scanner/src/e2e.test.ts packages/rn-scanner/src/web/engine.test.ts
+          bun test packages/react-native-scanner/src/e2e.test.ts packages/react-native-scanner/src/web/engine.test.ts
           tools/benchmark/src/check.test.ts tools/benchmark/src/docquad.test.ts
         env:
           REQUIRE_MODEL: '1'
@@ -221,8 +221,8 @@ jobs:
           bun-version: 1.5.0
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/Library/Caches/rn-scanner
-          key: onnxruntime-ios-${{ hashFiles('packages/rn-scanner/ios/onnxruntime.rb') }}
+          path: ~/Library/Caches/react-native-scanner
+          key: onnxruntime-ios-${{ hashFiles('packages/react-native-scanner/ios/onnxruntime.rb') }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: packages
@@ -233,7 +233,7 @@ jobs:
       - run: pod install
         working-directory: ${{ runner.temp }}/app/ios
       - run: >-
-          xcodebuild -workspace rnscannerconsumer.xcworkspace -scheme rnscannerconsumer
+          xcodebuild -workspace reactnativescannerconsumer.xcworkspace -scheme reactnativescannerconsumer
           -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
           ONLY_ACTIVE_ARCH=YES ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
         working-directory: ${{ runner.temp }}/app/ios
@@ -261,7 +261,7 @@ jobs:
           path: dist
       - name: Publish to npm the version, unless it has it
         run: |
-          ls "dist/rn-scanner-${GITHUB_REF_NAME#v}.tgz"
+          ls "dist/sivefunc-react-native-scanner-${GITHUB_REF_NAME#v}.tgz"
           scripts/publish.sh
       - name: Create the GitHub release
         env:
@@ -272,5 +272,5 @@ jobs:
           awk -v title="## [$section]" 'index($0, title) == 1 { on = 1; next } on && /^## \[/ { exit } on' \
             CHANGELOG.md > notes.md
           grep -q . notes.md
-          gh release create "$GITHUB_REF_NAME" dist/*.tgz --verify-tag "$kind" --title "rn-scanner $version" \
+          gh release create "$GITHUB_REF_NAME" dist/*.tgz --verify-tag "$kind" --title "react-native-scanner $version" \
             --notes-file notes.md

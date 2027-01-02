@@ -110,7 +110,7 @@ export async function takePhoto(
 
 /** Says why a capture keeps the video frame. */
 function skipped(message: string): void {
-  console.warn('rn-scanner: no photo, the video frame is used instead:', message)
+  console.warn('react-native-scanner: no photo, the video frame is used instead:', message)
   report({ type: 'photo-skipped', message })
 }
 

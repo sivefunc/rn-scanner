@@ -224,7 +224,7 @@ async function check(browser: string, setup: Setup): Promise<boolean> {
     },
   })
   const filesUrl = `http://localhost:${files.port}`
-  const profile = await mkdtemp(join(tmpdir(), 'rn-scanner-browser-'))
+  const profile = await mkdtemp(join(tmpdir(), 'react-native-scanner-browser-'))
   let passed = true
   try {
     for (const server of webgpu ? ['running'] : ['running', 'stopped']) {

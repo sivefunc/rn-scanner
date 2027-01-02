@@ -8,15 +8,22 @@
 
 import { useEffect, useState } from 'react'
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { type FrameResult, loadDetector, type Point, parseManifest } from 'rn-scanner'
-import { webFiles } from 'rn-scanner/expo'
+import {
+  type FrameResult,
+  loadDetector,
+  type Point,
+  parseManifest,
+} from '@sivefunc/react-native-scanner'
+import { webFiles } from '@sivefunc/react-native-scanner/expo'
 import { assetPath } from './assets'
 import { loadImage } from './platform'
 
-const MODEL = require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp16_weights.onnx')
-const MANIFEST = require('rn-scanner-model-docaligner-fastvit-t8/manifest.json')
-const PHOTO = require('rn-scanner/fixtures/notebook-on-desk-decoded.png')
-const EXPECTED: { quad: Point[] } = require('rn-scanner/fixtures/expected-notebook.json')
+const MODEL = require('react-native-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp16_weights.onnx')
+const MANIFEST = require('react-native-scanner-model-docaligner-fastvit-t8/manifest.json')
+const PHOTO = require('@sivefunc/react-native-scanner/fixtures/notebook-on-desk-decoded.png')
+const EXPECTED: {
+  quad: Point[]
+} = require('@sivefunc/react-native-scanner/fixtures/expected-notebook.json')
 
 /** Largest allowed difference of a corner coordinate, normalized: the native-web parity limit. */
 const TOLERANCE = 1e-3
@@ -162,7 +169,7 @@ export function SelfTestScreen() {
       {outcomes.map((o) => (
         <Result key={o.runner} outcome={o} />
       ))}
-      <Text style={styles.line}>rn-scanner core {outcomes[0]?.coreVersion}</Text>
+      <Text style={styles.line}>react-native-scanner core {outcomes[0]?.coreVersion}</Text>
     </ScrollView>
   )
 }

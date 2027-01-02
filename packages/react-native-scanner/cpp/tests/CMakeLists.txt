@@ -1,6 +1,6 @@
 # Host tests of the native module's platform-free code (the frame adapter, the Apple Vision corner
 # conversion, the frame mailbox, load gate, fallback policy and model path), against the C++ core.
-# Built on its own, like the core: cmake -S packages/rn-scanner/cpp/tests -B build-native.
+# Built on its own, like the core: cmake -S packages/react-native-scanner/cpp/tests -B build-native.
 cmake_minimum_required(VERSION 3.21)
 project(rnscanner_native_tests LANGUAGES CXX)
 

@@ -9,7 +9,7 @@
 // frames. Runs the model twice over: without the profiler, whose p50 says what the profiler costs,
 // then with it. Prints one line of JSON.
 //
-// The settings are those of `sessionOptions` in packages/rn-scanner/cpp/OrtSession.cpp on Android.
+// The settings are those of `sessionOptions` in packages/react-native-scanner/cpp/OrtSession.cpp on Android.
 // Repeated here, because the library has no profiling switch: keep the two the same.
 
 #include <onnxruntime_cxx_api.h>

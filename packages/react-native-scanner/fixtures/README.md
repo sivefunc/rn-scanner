@@ -35,5 +35,5 @@ Regenerate both files only when the pipeline, the model or the photo changes on 
 `bun run wasm:build` and `bun run fetch` in the model package):
 
 ```sh
-bun packages/rn-scanner/src/e2e.expected.ts
+bun packages/react-native-scanner/src/e2e.expected.ts
 ```

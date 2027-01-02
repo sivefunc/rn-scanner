@@ -18,8 +18,8 @@ After a change to `preprocess`, from the repository root:
 
 ```sh
 bun run cpp:test
-./build/rnscanner_parity_fixture packages/rn-scanner/src/web/fixtures
-bun fmt packages/rn-scanner/src/web/fixtures
+./build/rnscanner_parity_fixture packages/react-native-scanner/src/web/fixtures
+bun fmt packages/react-native-scanner/src/web/fixtures
 ```
 
 The gradient formula is repeated in `core.test.ts`; keep the two in sync.

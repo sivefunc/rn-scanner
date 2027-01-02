@@ -12,7 +12,7 @@
 #
 # The framework is extracted into ios/onnxruntime/ (git-ignored). The .nupkg (160 MB) is kept in
 # a cache directory, so reinstalling node_modules does not download it again:
-# $RNSCANNER_CACHE_DIR, else ~/Library/Caches/rn-scanner.
+# $RNSCANNER_CACHE_DIR, else ~/Library/Caches/react-native-scanner.
 
 require "digest"
 require "fileutils"
@@ -35,7 +35,7 @@ module RnScannerOnnxRuntime
                         File.read(stamp).strip == NUPKG_SHA256
 
     nupkg = cached_nupkg
-    Pod::UI.puts "[rn-scanner] Extracting ONNX Runtime #{VERSION} for iOS into #{dir}"
+    Pod::UI.puts "[react-native-scanner] Extracting ONNX Runtime #{VERSION} for iOS into #{dir}"
     FileUtils.rm_rf(dir)
     FileUtils.mkdir_p(File.dirname(dir))
     Dir.mktmpdir("rnscanner-ort", File.dirname(dir)) do |tmp|
@@ -50,12 +50,12 @@ module RnScannerOnnxRuntime
 
   # The pinned .nupkg in the cache directory, downloaded first if it is missing or does not match.
   def self.cached_nupkg
-    cache = ENV.fetch("RNSCANNER_CACHE_DIR", File.join(Dir.home, "Library", "Caches", "rn-scanner"))
+    cache = ENV.fetch("RNSCANNER_CACHE_DIR", File.join(Dir.home, "Library", "Caches", "react-native-scanner"))
     FileUtils.mkdir_p(cache)
     nupkg = File.join(cache, "microsoft.ml.onnxruntime.#{VERSION}.nupkg")
     return nupkg if File.exist?(nupkg) && Digest::SHA256.file(nupkg).hexdigest == NUPKG_SHA256
 
-    Pod::UI.puts "[rn-scanner] Downloading ONNX Runtime #{VERSION} for iOS (160 MB) from #{NUPKG_URL}"
+    Pod::UI.puts "[react-native-scanner] Downloading ONNX Runtime #{VERSION} for iOS (160 MB) from #{NUPKG_URL}"
     # One partial file per process, so concurrent installs do not write or rename each other's.
     # Removed whatever happens (a failed download leaves none behind); renamed away on success.
     part = "#{nupkg}.#{Process.pid}.part"
@@ -64,7 +64,7 @@ module RnScannerOnnxRuntime
            "--output", part, NUPKG_URL)
       sha256 = Digest::SHA256.file(part).hexdigest
       if sha256 != NUPKG_SHA256
-        raise "[rn-scanner] #{NUPKG_URL} has sha256 #{sha256}, expected #{NUPKG_SHA256}. The " \
+        raise "[react-native-scanner] #{NUPKG_URL} has sha256 #{sha256}, expected #{NUPKG_SHA256}. The " \
               "ONNX Runtime package is pinned by hash; a different file is not used."
       end
       File.rename(part, nupkg)
@@ -77,6 +77,6 @@ module RnScannerOnnxRuntime
   def self.run!(*command)
     system(*command, exception: true)
   rescue StandardError => e
-    raise "[rn-scanner] `#{command.join(' ')}` failed: #{e.message}"
+    raise "[react-native-scanner] `#{command.join(' ')}` failed: #{e.message}"
   end
 end

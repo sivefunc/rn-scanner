@@ -347,12 +347,13 @@ function createCore(m: WasmModule): Core {
     let ptr = 0
     let size = 0
     return (bytes: number): number => {
-      if (bytes > MAX_BYTES) throw new RangeError(`rn-scanner: cannot allocate ${bytes} bytes`)
+      if (bytes > MAX_BYTES)
+        throw new RangeError(`react-native-scanner: cannot allocate ${bytes} bytes`)
       if (bytes > size) {
         if (ptr !== 0) m._rns_free(ptr)
         ptr = m._rns_malloc(bytes)
         size = ptr === 0 ? 0 : bytes
-        if (ptr === 0) throw new RangeError(`rn-scanner: cannot allocate ${bytes} bytes`)
+        if (ptr === 0) throw new RangeError(`react-native-scanner: cannot allocate ${bytes} bytes`)
       }
       return ptr
     }
@@ -390,7 +391,7 @@ function createCore(m: WasmModule): Core {
     checkSize(height, 'height')
     if (rgba.length !== width * height * 4) {
       throw new RangeError(
-        `rn-scanner: expected ${width * height * 4} RGBA bytes, got ${rgba.length}`,
+        `react-native-scanner: expected ${width * height * 4} RGBA bytes, got ${rgba.length}`,
       )
     }
     const ptr = imageBuf(rgba.length)
@@ -507,7 +508,9 @@ function createCore(m: WasmModule): Core {
       checkSize(h, 'h')
       checkSize(w, 'w')
       if (data.length !== 4 * h * w) {
-        throw new RangeError(`rn-scanner: expected ${4 * h * w} heatmap values, got ${data.length}`)
+        throw new RangeError(
+          `react-native-scanner: expected ${4 * h * w} heatmap values, got ${data.length}`,
+        )
       }
       const ptr = floatBuf(data.length * 4)
       m.HEAPF32.set(data, ptr >> 2)
@@ -519,10 +522,12 @@ function createCore(m: WasmModule): Core {
 
     decodeCoords(points, presence, threshold, order, yx, toImage) {
       if (points.length !== 8) {
-        throw new RangeError(`rn-scanner: expected 8 corner values, got ${points.length}`)
+        throw new RangeError(`react-native-scanner: expected 8 corner values, got ${points.length}`)
       }
       if (order.length !== 4) {
-        throw new RangeError(`rn-scanner: expected 4 corners in the order, got ${order.length}`)
+        throw new RangeError(
+          `react-native-scanner: expected 4 corners in the order, got ${order.length}`,
+        )
       }
       f32(quadPtr, 8).set(points)
       const [o0, o1, o2, o3] = order.map((c) => CORNER_INDEX[c] ?? 4)
@@ -593,6 +598,6 @@ function createCore(m: WasmModule): Core {
 
 function checkSize(value: number, name: string) {
   if (!Number.isInteger(value) || value <= 0) {
-    throw new RangeError(`rn-scanner: ${name} must be a positive integer, got ${value}`)
+    throw new RangeError(`react-native-scanner: ${name} must be a positive integer, got ${value}`)
   }
 }

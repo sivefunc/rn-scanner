@@ -40,7 +40,7 @@
       "platforms": "Android",
       "license": "GPL-3.0 (app and segmentation model); its training dataset is CC BY-NC-SA 4.0 (https://github.com/pynicolas/fairscan-segmentation-dataset)",
       "link": "https://github.com/pynicolas/FairScan",
-      "howToPlugIn": "An app, not a library. Its detector is a segmentation model (DeepLabV3+ with a MobileNetV2 encoder, TFLite), published in its own repository; a mask model would need the `mask` output kind, which rn-scanner does not have yet.",
+      "howToPlugIn": "An app, not a library. Its detector is a segmentation model (DeepLabV3+ with a MobileNetV2 encoder, TFLite), published in its own repository; a mask model would need the `mask` output kind, which react-native-scanner does not have yet.",
       "published": [
         {
           "what": "Segmentation model: Dice score above 0.94 on its validation set",

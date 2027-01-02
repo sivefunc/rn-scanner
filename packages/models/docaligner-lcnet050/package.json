@@ -1,8 +1,8 @@
 {
-  "name": "rn-scanner-model-docaligner-lcnet050",
+  "name": "react-native-scanner-model-docaligner-lcnet050",
   "version": "1.0.0",
   "private": true,
-  "description": "DocAligner PReg-LC050-XAtt (point regression, LCNet050 backbone) document corner model (ONNX) and its manifest, for rn-scanner.",
+  "description": "DocAligner PReg-LC050-XAtt (point regression, LCNet050 backbone) document corner model (ONNX) and its manifest, for react-native-scanner.",
   "license": "(MIT AND Apache-2.0)",
   "type": "module",
   "files": [

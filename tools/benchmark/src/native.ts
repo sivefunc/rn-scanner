@@ -18,7 +18,7 @@ import { cpus, platform, release } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { parseManifest } from 'rn-scanner/src/manifest'
+import { parseManifest } from '@sivefunc/react-native-scanner/src/manifest'
 import { percentile } from './metrics'
 import { INPUT_SCENES, writeInputs } from './pipeline'
 

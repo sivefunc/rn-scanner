@@ -74,7 +74,7 @@ const t8Manifest = JSON.parse(readFileSync(join(t8, 'manifest.json'), 'utf8')) a
   input: Record<string, unknown>
 }
 const wasmPath = fileURLToPath(
-  new URL('../../../packages/rn-scanner/wasm/core.wasm', import.meta.url),
+  new URL('../../../packages/react-native-scanner/wasm/core.wasm', import.meta.url),
 )
 const missing = [
   existsSync(wasmPath) ? null : 'core.wasm (run `bun run wasm:build`)',
@@ -93,7 +93,7 @@ describe.skipIf(missing.length > 0)('model:check on DocAligner FastViT-T8', () =
   test(
     'input.scale 1 instead of 1/255 fails the smoke, and the line points at the preprocessing',
     async () => {
-      const dir = mkdtempSync(join(tmpdir(), 'rn-scanner-check-'))
+      const dir = mkdtempSync(join(tmpdir(), 'react-native-scanner-check-'))
       try {
         const manifest = { ...t8Manifest, input: { ...t8Manifest.input, scale: 1 } }
         writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest))

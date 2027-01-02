@@ -1,9 +1,9 @@
 # The core compiled to WebAssembly with Emscripten, plus the doctest suite compiled the same way.
 #
-#   emcmake cmake -S packages/rn-scanner/cpp/core/wasm -B build-wasm -G Ninja && cmake --build build-wasm
+#   emcmake cmake -S packages/react-native-scanner/cpp/core/wasm -B build-wasm -G Ninja && cmake --build build-wasm
 #
-# Writes packages/rn-scanner/wasm/core.{js,wasm} (the module loaded by src/web/core.ts) and
-# packages/rn-scanner/wasm/core_tests.{js,wasm} (run with `bun packages/rn-scanner/wasm/core_tests.js`).
+# Writes packages/react-native-scanner/wasm/core.{js,wasm} (the module loaded by src/web/core.ts) and
+# packages/react-native-scanner/wasm/core_tests.{js,wasm} (run with `bun packages/react-native-scanner/wasm/core_tests.js`).
 cmake_minimum_required(VERSION 3.21)
 project(rnscanner_core_wasm LANGUAGES CXX)
 

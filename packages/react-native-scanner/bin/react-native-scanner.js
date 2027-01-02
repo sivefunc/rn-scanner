@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// `npx rn-scanner model`: downloads a model into the app and checks that it is the one of its manifest.
+// `npx @sivefunc/react-native-scanner model`: downloads a model into the app and checks that it is the one of its
+// manifest. The scope is part of the command: `react-native-scanner` alone is somebody else's package on npm.
 //
 // The library has the manifest of every model (link, sha256, license) and not the files, so an app carries only the
 // one it uses. The file goes into the app's own folder, to be bundled with it: nothing is downloaded from here while
@@ -12,8 +13,10 @@ import { parseArgs } from 'node:util'
 
 const DEFAULT = 'docaligner-fastvit-t8'
 const USAGE = `Usage:
-  npx rn-scanner model [name] [--to <folder>]   Download a model into the app (default: ${DEFAULT}, assets/models)
-  npx rn-scanner models                         List the models
+  npx @sivefunc/react-native-scanner model [name] [--to <folder>]
+      Download a model into the app (default: ${DEFAULT}, assets/models)
+  npx @sivefunc/react-native-scanner models
+      List the models
 
 How they compare: https://github.com/sivefunc/rn-scanner/blob/main/docs/PROVIDERS.md`
 
@@ -22,7 +25,7 @@ const ids = JSON.parse(await readFile(new URL('ids.json', models), 'utf8'))
 
 /** Ends with a message for a person, not a stack. */
 function fail(message) {
-  console.error(`rn-scanner: ${message}`)
+  console.error(`react-native-scanner: ${message}`)
   process.exit(1)
 }
 
@@ -71,7 +74,7 @@ async function model(id, folder) {
   const path = relative('.', file).replaceAll('\\', '/')
   console.log(`
 In the app:
-  import manifest from 'rn-scanner/models/${id}'
+  import manifest from '@sivefunc/react-native-scanner/models/${id}'
   const model = require('./${path}')
 and 'onnx' in resolver.assetExts of metro.config.js.`)
 }

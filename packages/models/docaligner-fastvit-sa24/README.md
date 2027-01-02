@@ -1,8 +1,8 @@
-# rn-scanner-model-docaligner-fastvit-sa24
+# react-native-scanner-model-docaligner-fastvit-sa24
 
-The DocAligner FastViT-SA24 document corner model for rn-scanner: an ONNX file (83 MB) and its
+The DocAligner FastViT-SA24 document corner model for react-native-scanner: an ONNX file (83 MB) and its
 manifest. An optional provider: the default model is DocAligner FastViT-T8
-(`rn-scanner-model-docaligner-fastvit-t8`). SA24 has the same input, output and preprocessing as
+(`react-native-scanner-model-docaligner-fastvit-t8`). SA24 has the same input, output and preprocessing as
 FastViT-T8, with a larger backbone; it is the default model of DocAligner's own `heatmap_reg`
 inference code. It needs several times FastViT-T8's compute per frame
 ([docs/PROVIDERS.md](../../../docs/PROVIDERS.md) has the measured ratio), too slow for a live
@@ -16,7 +16,7 @@ preview on a budget phone; it suits still images.
 | Output            | `heatmap`, 1x4x128x128, one sigmoid heatmap per corner (TL, TR, BR, BL)                                |
 | Decoder threshold | 0.15, as for FastViT-T8                                                                                |
 
-All of this is in `manifest.json`; rn-scanner reads it from there and has no model-specific
+All of this is in `manifest.json`; react-native-scanner reads it from there and has no model-specific
 constants of its own.
 
 The input comes from upstream `docaligner/heatmap_reg/infer.py` at commit
@@ -27,7 +27,7 @@ NCHW) and 36 (`/ 255.`). The image is read with OpenCV, hence BGR. The tensor na
 
 ## The model file
 
-The `.onnx` file is not in git, and rn-scanner does not re-host it: the manifest's `url` is
+The `.onnx` file is not in git, and react-native-scanner does not re-host it: the manifest's `url` is
 DocAligner's own download,
 <https://docsaid.org/downloads/docaligner/7f9f5a8935b2eb22/fastvit_sa24_h_e_bifpn_256_fp32.onnx>.
 Its SHA-256 is listed in DocAligner's catalog, <https://docsaid.org/catalog/SHA256SUMS.txt>, and
@@ -51,4 +51,4 @@ for it in DocAligner's benchmark (<https://docsaid.org/en/docs/docaligner/benchm
 
 The weights are Apache-2.0 (`LICENSE`, `NOTICE`). The training data named in `manifest.json` is
 listed as published by the DocAligner authors and is not covered by the weights license. The
-manifest, this README and `package.json` are part of rn-scanner (MIT).
+manifest, this README and `package.json` are part of react-native-scanner (MIT).

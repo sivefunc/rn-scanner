@@ -9,14 +9,14 @@
   "include": [
     "**/*.ts",
     "**/*.tsx",
-    "../../packages/rn-scanner/src/webEntry.ts",
-    "../../packages/rn-scanner/src/web/worker.ts",
-    "../../packages/rn-scanner/scripts/browser-page.web.ts",
-    "../../packages/rn-scanner/src/detector.web.test.ts",
-    "../../packages/rn-scanner/src/useDocumentDetector.web.test.ts",
-    "../../packages/rn-scanner/src/web/focus.web.test.ts",
-    "../../packages/rn-scanner/src/web/photo.web.test.ts",
-    "../../packages/rn-scanner/src/web/preload.web.test.ts",
-    "../../packages/rn-scanner/src/web/worker.web.test.ts"
+    "../../packages/react-native-scanner/src/webEntry.ts",
+    "../../packages/react-native-scanner/src/web/worker.ts",
+    "../../packages/react-native-scanner/scripts/browser-page.web.ts",
+    "../../packages/react-native-scanner/src/detector.web.test.ts",
+    "../../packages/react-native-scanner/src/useDocumentDetector.web.test.ts",
+    "../../packages/react-native-scanner/src/web/focus.web.test.ts",
+    "../../packages/react-native-scanner/src/web/photo.web.test.ts",
+    "../../packages/react-native-scanner/src/web/preload.web.test.ts",
+    "../../packages/react-native-scanner/src/web/worker.web.test.ts"
   ]
 }

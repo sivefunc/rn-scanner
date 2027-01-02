@@ -9,10 +9,10 @@ import type { ScannerErrorCode } from './errors'
 export const NOT_LOADED = 'no model is loaded: call configure() first'
 
 /** How the error starts of a web detector whose worker stopped by itself. */
-export const WORKER_FAILED = "rn-scanner: the detector's worker failed"
+export const WORKER_FAILED = "react-native-scanner: the detector's worker failed"
 
 /** The error of what the web detector was doing when it was released. */
-export const RELEASED = 'rn-scanner: the detector was released'
+export const RELEASED = 'react-native-scanner: the detector was released'
 
 /** What kind of failure a result's `error` is. */
 export const resultErrorCode = (error: string): ScannerErrorCode =>

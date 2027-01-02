@@ -1,5 +1,5 @@
 // Tests of the WebAssembly core through its TypeScript wrapper. The C++ suite itself runs
-// against the same wasm build as `bun packages/rn-scanner/wasm/core_tests.js`; these cover what it
+// against the same wasm build as `bun packages/react-native-scanner/wasm/core_tests.js`; these cover what it
 // cannot: parity with the native build and the marshalling of arguments and results.
 //
 // Needs `bun run wasm:build`. Without the build the suite is skipped, unless REQUIRE_WASM is set

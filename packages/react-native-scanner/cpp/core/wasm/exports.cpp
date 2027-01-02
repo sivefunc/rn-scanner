@@ -1,4 +1,4 @@
-// C ABI of the core for the WebAssembly build, used by packages/rn-scanner/src/web/core.ts.
+// C ABI of the core for the WebAssembly build, used by packages/react-native-scanner/src/web/core.ts.
 //
 // Only plain pointers, ints and floats cross the boundary. Pointers are offsets into the module's
 // linear memory; the TypeScript side allocates its buffers once with rns_malloc, grows them only

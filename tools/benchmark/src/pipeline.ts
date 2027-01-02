@@ -1,6 +1,6 @@
 // The detector the benchmark measures: the web pipeline (`createEngine`) on the WebAssembly core,
 // with the model in onnxruntime-web on its single-threaded wasm backend, the same setup as
-// packages/rn-scanner/src/e2e.test.ts. Its results are those of `detectImage` on every platform
+// packages/react-native-scanner/src/e2e.test.ts. Its results are those of `detectImage` on every platform
 // (same core, same model, the whole image unless a crop is given); live camera frames of a model
 // whose manifest says `crop: visible-preview` show the model only the visible part of the preview.
 // Only its timings are specific to this machine.
@@ -10,11 +10,16 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import jpeg from 'jpeg-js'
 import * as ort from 'onnxruntime-web'
-import { detectorModel } from 'rn-scanner/src/detectorModel'
-import { type ModelManifest, parseManifest } from 'rn-scanner/src/manifest'
-import type { FrameResult, Rect } from 'rn-scanner/src/types'
-import { checkModelShapes, createEngine, outputNames, type Pixels } from 'rn-scanner/src/web/engine'
-import { loadCore } from 'rn-scanner/src/web/loadCore'
+import { detectorModel } from '@sivefunc/react-native-scanner/src/detectorModel'
+import { type ModelManifest, parseManifest } from '@sivefunc/react-native-scanner/src/manifest'
+import type { FrameResult, Rect } from '@sivefunc/react-native-scanner/src/types'
+import {
+  checkModelShapes,
+  createEngine,
+  outputNames,
+  type Pixels,
+} from '@sivefunc/react-native-scanner/src/web/engine'
+import { loadCore } from '@sivefunc/react-native-scanner/src/web/loadCore'
 import { renderScene } from './synthetic'
 
 export type { Pixels }

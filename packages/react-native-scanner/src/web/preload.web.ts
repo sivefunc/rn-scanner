@@ -9,7 +9,7 @@ import { absoluteUrls } from './urls'
 export interface PreloadOptions {
   /** URL of the model file. */
   readonly modelPath: string
-  /** The URLs of the detector's files; in an Expo app, `webFiles` of `rn-scanner/expo`. */
+  /** The URLs of the detector's files; in an Expo app, `webFiles` of `@sivefunc/react-native-scanner/expo`. */
   readonly web: WebFiles | undefined
   readonly fallback?: FallbackModel
   /** Stops the downloads. */
@@ -25,7 +25,7 @@ export interface PreloadOptions {
  */
 export async function preloadDetector(options: PreloadOptions): Promise<void> {
   const { modelPath, web, fallback, signal } = options
-  if (!web) throw new Error("rn-scanner: pass the URLs of the detector's files (web)")
+  if (!web) throw new Error("react-native-scanner: pass the URLs of the detector's files (web)")
   const build = await pickOrtBuild()
   const base = globalThis.location.href
   const { modelUrl, files } = absoluteUrls(modelPath, web, base)

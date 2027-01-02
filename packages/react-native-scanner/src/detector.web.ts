@@ -169,7 +169,7 @@ export class WebDocumentDetector {
     if (!files) {
       throw new ScannerError(
         'options-invalid',
-        'rn-scanner: on the web, pass the URLs of its files (options.web; in Expo, webFiles of rn-scanner/expo)',
+        'react-native-scanner: on the web, pass the URLs of its files (options.web; in Expo, webFiles of @sivefunc/react-native-scanner/expo)',
       )
     }
     // The worker's `blob:` URL is no base for relative URLs: resolve them against the page here.
@@ -273,7 +273,7 @@ export class WebDocumentDetector {
     filter: PageFilter,
   ): Promise<WarpedImage> {
     const worker = this.worker
-    if (!worker) throw new Error(`rn-scanner: ${NOT_LOADED}`)
+    if (!worker) throw new Error(`react-native-scanner: ${NOT_LOADED}`)
     const sent = await toSend(image, worker)
     if (this.worker !== worker) {
       sent.image?.close()

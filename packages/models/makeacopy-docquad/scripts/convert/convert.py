@@ -6,7 +6,7 @@ exactly the layer types and parameters DocQuadNet-256 uses and refuses anything 
 upstream fails loudly instead of converting wrongly.
 
 Output: input `in0` [1,3,H,W] float32, output `heatmap` [1,4,H/4,W/4] = Sigmoid(out0). MakeACopy's
-postprocessor treats `out0` as logits (see README.md), and rn-scanner's heatmap decoder expects
+postprocessor treats `out0` as logits (see README.md), and react-native-scanner's heatmap decoder expects
 values 0..1, hence the Sigmoid. The mask head (`out1`) is not an output: nothing decodes it yet,
 and dropping it removes its two convolutions from the graph.
 
@@ -275,7 +275,7 @@ def convert(param_path, bin_path, size):
     model = helper.make_model(
         graph,
         opset_imports=[helper.make_opsetid("", OPSET)],
-        producer_name="rn-scanner scripts/convert",
+        producer_name="react-native-scanner scripts/convert",
     )
     model.ir_version = 8  # the IR version of opset 17
     model = prune(model)

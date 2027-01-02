@@ -177,7 +177,9 @@ function check(name: string, bytes: Uint8Array, expected: string): void {
  */
 async function download(url: string, offset = 0, length = 0): Promise<Uint8Array> {
   // Zenodo answers 429 to clients that do not present themselves as a browser.
-  const headers: Record<string, string> = { 'User-Agent': 'Mozilla/5.0 (rn-scanner benchmark)' }
+  const headers: Record<string, string> = {
+    'User-Agent': 'Mozilla/5.0 (react-native-scanner benchmark)',
+  }
   if (length > 0) headers.Range = `bytes=${offset}-${offset + length - 1}`
   let problem = ''
   for (let attempt = 0; attempt < 8; attempt++) {

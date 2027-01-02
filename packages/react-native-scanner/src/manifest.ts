@@ -104,7 +104,7 @@ export class ManifestError extends Error {
   readonly field: string
 
   constructor(field: string, problem: string) {
-    super(`rn-scanner: invalid model manifest: ${field} ${problem}`)
+    super(`react-native-scanner: invalid model manifest: ${field} ${problem}`)
     this.name = 'ManifestError'
     this.field = field
   }

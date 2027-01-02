@@ -1,4 +1,4 @@
-# iOS library of rn-scanner: the Nitro module and the C++ core, built from source, linked against
+# iOS library of react-native-scanner: the Nitro module and the C++ core, built from source, linked against
 # ONNX Runtime. Follows the Nitro module template (react-native-nitro-modules 0.37.2), like
 # android/build.gradle on Android.
 require "json"
@@ -17,7 +17,7 @@ RnScannerOnnxRuntime.vendor(File.join(__dir__, "ios", "onnxruntime"))
 enable_ort_telemetry =
   defined?($RnScannerEnableOrtTelemetry) && $RnScannerEnableOrtTelemetry == true
 if enable_ort_telemetry
-  Pod::UI.puts "[rn-scanner] $RnScannerEnableOrtTelemetry is true: " \
+  Pod::UI.puts "[react-native-scanner] $RnScannerEnableOrtTelemetry is true: " \
                "ONNX Runtime's telemetry is left on."
 end
 
@@ -27,7 +27,7 @@ Pod::Spec.new do |s|
   s.summary      = package["description"]
   s.homepage     = "https://github.com/sivefunc/rn-scanner"
   s.license      = package["license"]
-  s.authors      = "rn-scanner contributors"
+  s.authors      = "react-native-scanner contributors"
 
   # ONNX Runtime's iOS build needs iOS 15.1 (its MinimumOSVersion); React Native needs more.
   s.platforms    = { :ios => min_ios_version_supported }

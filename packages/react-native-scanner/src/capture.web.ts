@@ -36,7 +36,7 @@ const JPEG_QUALITY = 0.9
 async function jpeg(source: WebImage | ImageData, width: number, height: number): Promise<Blob> {
   const canvas = new OffscreenCanvas(width, height)
   const context = canvas.getContext('2d')
-  if (!context) throw new Error('rn-scanner: this browser gives no 2D canvas')
+  if (!context) throw new Error('react-native-scanner: this browser gives no 2D canvas')
   if (source instanceof ImageData) context.putImageData(source, 0, 0)
   else context.drawImage(source, 0, 0)
   return canvas.convertToBlob({ type: 'image/jpeg', quality: JPEG_QUALITY })
@@ -136,7 +136,7 @@ async function takePage(
   options: CaptureOptions,
 ): Promise<Page> {
   if (video.videoWidth === 0) {
-    throw new ScannerError('capture-photo', 'rn-scanner: the camera shows no frame yet')
+    throw new ScannerError('capture-photo', 'react-native-scanner: the camera shows no frame yet')
   }
   const started = performance.now()
   // Before the photo: the video stops while some browsers take it.

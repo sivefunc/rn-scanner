@@ -1,4 +1,4 @@
-# rn-scanner
+# react-native-scanner
 
 A document scanner for React Native on iOS, Android and the web. It finds the page in the camera, tells
 the user what to fix, takes the photo by itself and gives back the straightened page. Everything runs on the
@@ -9,15 +9,15 @@ device: no photo leaves it.
 - **Swappable detector.** A model is a package; the default one is DocAligner FastViT-T8.
 
 ```sh
-npm install rn-scanner
-npx rn-scanner model # the default model, into assets/models
+npm install @sivefunc/react-native-scanner
+npx @sivefunc/react-native-scanner model # the default model, into assets/models
 ```
 
 ```tsx
 import { useAssets } from 'expo-asset'
-import { DocumentScannerView, type Page } from 'rn-scanner'
-import { webFiles } from 'rn-scanner/expo' // undefined on iOS and Android
-import manifest from 'rn-scanner/models/docaligner-fastvit-t8'
+import { DocumentScannerView, type Page } from '@sivefunc/react-native-scanner'
+import { webFiles } from '@sivefunc/react-native-scanner/expo' // undefined on iOS and Android
+import manifest from '@sivefunc/react-native-scanner/models/docaligner-fastvit-t8'
 
 const MODEL = require('./assets/models/docaligner-fastvit-t8.onnx')
 

@@ -25,7 +25,7 @@ size_t elementCount(const std::vector<int64_t>& shape) {
 }
 
 // ONNX Runtime 1.31.1 on Android and iOS contains Microsoft's 1DS telemetry client, on by default
-// in its official builds. rn-scanner sends nothing. `DisableTelemetryEvents` alone is too late:
+// in its official builds. react-native-scanner sends nothing. `DisableTelemetryEvents` alone is too late:
 // creating the environment already uploads a `ProcessInfo` event (device model, CPU, OS, app name,
 // an installation id), seen on the iOS simulator as a POST to mobile.events.data.microsoft.com.
 // The library reads the environment variable ORT_DISABLE_TELEMETRY (a string in its binary, next
@@ -43,7 +43,7 @@ Ort::Env environment() {
   static std::once_flag telemetryOff;
   std::call_once(telemetryOff, [] { setenv("ORT_DISABLE_TELEMETRY", "1", 1); });
 #endif
-  Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "rn-scanner");
+  Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "react-native-scanner");
 #ifndef RNSCANNER_ORT_TELEMETRY
   env.DisableTelemetryEvents();
 #endif
@@ -143,13 +143,13 @@ Ort::Session openSession(const Ort::Env& env, const std::string& modelPath,
         if (part.GetEpName() == "CoreMLExecutionProvider") usesCoreML = true;
       }
       if (!usesCoreML) {
-        std::fprintf(stderr, "[rn-scanner] CoreML takes no part of this model, using the CPU\n");
+        std::fprintf(stderr, "[react-native-scanner] CoreML takes no part of this model, using the CPU\n");
       }
       return session;
     } catch (const Ort::Exception& e) {
       // CoreML refuses some models when it compiles them (makeacopy-docquad, for one). They still
       // run on the CPU, so the scanner works; the log says why it is not faster.
-      std::fprintf(stderr, "[rn-scanner] CoreML cannot run this model, using the CPU: %s\n",
+      std::fprintf(stderr, "[react-native-scanner] CoreML cannot run this model, using the CPU: %s\n",
                    e.what());
     }
   }

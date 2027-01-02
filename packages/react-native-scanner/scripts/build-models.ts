@@ -1,5 +1,6 @@
 // Writes `models/` for npm: every model of `packages/models` as a typed module with its manifest, and its license as
-// text. Not the model files: `npx rn-scanner model` downloads them (bin/rn-scanner.js). Part of `bun run lib:build`.
+// text. Not the model files: `npx @sivefunc/react-native-scanner model` downloads them
+// (bin/react-native-scanner.js). Part of `bun run lib:build`.
 
 import { mkdir, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'

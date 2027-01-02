@@ -12,11 +12,11 @@ import {
   type FrameResult,
   type Point,
   useDocumentDetector,
-} from 'rn-scanner'
-import { webFiles } from 'rn-scanner/expo'
+} from '@sivefunc/react-native-scanner'
+import { webFiles } from '@sivefunc/react-native-scanner/expo'
 // Not exported by the package: the scanner's decisions and the results as they arrive, to time them.
-import { subscribeToResults } from 'rn-scanner/src/resultListeners'
-import { createScanner } from 'rn-scanner/src/scanner'
+import { subscribeToResults } from '@sivefunc/react-native-scanner/src/resultListeners'
+import { createScanner } from '@sivefunc/react-native-scanner/src/scanner'
 import { type ModelChoice, MODELS, useModelPath } from './models'
 import {
   benchLine,

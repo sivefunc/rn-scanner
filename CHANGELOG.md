@@ -5,9 +5,19 @@ All notable changes to this project are listed here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Versions before 1.0 may change the API
 in a minor version.
 
-On npm since 0.2.0.
+On npm since 0.2.0, as `rn-scanner` until 0.2.1.
 
 ## [Unreleased]
+
+### Changed
+
+- **The package has a new name, `@sivefunc/react-native-scanner`.** To move an app from `rn-scanner`, change the name in
+  `package.json` and in the imports, also those of `/web`, `/expo` and `/models/...`; the command is now
+  `npx @sivefunc/react-native-scanner model`. The API, the pod (`RnScanner`) and the build switches
+  (`RnScanner_enableOrtTelemetry`, `$RnScannerEnableOrtTelemetry`) are the same. An app that leaves the library out of
+  autolinking writes the new name there too. Messages and logs start with `react-native-scanner`. On iOS the next
+  `pod install` downloads ONNX Runtime once more, into `~/Library/Caches/react-native-scanner`. `rn-scanner` stays on npm
+  at 0.2.1.
 
 ## [0.2.1] - 2027-01-02
 

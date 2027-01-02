@@ -1,8 +1,8 @@
 // The first example of the README.
 import { useAssets } from 'expo-asset'
-import { DocumentScannerView, type Page } from 'rn-scanner'
-import { webFiles } from 'rn-scanner/expo'
-import manifest from 'rn-scanner/models/docaligner-fastvit-t8'
+import { DocumentScannerView, type Page } from '@sivefunc/react-native-scanner'
+import { webFiles } from '@sivefunc/react-native-scanner/expo'
+import manifest from '@sivefunc/react-native-scanner/models/docaligner-fastvit-t8'
 
 const MODEL = require('./assets/models/docaligner-fastvit-t8.onnx')
 

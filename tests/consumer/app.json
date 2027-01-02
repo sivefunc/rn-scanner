@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "rn-scanner consumer",
-    "slug": "rn-scanner-consumer",
+    "name": "react-native-scanner consumer",
+    "slug": "react-native-scanner-consumer",
     "version": "0.0.0",
     "android": {
       "package": "dev.rnscanner.consumer",

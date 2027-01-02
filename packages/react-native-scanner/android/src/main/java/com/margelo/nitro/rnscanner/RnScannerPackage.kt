@@ -6,7 +6,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.module.model.ReactModuleInfoProvider
 
 /**
- * React Native package of rn-scanner, found by autolinking. It has no classic native modules: its
+ * React Native package of react-native-scanner, found by autolinking. It has no classic native modules: its
  * only job is to load `libRnScanner.so`, which registers the Nitro HybridObjects.
  */
 class RnScannerPackage : BaseReactPackage() {

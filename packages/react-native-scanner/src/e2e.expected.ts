@@ -8,7 +8,7 @@
 //
 // Regenerate (needs `bun run wasm:build` and `bun run fetch` in the model package), only when the
 // pipeline, the model or the photo changes on purpose:
-//   bun packages/rn-scanner/src/e2e.expected.ts
+//   bun packages/react-native-scanner/src/e2e.expected.ts
 
 import { fileURLToPath } from 'node:url'
 import { deflateSync } from 'node:zlib'

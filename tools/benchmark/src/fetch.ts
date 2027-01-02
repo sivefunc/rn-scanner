@@ -8,7 +8,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, renameSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { parseManifest } from 'rn-scanner/src/manifest'
+import { parseManifest } from '@sivefunc/react-native-scanner/src/manifest'
 
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 

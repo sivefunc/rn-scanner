@@ -7,13 +7,13 @@ dist/
 build-wasm/
 build-native/
 # The WebAssembly build output; its type declaration is written by hand.
-packages/rn-scanner/wasm/*
-!packages/rn-scanner/wasm/core.d.ts
+packages/react-native-scanner/wasm/*
+!packages/react-native-scanner/wasm/core.d.ts
 
 # What npm gets, compiled by `bun run lib:build`.
-packages/rn-scanner/lib/
-packages/rn-scanner/types/
-packages/rn-scanner/models/
+packages/react-native-scanner/lib/
+packages/react-native-scanner/types/
+packages/react-native-scanner/models/
 
 # Working notes of local agent tooling; never part of the repository.
 .superpowers/
@@ -22,4 +22,4 @@ packages/rn-scanner/models/
 tools/benchmark/pictures/
 
 # ONNX Runtime for iOS, downloaded and extracted by RnScanner.podspec (ios/onnxruntime.rb).
-packages/rn-scanner/ios/onnxruntime/
+packages/react-native-scanner/ios/onnxruntime/

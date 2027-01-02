@@ -1,5 +1,5 @@
 // Speed, memory and output of one model on ONNX Runtime, through the native module's own session
-// wrapper (packages/rn-scanner/cpp/OrtSession.cpp), with no app around it. macOS only.
+// wrapper (packages/react-native-scanner/cpp/OrtSession.cpp), with no app around it. macOS only.
 // tools/benchmark/src/native.ts builds it and runs it once per model and provider, in turns.
 //
 //   ort_bench <model.onnx> <cpu|coreml> <inputs.f32> <runs> <gap ms> <out.f32>

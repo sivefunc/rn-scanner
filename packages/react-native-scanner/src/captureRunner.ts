@@ -41,7 +41,7 @@ export function createCaptureRunner<P>(take: () => Promise<P>): CaptureRunner<P>
   }
 
   const abandon = () => {
-    queued?.reject(new Error('rn-scanner: automatic capture abandoned'))
+    queued?.reject(new Error('react-native-scanner: automatic capture abandoned'))
     queued = null
   }
 

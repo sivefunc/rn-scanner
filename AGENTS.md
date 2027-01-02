@@ -40,7 +40,7 @@ changing it.
   commits follow Conventional Commits.
 - CI's `android` and `ios` jobs (the example app built for each platform, 13 to 16 minutes each)
   run only on a release tag (`v*`) or by hand (Actions tab, "Run workflow"), not on pull requests.
-  A PR that touches native code (`packages/rn-scanner/cpp`, `android`, `ios`, the podspec) is built
+  A PR that touches native code (`packages/react-native-scanner/cpp`, `android`, `ios`, the podspec) is built
   for Android and iOS locally before it merges.
 - CodeRabbit reviews PRs, but on this repo's free tier only **about one review per hour**, and it
   must be **triggered by hand** (comment `@coderabbitai review`; under 10 stars there are no
@@ -52,8 +52,8 @@ changing it.
   comment against the code before fixing it, and answer the wrong ones with evidence.
 - Stacked PRs merge bottom-up with merge commits (not squash or rebase, which would duplicate the
   lower commits in the PRs above). Merged branches are deleted, so the next PR retargets to `main`.
-- A release: bump the version in `packages/rn-scanner/package.json` and
-  `packages/rn-scanner/cpp/core/include/rnscanner/version.hpp` (the same number), turn `CHANGELOG.md`'s
+- A release: bump the version in `packages/react-native-scanner/package.json` and
+  `packages/react-native-scanner/cpp/core/include/rnscanner/version.hpp` (the same number), turn `CHANGELOG.md`'s
   Unreleased section into its own, run the 30-minute soak on a budget Android phone
   (`tools/benchmark/README.md`, "Device speed and memory") with the release's code, merge, then tag
   `v<version>` on `main`. The tag runs every CI job; when all pass, `release` publishes to npm and creates
@@ -61,13 +61,13 @@ changing it.
   its notes are the Unreleased section.
 - npm takes the package only from that job (trusted publishing, set up with `npm trust github`): there is no token.
   A published version cannot be replaced: fix it with the next one. The models are not on npm: the package has their
-  manifests, and `npx rn-scanner model` downloads a file from its link and checks it.
+  manifests, and `npx @sivefunc/react-native-scanner model` downloads a file from its link and checks it.
 - `.coderabbit.yaml` holds the review rules per path; keep it in sync with this file.
 - Docs move with the code: the last task of every plan, and any PR that adds a command, a package
   or a workflow rule, updates `README.md` (what works, layout, commands) and this file.
 - When a block of work is merged and pushed, delete `node_modules` and build output in that
   checkout (`build*/`, `tools/benchmark/pictures/`, the generated `apps/example/android` and `apps/example/ios`,
-  `packages/rn-scanner/ios/onnxruntime/`) before leaving it idle; reinstall when work resumes.
+  `packages/react-native-scanner/ios/onnxruntime/`) before leaving it idle; reinstall when work resumes.
   First check that no commit exists only locally: `git log --all --not --remotes --oneline` in
   every clone and worktree. Never delete `.env` files or `.superpowers/`.
 
@@ -77,26 +77,26 @@ Bun 1.5.0 runs everything it can. Before pushing, run the checks for what you ch
 them on the PR. Its `js`, `cpp` and `wasm` jobs run `fmt:check` and the rows below, except `bench`, `native.ts`,
 `profile.ts`, `specs` and `providers:report`, whose check is one of the tests:
 
-| Command                                     | What it does                                                                                                                                                                                                                                                                                                       |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `bun run fmt` / `fmt:check`                 | Format TS, JSON, YAML, Markdown (`bun fmt`; C++ uses `.clang-format`, CI checks with clang-format 18)                                                                                                                                                                                                              |
-| `bun run lint`                              | `bun lint`: its recommended rules plus those in `bunfig.toml`                                                                                                                                                                                                                                                      |
-| `bun run check`                             | Type check (`bun check`)                                                                                                                                                                                                                                                                                           |
-| `bun run test`                              | All TS tests; wasm and model tests skip if their files are missing                                                                                                                                                                                                                                                 |
-| `bun run bench`                             | The standard accuracy run of every fetched model on 1,000 public pictures (tools/benchmark/README.md)                                                                                                                                                                                                              |
-| `bun run providers:report --check`          | `docs/PROVIDERS.md` and its charts match the committed benchmark results (no flag: regenerates them)                                                                                                                                                                                                               |
-| `bun run cpp:test`                          | C++ core, native build + doctest                                                                                                                                                                                                                                                                                   |
-| `bun run native:test`                       | Native module's platform-free C++, host build + doctest; on macOS also the Apple Vision runner                                                                                                                                                                                                                     |
-| `bun run wasm:build` / `wasm:test`          | Core with Emscripten 7.0.5 (same version as CI); C++ suite and wrapper tests on it                                                                                                                                                                                                                                 |
-| `bun run web:build`                         | The web detector's worker, a script per build of ONNX Runtime (`wasm/worker*.js.txt`); needs `wasm:build` first                                                                                                                                                                                                    |
-| `bun run lib:build`                         | Compiles `packages/rn-scanner` for npm: `lib/`, the types of each platform, and `models/` with the manifest of every model. The repository itself runs on the sources, through `paths` in the tsconfig files                                                                                                       |
-| `bun run pack` / `consumer`                 | The package for npm in `dist/`, with its contents checked (`publint`, `attw` and `scripts/pack.ts`); then installed with npm in a copy of `tests/consumer`, with the model from `npx rn-scanner model`: strict type check and web build. Needs `wasm:build`                                                        |
-| `bun run web:check [--webgpu] <browser>...` | The built worker in real browsers, headless; a second visit has the server of the model and WebAssembly files stopped (the page is still served). CI runs it on Chromium 92, Chrome and Firefox, and on Chrome with `--webgpu`. After a change to the worker or to ONNX Runtime, run both on a computer with a GPU |
-| `bun run model:fetch <model package>`       | Download the model from the manifest's `url`, check its sha256 (`bun run fetch` in a package does it)                                                                                                                                                                                                              |
-| `bun run model:check <model package>`       | Whether a model package is ready for a PR: manifest, sha256, shapes, smoke and empty-scene checks                                                                                                                                                                                                                  |
-| `bun tools/benchmark/src/native.ts ...`     | macOS: model files on the native ONNX Runtime, CPU against CoreML (tools/benchmark/README.md)                                                                                                                                                                                                                      |
-| `bun tools/benchmark/src/profile.ts ...`    | Android phone over adb: the model's time operator by operator (tools/benchmark/README.md)                                                                                                                                                                                                                          |
-| `bun run specs` (in `packages/rn-scanner`)  | Regenerate Nitro's code in `nitrogen/generated` after a change to a `*.nitro.ts` spec                                                                                                                                                                                                                              |
+| Command                                              | What it does                                                                                                                                                                                                                                                                                                       |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `bun run fmt` / `fmt:check`                          | Format TS, JSON, YAML, Markdown (`bun fmt`; C++ uses `.clang-format`, CI checks with clang-format 18)                                                                                                                                                                                                              |
+| `bun run lint`                                       | `bun lint`: its recommended rules plus those in `bunfig.toml`                                                                                                                                                                                                                                                      |
+| `bun run check`                                      | Type check (`bun check`)                                                                                                                                                                                                                                                                                           |
+| `bun run test`                                       | All TS tests; wasm and model tests skip if their files are missing                                                                                                                                                                                                                                                 |
+| `bun run bench`                                      | The standard accuracy run of every fetched model on 1,000 public pictures (tools/benchmark/README.md)                                                                                                                                                                                                              |
+| `bun run providers:report --check`                   | `docs/PROVIDERS.md` and its charts match the committed benchmark results (no flag: regenerates them)                                                                                                                                                                                                               |
+| `bun run cpp:test`                                   | C++ core, native build + doctest                                                                                                                                                                                                                                                                                   |
+| `bun run native:test`                                | Native module's platform-free C++, host build + doctest; on macOS also the Apple Vision runner                                                                                                                                                                                                                     |
+| `bun run wasm:build` / `wasm:test`                   | Core with Emscripten 7.0.5 (same version as CI); C++ suite and wrapper tests on it                                                                                                                                                                                                                                 |
+| `bun run web:build`                                  | The web detector's worker, a script per build of ONNX Runtime (`wasm/worker*.js.txt`); needs `wasm:build` first                                                                                                                                                                                                    |
+| `bun run lib:build`                                  | Compiles `packages/react-native-scanner` for npm: `lib/`, the types of each platform, and `models/` with the manifest of every model. The repository itself runs on the sources, through `paths` in the tsconfig files                                                                                             |
+| `bun run pack` / `consumer`                          | The package for npm in `dist/`, with its contents checked (`publint`, `attw` and `scripts/pack.ts`); then installed with npm in a copy of `tests/consumer`, with the model from `npx @sivefunc/react-native-scanner model`: strict type check and web build. Needs `wasm:build`                                    |
+| `bun run web:check [--webgpu] <browser>...`          | The built worker in real browsers, headless; a second visit has the server of the model and WebAssembly files stopped (the page is still served). CI runs it on Chromium 92, Chrome and Firefox, and on Chrome with `--webgpu`. After a change to the worker or to ONNX Runtime, run both on a computer with a GPU |
+| `bun run model:fetch <model package>`                | Download the model from the manifest's `url`, check its sha256 (`bun run fetch` in a package does it)                                                                                                                                                                                                              |
+| `bun run model:check <model package>`                | Whether a model package is ready for a PR: manifest, sha256, shapes, smoke and empty-scene checks                                                                                                                                                                                                                  |
+| `bun tools/benchmark/src/native.ts ...`              | macOS: model files on the native ONNX Runtime, CPU against CoreML (tools/benchmark/README.md)                                                                                                                                                                                                                      |
+| `bun tools/benchmark/src/profile.ts ...`             | Android phone over adb: the model's time operator by operator (tools/benchmark/README.md)                                                                                                                                                                                                                          |
+| `bun run specs` (in `packages/react-native-scanner`) | Regenerate Nitro's code in `nitrogen/generated` after a change to a `*.nitro.ts` spec                                                                                                                                                                                                                              |
 
 ### Example app and devices
 
@@ -122,12 +122,12 @@ Gotchas:
 - `bun fmt` runs a package.json script named `fmt` if one exists; the scripts pass `--no-script`.
 - Local build directories (`build/`, `build-wasm/`, `build-native/`) are git-ignored, but `bun fmt --check` with no
   path also scans them when they exist; check your own files or delete those directories.
-- The parity reference tensors in `packages/rn-scanner/src/web/fixtures/` come from the native build
-  (`packages/rn-scanner/cpp/core/tools/parity_fixture.cpp`); regenerate them only when preprocessing
+- The parity reference tensors in `packages/react-native-scanner/src/web/fixtures/` come from the native build
+  (`packages/react-native-scanner/cpp/core/tools/parity_fixture.cpp`); regenerate them only when preprocessing
   changes on purpose (see that folder's README).
 - The web example and the browser load the worker from one of `wasm/worker*.js.txt`, the one with the
   build of ONNX Runtime the browser can use (one script cannot hold several: each of its threads would
-  start them all): after changing anything under `packages/rn-scanner/src/web/` that the worker imports, run `bun run web:build`
+  start them all): after changing anything under `packages/react-native-scanner/src/web/` that the worker imports, run `bun run web:build`
   again (Metro does not rebuild it).
 - `apps/example/android` and `apps/example/ios` are generated by `expo prebuild` (git-ignored):
   never edit them by hand; settings go in `app.json` or a config plugin. After adding a native
@@ -143,7 +143,7 @@ Gotchas:
   `--webgpu`; `e2e.test.ts` starts the build Bun loads, not the browser's). The worker is prebuilt with Bun because
   Metro rejects ONNX Runtime Web's dynamic `import()`.
 - `./gradlew :app:assembleRelease` does not bundle the JavaScript again when only
-  `packages/rn-scanner/src` changed (the task says UP-TO-DATE), and the APK keeps the old code:
+  `packages/react-native-scanner/src` changed (the task says UP-TO-DATE), and the APK keeps the old code:
   force it with `./gradlew :app:createBundleReleaseJsAndAssets --rerun :app:assembleRelease`.
 - The ONNX Runtime build for JavaScript Promise Integration (`jspi`) never finishes two sessions created at
   once: the worker creates the model and the fallback one after the other (`src/web/worker.ts`).
@@ -163,7 +163,7 @@ Gotchas:
 - Apple Vision on the iOS simulator is not usable: its document request runs on the CPU only and
   returns the same band at the bottom of every image. Check Vision code on macOS with
   `bun run native:test` (real Vision: stills, crops, frames in four orientations). Vision is
-  called only from `packages/rn-scanner/ios/visionRunner.mm` (Objective-C++); the rest of that
+  called only from `packages/react-native-scanner/ios/visionRunner.mm` (Objective-C++); the rest of that
   detector is C++ shared with the default one.
 - Adding a model: follow [docs/ADDING-A-MODEL.md](docs/ADDING-A-MODEL.md); `model:check` must
   pass, and CI's `wasm` job runs it on every package in `packages/models/` except
@@ -177,8 +177,8 @@ Gotchas:
 - iOS build of the example: `cd apps/example && bunx expo prebuild --platform ios`, then
   `pod install` in `ios/` and `xcodebuild` (see CI's `ios` job). `pod install` reads
   `RnScanner.podspec`, which downloads ONNX Runtime from NuGet once into
-  `~/Library/Caches/rn-scanner` (or `$RNSCANNER_CACHE_DIR`) and extracts it into
-  `packages/rn-scanner/ios/onnxruntime/` (git-ignored).
+  `~/Library/Caches/react-native-scanner` (or `$RNSCANNER_CACHE_DIR`) and extracts it into
+  `packages/react-native-scanner/ios/onnxruntime/` (git-ignored).
 - macOS file systems ignore case, and CocoaPods links the pod's headers under `RnScanner/`. A core
   header whose name matches one of the module's headers (for example the generated
   `Photometrics.hpp`) is shadowed by it on iOS: `<rnscanner/photometrics.hpp>` resolved to the Nitro
@@ -209,11 +209,11 @@ Gotchas:
   `react-native-svg`, `react-native-web` and TypeScript stay at what the installed Expo SDK expects,
   even when npm has newer ones: `bunx expo install --check` in `apps/example` says which.
 - Pin exact versions **and hashes**: `bun.lock` integrity (npm), a sha256 check of the AAR in
-  `packages/rn-scanner/android/build.gradle` (Maven; it runs in every app's build, while Gradle's
+  `packages/react-native-scanner/android/build.gradle` (Maven; it runs in every app's build, while Gradle's
   `verification-metadata.xml` would belong to the app's root project; the runtime dependency is
   declared `strictly`, so another version in the app fails resolution instead of replacing the
   checked library), the sha256 of the .nupkg in
-  `packages/rn-scanner/ios/onnxruntime.rb` (NuGet), and the sha256 of doctest's archive in the two test
+  `packages/react-native-scanner/ios/onnxruntime.rb` (NuGet), and the sha256 of doctest's archive in the two test
   `CMakeLists.txt`. A changed file fails the build instead of being used. Unpinned pods float silently.
   Binaries are never committed.
 

@@ -21,9 +21,9 @@ export interface RefocusOptions {
  *
  * @param state   The state of `useDocumentScanner`, which needs its `view` option.
  * @param focusAt Makes the camera focus at a point of the view, in its pixels. On the web,
- *                `() => focusAgain(track)` (`rn-scanner/web`). When it fails, or finds nothing, nothing
- *                changes: it is asked again. It resolves to false when it could not ask the camera, which is
- *                then not reported as a refocus.
+ *                `() => focusAgain(track)` (`@sivefunc/react-native-scanner/web`). When it fails, or finds
+ *                nothing, nothing changes: it is asked again. It resolves to false when it could not ask the
+ *                camera, which is then not reported as a refocus.
  */
 export function useRefocus(
   { failing, viewQuad }: ScannerState,

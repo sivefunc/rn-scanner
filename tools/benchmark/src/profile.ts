@@ -6,7 +6,7 @@
 //     [--runs 60] [--gap 100]
 //
 // Needs the Android build of the example first (it extracts ONNX Runtime's AAR, hash-checked, into
-// packages/rn-scanner/android/build/onnxruntime), the NDK (ANDROID_NDK_HOME, or the newest one in
+// packages/react-native-scanner/android/build/onnxruntime), the NDK (ANDROID_NDK_HOME, or the newest one in
 // ANDROID_HOME), and `bun run wasm:build`. Writes
 // `tools/benchmark/results/device/<phone>-<model>-operators.json`. Leaves nothing on the phone.
 //
@@ -26,7 +26,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { parseManifest } from 'rn-scanner/src/manifest'
+import { parseManifest } from '@sivefunc/react-native-scanner/src/manifest'
 import { writeInputs } from './pipeline'
 
 const { values: args } = parseArgs({
@@ -65,7 +65,7 @@ function ndk(): string {
 const API = 24
 const PHONE_DIR = '/data/local/tmp/rnscanner-profile'
 
-const ort = join(root, 'packages/rn-scanner/android/build/onnxruntime')
+const ort = join(root, 'packages/react-native-scanner/android/build/onnxruntime')
 if (!existsSync(ort)) {
   console.error(`No ONNX Runtime in ${ort}: build the example app for Android first`)
   process.exit(1)

@@ -1,4 +1,4 @@
-// Android library of rn-scanner: libRnScanner.so (Nitro module + C++ core) and its package class.
+// Android library of react-native-scanner: libRnScanner.so (Nitro module + C++ core) and its package class.
 // Follows the Nitro module template (react-native-nitro-modules 0.37.2).
 
 def reactNativeArchitectures() {
@@ -36,7 +36,7 @@ def ortDir = layout.buildDirectory.dir("onnxruntime").get().asFile
 def enableOrtTelemetry =
   Boolean.parseBoolean("${project.findProperty("RnScanner_enableOrtTelemetry") ?: false}")
 if (enableOrtTelemetry) {
-  logger.warn("[rn-scanner] RnScanner_enableOrtTelemetry is true: " +
+  logger.warn("[react-native-scanner] RnScanner_enableOrtTelemetry is true: " +
     "ONNX Runtime's telemetry is left on.")
 }
 
@@ -136,7 +136,7 @@ def extractOrt = tasks.register("extractOrt", Sync) {
     file.eachByte(1 << 16) { buffer, length -> digest.update(buffer, 0, length) }
     def sha256 = digest.digest().encodeHex().toString()
     if (sha256 != ortAarSha256) {
-      throw new GradleException("rn-scanner: ${file.name} has sha256 ${sha256}, expected " +
+      throw new GradleException("react-native-scanner: ${file.name} has sha256 ${sha256}, expected " +
         "${ortAarSha256}. The ONNX Runtime AAR is pinned by hash; a different file is not used.")
     }
   }

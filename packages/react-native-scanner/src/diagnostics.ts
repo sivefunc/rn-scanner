@@ -138,7 +138,7 @@ export function report(event: DiagnosticEvent): void {
     try {
       listener(event)
     } catch (e) {
-      console.error('rn-scanner: a diagnostics listener failed', e)
+      console.error('react-native-scanner: a diagnostics listener failed', e)
     }
   }
 }

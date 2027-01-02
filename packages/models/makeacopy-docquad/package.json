@@ -1,8 +1,8 @@
 {
-  "name": "rn-scanner-model-makeacopy-docquad",
+  "name": "react-native-scanner-model-makeacopy-docquad",
   "version": "1.0.0",
   "private": true,
-  "description": "MakeACopy DocQuadNet-256 document corner model (converted to ONNX) and its manifest, for rn-scanner.",
+  "description": "MakeACopy DocQuadNet-256 document corner model (converted to ONNX) and its manifest, for react-native-scanner.",
   "license": "(MIT AND Apache-2.0)",
   "type": "module",
   "files": [
