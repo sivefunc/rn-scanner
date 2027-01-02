@@ -24,7 +24,7 @@ test('covers each square of the run once, wherever it starts and ends', () => {
     for (let start = 0; start < 12; start++) {
       for (let end = start; end < 30; end++) {
         const covered = squares(area(start, end, rows))
-        expect(covered.toSorted()).toEqual(expected(start, end, rows).toSorted())
+        expect(covered.sort()).toEqual(expected(start, end, rows).sort())
       }
     }
   }
