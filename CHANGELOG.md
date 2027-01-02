@@ -9,6 +9,8 @@ On npm since 0.2.0, as `rn-scanner` until 0.2.1.
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-02
+
 ### Added
 
 - **A site, [scanner.joan.engineer](https://scanner.joan.engineer):** the documentation, with a page for every function and type, and the benchmarks
@@ -23,6 +25,12 @@ On npm since 0.2.0, as `rn-scanner` until 0.2.1.
   autolinking writes the new name there too. Messages and logs start with `react-native-scanner`. On iOS the next
   `pod install` downloads ONNX Runtime once more, into `~/Library/Caches/react-native-scanner`. `rn-scanner` stays on npm
   at 0.2.1.
+
+### Known limits
+
+- The 30-minute run on a phone is the one of 0.2.1: since then only names changed in the library's code (messages,
+  comments and paths).
+- The limits of 0.2.0, below, are the same.
 
 ## [0.2.1] - 2027-01-02
 
@@ -201,6 +209,7 @@ repository's model releases (FastViT-SA24 from docsaid.org, its authors' site).
 - The default model loses pages that fill more than about half of the frame (docs/PROVIDERS.md).
 - Thresholds other than the calibrated ones come from the design, not from measurements.
 
+[0.3.0]: https://github.com/sivefunc/react-native-scanner/releases/tag/v0.3.0
 [0.2.1]: https://github.com/sivefunc/react-native-scanner/releases/tag/v0.2.1
 [0.2.0]: https://github.com/sivefunc/react-native-scanner/releases/tag/v0.2.0
 [0.1.0]: https://github.com/sivefunc/react-native-scanner/releases/tag/v0.1.0

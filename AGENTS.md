@@ -55,7 +55,8 @@ changing it.
 - A release: bump the version in `packages/react-native-scanner/package.json` and
   `packages/react-native-scanner/cpp/core/include/rnscanner/version.hpp` (the same number), turn `CHANGELOG.md`'s
   Unreleased section into its own, run the 30-minute soak on a budget Android phone
-  (`tools/benchmark/README.md`, "Device speed and memory") with the release's code, merge, then tag
+  (`tools/benchmark/README.md`, "Device speed and memory") with the release's code (a release that changes only names or
+  docs since the last run may skip it, and its changelog says so), merge, then tag
   `v<version>` on `main`. The tag runs every CI job; when all pass, `release` publishes to npm and creates
   the GitHub release. A candidate (`0.2.0-rc.1`) goes the same way without the soak, as npm's `next`, and
   its notes are the Unreleased section.

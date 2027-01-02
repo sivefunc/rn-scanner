@@ -1,6 +1,6 @@
 {
   "name": "@sivefunc/react-native-scanner",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Document scanner for React Native and the web, with an on-device corner model.",
   "license": "MIT",
   "repository": {

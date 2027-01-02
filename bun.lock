@@ -85,7 +85,7 @@
     },
     "packages/react-native-scanner": {
       "name": "@sivefunc/react-native-scanner",
-      "version": "0.2.1",
+      "version": "0.3.0",
       "bin": {
         "react-native-scanner": "./bin/react-native-scanner.js",
       },
