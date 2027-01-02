@@ -3,6 +3,18 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/sivefunc/react-native-scanner/actions/workflows/ci.yml"><img src="https://github.com/sivefunc/react-native-scanner/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://www.npmjs.com/package/@sivefunc/react-native-scanner"><img src="https://img.shields.io/npm/v/%40sivefunc%2Freact-native-scanner?logo=npm&amp;logoColor=white&amp;color=CB3837" alt="npm"></a>
+  <img src="https://img.shields.io/badge/React_Native-New_Architecture-087EA4?logo=react&amp;logoColor=white" alt="React Native, New Architecture">
+  <img src="https://img.shields.io/badge/iOS-000000?logo=apple&amp;logoColor=white" alt="iOS">
+  <img src="https://img.shields.io/badge/Android-3DDC84?logo=android&amp;logoColor=white" alt="Android">
+  <img src="https://img.shields.io/badge/web-WebAssembly-654FF0?logo=webassembly&amp;logoColor=white" alt="Web, with WebAssembly">
+  <img src="https://img.shields.io/badge/core-C%2B%2B20-00599C?logo=cplusplus&amp;logoColor=white" alt="C++20 core">
+  <img src="https://img.shields.io/badge/ONNX_Runtime-005CED?logo=onnx&amp;logoColor=white" alt="ONNX Runtime">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+</p>
+
+<p align="center">
   <a href="https://scanner.joan.engineer/docs">Documentation</a> ·
   <a href="https://scanner.joan.engineer/benchmarks">Benchmarks</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
@@ -31,9 +43,6 @@ npx @sivefunc/react-native-scanner model # the default model, into assets/models
 
 It needs React Native's New Architecture, and an app with native code of its own: a development build in Expo, not Expo Go.
 [Installation](https://scanner.joan.engineer/docs/installation) has the other packages it uses and what each platform needs.
-
-Write the name with its scope: `react-native-scanner` alone is another package on npm. Until version 0.2.1 this library was
-`rn-scanner`, and the [changelog](CHANGELOG.md) says how to move.
 
 ## Use it
 
