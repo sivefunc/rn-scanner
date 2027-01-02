@@ -9,6 +9,8 @@ On npm since 0.2.0, as `rn-scanner` until 0.2.1.
 
 ## [Unreleased]
 
+## [0.3.1] - 2027-01-02
+
 ### Fixed
 
 - **Web:** the detector starts on iPhones with iOS 17, in Safari and in every other browser there. No model loaded
@@ -17,6 +19,14 @@ On npm since 0.2.0, as `rn-scanner` until 0.2.1.
   before 17.5 it computes wrong an instruction that ONNX Runtime has used since 1.24
   ([microsoft/onnxruntime#33426](https://github.com/microsoft/onnxruntime/issues/33426)). Checked on iPhones with iOS 17.0,
   17.3, 17.5, 18.0 and 27. iPhones with iOS before 16.4 have no WebAssembly SIMD, which ONNX Runtime needs, and stay without it.
+
+### Known limits
+
+- The 30-minute run on a phone is still the one of 0.2.1: since then the code of iOS and Android changed only in names, and this
+  version changes only the web's.
+- On the web, iOS 26 and 16.4 to 16.7 are unchecked.
+- On a real iPhone the detector has run on camera frames in an app (iPhone 15, iOS 17.6, 26 ms each, with 0.2.1), without a page
+  in view. Finding one there, Apple Vision and `coreML` are unchecked. The other limits of 0.2.0, below, are the same.
 
 ## [0.3.0] - 2027-01-02
 
@@ -218,6 +228,7 @@ repository's model releases (FastViT-SA24 from docsaid.org, its authors' site).
 - The default model loses pages that fill more than about half of the frame (docs/PROVIDERS.md).
 - Thresholds other than the calibrated ones come from the design, not from measurements.
 
+[0.3.1]: https://github.com/sivefunc/react-native-scanner/releases/tag/v0.3.1
 [0.3.0]: https://github.com/sivefunc/react-native-scanner/releases/tag/v0.3.0
 [0.2.1]: https://github.com/sivefunc/react-native-scanner/releases/tag/v0.2.1
 [0.2.0]: https://github.com/sivefunc/react-native-scanner/releases/tag/v0.2.0
