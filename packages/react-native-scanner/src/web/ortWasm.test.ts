@@ -27,6 +27,29 @@ test('compiles the file whatever MIME type the server gives it, streaming when i
   }
 })
 
+test('Safari 17 gets the file without its masks', async () => {
+  // A custom section, which the compiler skips and `customSections` gives back.
+  const mask = [0x42, 0xff, 0xff, 0xff, 0xff, 0x0f, 0x83]
+  const body = new Uint8Array([...EMPTY, 0, mask.length + 2, 1, 0x6d, ...mask])
+  const own = Object.getOwnPropertyDescriptor(navigator, 'userAgent')
+  const read = async () => {
+    const [section] = WebAssembly.Module.customSections(
+      await compiled(body, 'application/wasm'),
+      'm',
+    )
+    return [...new Uint8Array(section as ArrayBuffer)]
+  }
+  expect(await read()).toEqual(mask)
+  const value = 'AppleWebKit/605.1.15 Version/17.3 Safari/604.1'
+  Object.defineProperty(navigator, 'userAgent', { value, configurable: true })
+  try {
+    expect(await read()).not.toEqual(mask)
+  } finally {
+    if (own) Object.defineProperty(navigator, 'userAgent', own)
+    else Reflect.deleteProperty(navigator, 'userAgent')
+  }
+})
+
 test('a file that is not there, or is not WebAssembly, says so', async () => {
   await expect(compiled(EMPTY, 'text/html', 404)).rejects.toThrow('HTTP 404')
   const other = new Uint8Array([1, 2, 3, 4])
