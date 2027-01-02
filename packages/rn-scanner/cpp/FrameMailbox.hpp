@@ -16,7 +16,8 @@ namespace rnscanner {
 ///
 /// Threading: `offer` from the camera thread; `take` and `done` from the one worker thread;
 /// `open` and `close` from any thread. A slot the worker took stays its own until `done`, even
-/// across `close` and `open`, so no offer writes over pixels being read. No member allocates.
+/// across `close` and `open`, so no offer writes over pixels being read. No member allocates;
+/// `clear` frees what the offers allocated.
 class FrameMailbox {
  public:
   /// One frame: its pixels (copied) and what the result reports about it.
@@ -61,6 +62,11 @@ class FrameMailbox {
   /// Refuses further frames and wakes the worker, whose `take` then returns nullptr. A frame
   /// posted but not taken is discarded; a slot the worker holds stays busy until `done`.
   void close();
+
+  /// Frees the pixels of the last frame, about 1 MB, unless the mailbox is open or the worker holds
+  /// the slot. Without it they stay until the garbage collector takes the detector's JavaScript
+  /// object, which does not know how big it is.
+  void clear();
 
  private:
   enum class State { Free, Posted, Busy };

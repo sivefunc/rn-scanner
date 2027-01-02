@@ -25,6 +25,7 @@ void FrameWorker::stop() {
   if (!thread_.joinable()) return;
   mailbox_.close();
   thread_.join();
+  mailbox_.clear();
 }
 
 bool FrameWorker::offer(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) {
