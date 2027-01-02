@@ -36,10 +36,10 @@ export function Scan({ onPage }: { onPage: (page: Page) => void }) {
 ```
 
 It needs the New Architecture and a few other packages, and one line in `metro.config.js`:
-[Install](https://github.com/sivefunc/rn-scanner#install) lists them.
+[Installation](https://scanner.joan.engineer/docs/installation) lists them.
 
-[Documentation](https://github.com/sivefunc/rn-scanner#readme) ·
+[Documentation](https://scanner.joan.engineer/docs) ·
 [Changelog](https://github.com/sivefunc/rn-scanner/blob/main/CHANGELOG.md) ·
-[What it was checked on](https://github.com/sivefunc/rn-scanner#what-works-today)
+[What it was checked on](https://github.com/sivefunc/rn-scanner#what-it-was-checked-on)
 
 MIT. The web worker contains ONNX Runtime Web and Emscripten's runtime (`THIRD_PARTY_NOTICES`).

@@ -4,8 +4,8 @@ import { MenuButton } from './MenuButton'
 import { Search } from './Search'
 import { ThemeButton } from './theme'
 
-/** The bar on top of the docs and the benchmarks. */
-export function Header({ section }: { section: 'docs' | 'benchmarks' }) {
+/** The bar on top of every page but the home one. */
+export function Header({ section }: { section?: 'docs' | 'benchmarks' }) {
   return (
     <header className="header">
       <Link href="/" className="brand">
@@ -22,7 +22,7 @@ export function Header({ section }: { section: 'docs' | 'benchmarks' }) {
         </Link>
         <a href="https://github.com/sivefunc/rn-scanner">GitHub</a>
         <ThemeButton />
-        <MenuButton />
+        {section && <MenuButton />}
       </nav>
     </header>
   )

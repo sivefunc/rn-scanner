@@ -7,6 +7,7 @@ import { Panels } from '@/benchmarks/Panels'
 import { USE } from '@/benchmarks/words'
 import { Code } from '@/components/Code'
 import { type Model, MODELS, TILTS } from '@/lib/benchmarks'
+import { metadataOf } from '@/lib/pages'
 import { TEXTURES } from '@/photos/catalog'
 
 interface Props {
@@ -19,11 +20,7 @@ async function modelOf({ params }: Props): Promise<Model> {
 export const generateStaticParams = () => MODELS.map(({ id }) => ({ model: id }))
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { id, name } = await modelOf(props)
-  return {
-    title: `${name} benchmarks`,
-    description: USE[id].long,
-    alternates: { canonical: `/benchmarks/${id}` },
-  }
+  return metadataOf(`/benchmarks/${id}`, `${name} benchmarks`, USE[id].long)
 }
 
 /** Two numbers of the results, in a sentence. */

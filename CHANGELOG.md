@@ -9,6 +9,11 @@ On npm since 0.2.0, as `rn-scanner` until 0.2.1.
 
 ## [Unreleased]
 
+### Added
+
+- **A site, [scanner.joan.engineer](https://scanner.joan.engineer):** the documentation, with a page for every function and type, and the benchmarks
+  of every model. Each page is also Markdown for agents, at its address plus `.md`.
+
 ### Changed
 
 - **The package has a new name, `@sivefunc/react-native-scanner`.** To move an app from `rn-scanner`, change the name in

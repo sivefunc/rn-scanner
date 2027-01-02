@@ -22,6 +22,21 @@ Web               C++ core  +  ONNX Runtime   as WebAssembly, in a worker
 
 On the test photo, the largest difference in a corner between platforms is 0.00000006 of the picture.
 
+## On the web
+
+A Web Worker holds the C++ core, as WebAssembly, and ONNX Runtime Web, which uses WebGPU when the browser has it. Each new
+frame of the video goes to it as a `VideoFrame` while it is idle. The core reads the camera's own YCbCr planes, as on
+iPhone and Android, when the browser gives them upright, unscaled and in BT.601 colors (I420 or NV12). Any other frame is
+drawn on a canvas first and read as RGBA.
+
+## Heatmaps, or numbers
+
+The default model answers with a heatmap for each corner (the output kind `heatmap`). The core also reads models that
+answer with the four corners as numbers and how sure they are of a page (`coords`, as LCNet-050 does).
+
+Everything that is particular to a model is in its `manifest.json`: input size, order of the colors, names, threshold. So
+another model of these two kinds needs no code: [bring your own](/docs/adding-a-model).
+
 ## What decides
 
 TypeScript takes the corners from there: it smooths them, checks the light, the focus and the angle, chooses [what to say](/docs/guidance), and [counts down](/docs/auto-capture).

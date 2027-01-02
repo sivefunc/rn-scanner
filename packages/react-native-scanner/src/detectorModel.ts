@@ -63,7 +63,7 @@ export interface DetectorOptions {
   /**
    * Threads ONNX Runtime uses inside one operator (intra-op), at least 1. Default 2 on iOS and
    * Android, 1 on the web. More than one on the web needs a cross-origin isolated page, and can be
-   * slower on a phone (README, "Threads on the web"); on any other page the model runs on one. A web
+   * slower on a phone (https://scanner.joan.engineer/docs/web-threads); on any other page the model runs on one. A web
    * detector keeps the threads of the first model it loads until `release()`. The corners are the
    * same.
    */

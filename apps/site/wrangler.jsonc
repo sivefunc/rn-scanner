@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  // Static files only: there is no code of ours running. `bun run deploy` builds and publishes them.
+  "name": "react-native-scanner",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "scanner.joan.engineer", "custom_domain": true }],
+  "assets": {
+    "directory": "./out",
+    // `/docs/guidance` is `docs/guidance.html`, and an address that is nowhere gets `404.html`.
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "404-page",
+  },
+}

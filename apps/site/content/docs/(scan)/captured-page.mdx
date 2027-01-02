@@ -47,3 +47,9 @@ Every field is in [`Page`](/docs/api/Page).
 | `webSource` | On the web: `'auto'`, `'photo'`, `'video'`    | `'auto'`        |
 
 A page is small in a large photo, so by default the model looks only around where it just was. If it finds nothing there it tries the whole photo, and then keeps the live outline. `page.quadSource` says which one it was.
+
+It was measured with a 12.5 MP photo of a budget phone. The model sees 256 by 256 pixels: with the whole photo shrunk to
+that, its confidence was 0.17, and with only the part around the live outline, 0.84.
+
+- `'whole-photo'` searches only the whole photo, and `'off'` does not search: it uses the live outline.
+- On the web a capture keeps a video frame or a photo: [The photo on the web](/docs/web-photo).

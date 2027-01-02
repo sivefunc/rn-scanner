@@ -122,7 +122,7 @@ export interface CaptureSettings {
    * second; a frame of the video is there at once.
    *
    * - `'auto'` (default): the video frame on show when it is large enough, else a photo. For
-   *   `photoSize: 'document'` 1440x1920 is enough: a page reads nearly as well from it (README, "The
+   *   `photoSize: 'document'` 1440x1920 is enough: a page reads nearly as well from it (the guide "The
    *   photo on the web"). For another `photoSize`, that size.
    * - `'photo'`: a photo, unless the frame is already as large as `photoSize`.
    * - `'video'`: always the frame.

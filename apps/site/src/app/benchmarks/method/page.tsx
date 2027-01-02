@@ -1,14 +1,14 @@
-import type { Metadata } from 'next'
 import { BenchmarksPage } from '@/benchmarks/Page'
 import { Code } from '@/components/Code'
 import { MODELS } from '@/lib/benchmarks'
+import { metadataOf } from '@/lib/pages'
 
 const description = 'With public pictures, and a script you can run.'
-export const metadata: Metadata = {
-  title: 'How the benchmarks are measured',
+export const metadata = metadataOf(
+  '/benchmarks/method',
+  'How the benchmarks are measured',
   description,
-  alternates: { canonical: '/benchmarks/method' },
-}
+)
 
 /** Models that were not run on the phone, with how they compare on a Mac. */
 const notOnPhone = MODELS.filter(({ phone }) => !phone).map(

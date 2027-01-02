@@ -13,7 +13,29 @@ import {
   REAL_PHOTOS,
   scoreOf,
 } from '@/lib/benchmarks'
+import { metadataOf } from '@/lib/pages'
+import { SITE } from '@/lib/source'
 import type { Photo, Point } from '@/photos/catalog'
+
+const TITLE = 'Document scanner for React Native'
+const DESCRIPTION =
+  'Open-source document scanner for React Native: it finds the page in the camera, captures it when it is sharp and still, and gives it back straight. iPhone, Android and web, on the device, with a C++ core.'
+export const metadata = {
+  ...metadataOf('/', TITLE, DESCRIPTION),
+  title: { absolute: `${TITLE} · react-native-scanner` },
+}
+/** What the library is, for search engines. https://schema.org/SoftwareSourceCode */
+const ABOUT = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareSourceCode',
+  name: 'react-native-scanner',
+  description: DESCRIPTION,
+  url: SITE,
+  codeRepository: 'https://github.com/sivefunc/rn-scanner',
+  license: 'https://opensource.org/license/mit',
+  programmingLanguage: ['TypeScript', 'C++'],
+  runtimePlatform: ['React Native', 'iOS', 'Android', 'Web'],
+}
 
 const VIEW = `import { useAssets } from 'expo-asset'
 import { DocumentScannerView } from '@sivefunc/react-native-scanner'
@@ -74,6 +96,10 @@ const MOST = 60
 export default function Home() {
   return (
     <div className="home">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(ABOUT) }}
+      />
       <Hero />
       <main id="how" className="mosaic">
         <PipelineTile steps={PIPELINE} />

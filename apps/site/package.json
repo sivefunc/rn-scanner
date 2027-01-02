@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "bun run generate && next dev",
     "build": "bun run generate && next build && bun scripts/finish.ts",
-    "generate": "bun scripts/api.ts && bun scripts/pages.ts"
+    "generate": "bun scripts/api.ts && bun scripts/pages.ts",
+    "deploy": "bun run build && bunx wrangler@4.177.0 deploy"
   },
   "dependencies": {
     "@fontsource-variable/mona-sans": "6.0.2",

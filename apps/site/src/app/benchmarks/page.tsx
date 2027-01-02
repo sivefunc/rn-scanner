@@ -1,16 +1,12 @@
-import type { Metadata } from 'next'
 import { AccuracyAgainstSpeed, FoundBySize } from '@/benchmarks/charts'
 import { Board, Chooser } from '@/benchmarks/overview'
 import { BenchmarksPage } from '@/benchmarks/Page'
 import { Panels } from '@/benchmarks/Panels'
 import { defaultModel, MODELS, SETS, TILTS } from '@/lib/benchmarks'
+import { metadataOf } from '@/lib/pages'
 
 const description = `Five models come ready. Start with ${defaultModel.name}, and change it if another one fits your pages better.`
-export const metadata: Metadata = {
-  title: 'Benchmarks',
-  description,
-  alternates: { canonical: '/benchmarks' },
-}
+export const metadata = metadataOf('/benchmarks', 'Benchmarks', description)
 
 export default function Overview() {
   return (
