@@ -9,6 +9,14 @@ On npm since 0.2.0.
 
 ## [Unreleased]
 
+## [0.2.1] - 2027-01-02
+
+### Fixed
+
+- **iOS, Android:** a detector that is released frees its copy of the last camera frame at once. It stayed until the
+  garbage collector took the detector's object: on a Galaxy A07, opening and closing an app's camera screen 30 times in
+  40 seconds left 67 MB of native memory instead of 100.
+
 ## [0.2.0] - 2027-01-01
 
 ### Added
@@ -178,5 +186,6 @@ repository's model releases (FastViT-SA24 from docsaid.org, its authors' site).
 - The default model loses pages that fill more than about half of the frame (docs/PROVIDERS.md).
 - Thresholds other than the calibrated ones come from the design, not from measurements.
 
+[0.2.1]: https://github.com/sivefunc/rn-scanner/releases/tag/v0.2.1
 [0.2.0]: https://github.com/sivefunc/rn-scanner/releases/tag/v0.2.0
 [0.1.0]: https://github.com/sivefunc/rn-scanner/releases/tag/v0.1.0

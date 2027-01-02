@@ -23,6 +23,31 @@ bool offer(FrameMailbox& m, double marker) {
 
 }  // namespace
 
+TEST_CASE("FrameMailbox: clear frees the pixels, but not those the worker reads") {
+  FrameMailbox m;
+  const auto fill = [](FrameMailbox::Slot& s) {
+    s.copies.bytes[0].assign(1000, 7);
+    return true;
+  };
+  size_t kept = 0;
+  // What the slot holds when the next frame arrives.
+  const auto look = [&kept](FrameMailbox::Slot& s) {
+    kept = s.copies.bytes[0].capacity();
+    return false;
+  };
+  m.open();
+  REQUIRE(m.offer(fill));
+  FrameMailbox::Slot* s = m.take();
+  m.close();
+  m.clear();
+  CHECK(s->copies.bytes[0].size() == 1000);
+  m.done();
+  m.clear();
+  m.open();
+  m.offer(look);
+  CHECK(kept == 0);
+}
+
 TEST_CASE("FrameMailbox: closed refuses, one slot, busy until done") {
   FrameMailbox m;
   CHECK_FALSE(offer(m, 1));

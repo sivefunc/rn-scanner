@@ -29,4 +29,9 @@ void FrameMailbox::close() {
   posted_.notify_all();
 }
 
+void FrameMailbox::clear() {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (!open_ && state_ == State::Free) slot_ = Slot{};
+}
+
 }  // namespace rnscanner
