@@ -29,7 +29,7 @@ TEST_CASE("FrameMailbox: clear frees the pixels, but not those the worker reads"
     s.copies.bytes[0].assign(1000, 7);
     return true;
   };
-  size_t kept = 0;
+  size_t kept = 1;  // not 0: a `look` that never runs must fail the check
   // What the slot holds when the next frame arrives.
   const auto look = [&kept](FrameMailbox::Slot& s) {
     kept = s.copies.bytes[0].capacity();
