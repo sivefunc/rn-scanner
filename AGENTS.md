@@ -112,6 +112,8 @@ writes `out/` and fails on a link that goes nowhere. Both first make the API's p
   site and rehearses the deploy; `bunx wrangler dev` serves `out/` as Cloudflare does, with its addresses and headers.
 - The connection's settings: root directory `apps/site`, build command `bun install --frozen-lockfile && bun run build`,
   deploy command `npx wrangler@4.177.0 deploy`, variables `SKIP_DEPENDENCY_INSTALL=1` and `BUN_VERSION=1.5.0`.
+  GitHub's app "Cloudflare Workers and Pages" has to have access to this repository (the account's settings, Installed
+  GitHub Apps): without it a build started by hand works, and a push starts none.
 - A page is listed once in `src/lib/pages.ts`, which gives its entry in `sitemap.xml` and its social image; one that is not
   there stops the build.
 - The figures show the library's real answers for the photos in `public/photos`. After a change of the default model, of
