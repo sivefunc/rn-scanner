@@ -15,8 +15,8 @@ On npm since 0.2.0, as `rn-scanner` until 0.2.1.
   (`model-open`, `RangeError: Out of memory`), and the camera stayed without guidance. Two causes, both in Safari 17: it gives
   no shared memory of 2 GB or more, of which ONNX Runtime reserves 4 GB and uses 48 MB with the default model, and
   before 17.5 it computes wrong an instruction that ONNX Runtime has used since 1.24
-  ([microsoft/onnxruntime#33426](https://github.com/microsoft/onnxruntime/issues/33426)). Checked on iPhones with iOS 17.3,
-  18.0 and 27. iPhones with iOS before 16.4 have no WebAssembly SIMD, which ONNX Runtime needs, and stay without it.
+  ([microsoft/onnxruntime#33426](https://github.com/microsoft/onnxruntime/issues/33426)). Checked on iPhones with iOS 17.0,
+  17.3, 17.5, 18.0 and 27. iPhones with iOS before 16.4 have no WebAssembly SIMD, which ONNX Runtime needs, and stay without it.
 
 ## [0.3.0] - 2027-01-02
 
