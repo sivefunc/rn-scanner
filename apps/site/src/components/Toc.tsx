@@ -46,7 +46,7 @@ export function Toc({ items, children }: { items: readonly Item[]; children?: Re
             ))}
         </nav>
       )}
-      <div className="page-tools">{children}</div>
+      {children && <div className="page-tools">{children}</div>}
     </aside>
   )
 }

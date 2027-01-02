@@ -108,6 +108,8 @@ writes `out/` and fails on a link that goes nowhere. Both first make the API's p
 - Every exported function and type needs a doc comment: without one the site does not build.
 - The figures show the library's real answers for the photos in `public/photos`. After a change of the default model, of
   the quality limits or of a photo, run `bun apps/site/scripts/answers.ts` (its header says what it needs).
+- The benchmarks' pages read `tools/benchmark/results` when they are built. A new model also needs its name and color in
+  `src/lib/benchmarks.ts`, and when to use it in `src/benchmarks/words.ts`; the build fails without them.
 - The photos are listed with source and license in `public/photos/README.md`: CC0 or public domain, and never a person, a
   name or somebody's document.
 - All pictures are drawn by one WebGL2 context (`src/photos/painter.ts`), because a browser allows few. A new picture uses

@@ -8,6 +8,7 @@ import '@/styles/base.css'
 import '@/styles/frame.css'
 import '@/styles/prose.css'
 import '@/styles/figures.css'
+import '@/styles/benchmarks.css'
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
