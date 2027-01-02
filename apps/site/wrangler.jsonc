@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
-  // Static files only: there is no code of ours running. `bun run deploy` builds and publishes them.
+  // Static files only: there is no code of ours running. Cloudflare builds and publishes them on every push to `main`.
   "name": "react-native-scanner",
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
