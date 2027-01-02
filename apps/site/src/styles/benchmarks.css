@@ -1,0 +1,694 @@
+/* The benchmarks. The five colors of the models can be told apart also with color blindness, on the light and on the
+   dark page: checked with a validator, which is why they are not the exact ones of their pages. */
+.page {
+  --m0: #e3167f;
+  --m1: #00795a;
+  --m2: #ee6c00;
+  --m3: #3d8bff;
+  --m4: #5a2cf0;
+  /* The model of the page, and the others next to it. */
+  --mark: var(--c1);
+  --mute: color-mix(in srgb, var(--c0) 30%, var(--page));
+  /* A square without color. */
+  --off: #e9eaee;
+}
+[data-theme='dark'] .page {
+  --m0: #f5479b;
+  --m1: #00805f;
+  --m2: #ee6c00;
+  --m3: #4f9dff;
+  --m4: #7a3dfa;
+  --mark: var(--c2);
+  --mute: color-mix(in srgb, var(--c3) 36%, var(--page));
+  --off: #23252c;
+}
+
+.sidebar small {
+  float: right;
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 1.7;
+  opacity: 0.8;
+}
+.benchmarks > * {
+  max-width: 1120px;
+  margin-right: auto;
+  margin-left: auto;
+}
+.benchmarks .page-head {
+  max-width: none;
+}
+.benchmarks section {
+  margin-top: 120px;
+  scroll-margin-top: 90px;
+}
+.benchmarks .page-head + section {
+  margin-top: 34px;
+}
+.benchmarks section > h2:not(.sr) {
+  font-size: clamp(34px, 3.5vw, 62px);
+  font-weight: 790;
+  font-stretch: 77%;
+  letter-spacing: -0.036em;
+  line-height: 0.96;
+  text-wrap: balance;
+}
+.benchmarks .says {
+  max-width: 42em;
+  margin: 16px 0 28px;
+  color: var(--soft);
+  font-size: 19px;
+  line-height: 1.5;
+}
+.benchmarks .note {
+  max-width: 44em;
+  margin-top: 20px;
+  color: var(--soft);
+  font-size: 15px;
+}
+.benchmarks .choice {
+  margin: 20px 0 28px;
+}
+.benchmarks .choice + div .says {
+  margin-top: 0;
+}
+.benchmarks .neighbors {
+  margin-top: 110px;
+}
+.benchmarks h3 {
+  font-size: 16.5px;
+  font-weight: 640;
+}
+.benchmarks .use {
+  display: grid;
+  grid-template-columns: minmax(0, max-content);
+  justify-content: center;
+  margin-top: 28px;
+}
+.use .code-block {
+  min-width: 0;
+}
+.use .code-block + .code-block {
+  margin-top: 10px;
+}
+
+/* The table to choose a model */
+.chooser a {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) repeat(4, minmax(0, 1fr));
+  gap: 26px;
+  align-items: end;
+  margin: 0 -20px;
+  padding: 15px 20px;
+  border-radius: 16px;
+  text-decoration: none;
+}
+.chooser a + a::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 20px;
+  left: 20px;
+  height: 1px;
+  background: var(--line);
+}
+.chooser a:hover {
+  background: var(--wash);
+}
+.chooser small {
+  display: block;
+  color: var(--soft);
+  font-size: 14px;
+}
+.chooser-name b {
+  display: block;
+  font-size: clamp(30px, 2.7vw, 44px);
+  font-weight: 790;
+  font-stretch: 77%;
+  letter-spacing: -0.036em;
+  line-height: 1;
+}
+.chooser-name b::before {
+  content: '';
+  display: inline-block;
+  width: 0.62em;
+  height: 0.62em;
+  margin-right: 0.32em;
+  background: var(--mark);
+  vertical-align: 0.02em;
+}
+.chooser-name small {
+  margin-top: 8px;
+  font-size: 15.5px;
+  line-height: 1.3;
+}
+.chooser-measure b {
+  display: block;
+  margin-top: 3px;
+  color: var(--soft);
+  font-size: 27px;
+  font-weight: 480;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.chooser-measure[data-best='true'] b {
+  color: var(--ink);
+  font-weight: 780;
+}
+.chooser-measure em {
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 450;
+  letter-spacing: 0;
+}
+.chooser-measure i {
+  display: block;
+  height: 6px;
+  margin-top: 8px;
+  background: var(--line);
+}
+.chooser-measure u {
+  display: block;
+  height: 100%;
+  background: var(--mark);
+}
+/* "not measured": as tall as a number and its bar. */
+.chooser-measure:not(:has(i)) b {
+  padding-bottom: 14px;
+  font-size: 16px;
+  font-weight: 450;
+  letter-spacing: 0;
+  line-height: 31px;
+}
+
+/* Squares */
+.strip {
+  display: grid;
+  grid-template-columns: 136px minmax(0, 1fr) 92px;
+  gap: 22px;
+  align-items: center;
+  min-height: 88px;
+  text-decoration: none;
+}
+.strip > div {
+  position: relative;
+  padding-bottom: 9px;
+}
+.strip > b {
+  font-size: 19.5px;
+  font-weight: 710;
+  letter-spacing: -0.018em;
+}
+a.strip:hover > b {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.strip.small {
+  grid-template-columns: 216px minmax(0, 1fr) 84px;
+  min-height: 35px;
+}
+.strip.small > b,
+.strip.small > .value {
+  font-size: 17px;
+  font-stretch: 100%;
+  font-variant-numeric: tabular-nums;
+  font-weight: 620;
+  letter-spacing: 0;
+}
+.squares {
+  width: 100%;
+  height: auto;
+}
+.squares .run {
+  /* They fill from the left when they are first shown. */
+  animation: fill 0.7s steps(24) both;
+}
+@keyframes fill {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .squares .run {
+    animation: none;
+  }
+}
+.interval {
+  position: absolute;
+  bottom: 0;
+  height: 3px;
+  border-radius: 2px;
+}
+.value {
+  font-size: 46px;
+  font-weight: 780;
+  font-stretch: 77%;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  text-align: right;
+  white-space: nowrap;
+}
+.value small {
+  font-size: 20px;
+  font-weight: 650;
+}
+.value em {
+  display: block;
+  color: var(--soft);
+  font-size: 14px;
+  font-stretch: 100%;
+  font-style: normal;
+  font-weight: 450;
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+
+/* Charts */
+.chart-box {
+  overflow-x: auto;
+}
+.chart {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.chart text {
+  fill: var(--soft);
+  font-size: 14px;
+}
+.chart .name {
+  fill: var(--ink);
+  font-size: 15.5px;
+  font-weight: 680;
+}
+.chart .grid {
+  stroke: var(--line);
+}
+.memory svg {
+  width: 100%;
+  height: auto;
+}
+.memory [data-every='4'] {
+  display: none;
+}
+.scale {
+  position: relative;
+  height: 24px;
+  margin-top: 8px;
+  color: var(--soft);
+  font-size: 13.5px;
+}
+.scale span {
+  position: absolute;
+  white-space: nowrap;
+  translate: -50% 0;
+}
+.scale span:first-child {
+  translate: 0 0;
+}
+.scale span:last-child {
+  translate: -100% 0;
+}
+.wait {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) 84px;
+  gap: 20px;
+  align-items: center;
+  min-height: 54px;
+}
+.wait b {
+  font-size: 19px;
+}
+.wait .value {
+  font-size: 28px;
+}
+.wait .track i {
+  background: var(--m0);
+  opacity: 0.62;
+}
+
+/* Marks on a line. Not `.line`: that is a line of code. */
+.track {
+  position: relative;
+  height: 30px;
+}
+.track::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -7px;
+  left: -7px;
+  height: 1px;
+  background: var(--line);
+}
+.track i {
+  position: absolute;
+  top: 50%;
+  width: 13px;
+  height: 13px;
+  margin: -6.5px;
+  background: var(--mute);
+}
+.track i[data-main] {
+  box-shadow: 0 0 0 2px var(--page);
+}
+.track i[data-main='true'] {
+  width: 22px;
+  height: 22px;
+  margin: -11px;
+  background: var(--mark);
+}
+.track u {
+  position: absolute;
+  top: 50%;
+  height: 8px;
+  margin-top: -4px;
+  background: var(--mark);
+  opacity: 0.32;
+}
+
+/* A model's page */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 40px;
+  margin-top: 64px;
+}
+.facts b {
+  display: block;
+  margin-top: 6px;
+  font-size: clamp(64px, 6.4vw, 116px);
+  font-weight: 800;
+  font-stretch: 76%;
+  letter-spacing: -0.05em;
+  line-height: 0.95;
+  white-space: nowrap;
+}
+.facts b small {
+  margin-left: 0.15em;
+  font-size: 0.3em;
+  letter-spacing: -0.01em;
+}
+.facts p {
+  margin-top: 2px;
+  color: var(--soft);
+  font-size: 15.5px;
+  line-height: 1.4;
+}
+.facts .track {
+  margin: 14px 7px 8px;
+}
+.facts .place {
+  color: var(--ink);
+  font-weight: 600;
+}
+.set {
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr) 108px;
+  gap: 32px;
+  align-items: center;
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+}
+.set[aria-hidden] {
+  padding: 0;
+}
+.set h3 {
+  font-size: 19.5px;
+  font-weight: 700;
+  letter-spacing: -0.018em;
+}
+.set div > small {
+  display: block;
+  margin-top: 3px;
+  color: var(--soft);
+  font-size: 14.5px;
+  line-height: 1.4;
+}
+.bar {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 84px;
+  gap: 20px;
+  align-items: center;
+  min-height: 38px;
+}
+.bar b {
+  font-size: 17px;
+  font-weight: 620;
+  line-height: 1.2;
+}
+.bar i {
+  display: block;
+  min-width: 2px;
+  height: 20px;
+  border-radius: 0 4px 4px 0;
+  background: var(--mark);
+}
+.bar span {
+  font-variant-numeric: tabular-nums;
+  font-weight: 620;
+  text-align: right;
+}
+
+/* Every number */
+.numbers {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.numbers :is(th, td) {
+  padding: 11px 14px 11px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 17px;
+  font-weight: 450;
+  line-height: 1.3;
+  text-align: left;
+  vertical-align: top;
+}
+.numbers :is(th, td):first-child {
+  width: 25%;
+}
+.numbers td {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.numbers small {
+  display: block;
+  margin-top: 2px;
+  color: var(--soft);
+  font-size: 13.5px;
+  font-weight: 450;
+}
+.numbers thead :is(th, td) {
+  border-bottom: 0;
+}
+.numbers thead th {
+  font-size: clamp(20px, 1.7vw, 28px);
+  font-weight: 780;
+  font-stretch: 78%;
+  letter-spacing: -0.03em;
+}
+.numbers thead a {
+  text-decoration: none;
+}
+.numbers thead a::before {
+  content: '';
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin-bottom: 9px;
+  background: var(--mark);
+}
+.numbers thead a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.numbers .group {
+  padding-top: 44px;
+  font-size: 22px;
+  font-weight: 720;
+  letter-spacing: -0.018em;
+}
+.numbers .group small {
+  margin-top: 4px;
+  font-size: 15px;
+  letter-spacing: 0;
+}
+.limits {
+  margin-top: 24px;
+  list-style: none;
+}
+.limits li {
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+  font-size: 18px;
+  line-height: 1.45;
+}
+.limits li:first-child {
+  border-top: 0;
+}
+.benchmarks .table-box {
+  margin-top: 28px;
+}
+
+.tip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  max-width: 290px;
+  padding: 9px 13px;
+  border-radius: 9px;
+  background: #101114;
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-line;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+[data-theme='dark'] .tip {
+  background: #f2f3f6;
+  color: #111;
+}
+.tip[data-shown='true'] {
+  opacity: 1;
+}
+
+@container (max-width: 960px) {
+  .chooser a {
+    gap: 18px;
+  }
+  .chooser-name b {
+    font-size: 29px;
+  }
+  .chooser-name small {
+    font-size: 14.5px;
+  }
+  .chooser-measure b {
+    font-size: 24px;
+  }
+}
+@container (max-width: 900px) {
+  .facts {
+    grid-template-columns: 1fr 1fr;
+    gap: 40px 30px;
+  }
+}
+@container (max-width: 720px) {
+  .chooser a {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px 22px;
+  }
+  .chooser-name {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 860px) {
+  .benchmarks section {
+    margin-top: 84px;
+  }
+  .benchmarks .page-head + section,
+  .facts {
+    margin-top: 44px;
+  }
+  .benchmarks .says {
+    font-size: 18px;
+  }
+  /* One line that moves sideways. */
+  .benchmarks .choice {
+    flex-wrap: nowrap;
+    margin-right: -18px;
+    padding-right: 18px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .benchmarks .choice button {
+    white-space: nowrap;
+  }
+  .chooser a {
+    grid-template-columns: 1fr 1fr;
+    gap: 16px 22px;
+    margin: 0;
+    padding: 24px 0;
+    border-radius: 0;
+  }
+  .chooser a:hover {
+    background: none;
+  }
+  .chooser a + a::before {
+    right: 0;
+    left: 0;
+  }
+  .chooser-name b {
+    font-size: 36px;
+  }
+  .strip,
+  .strip.small {
+    grid-template-columns: 1fr auto;
+    gap: 4px 12px;
+    align-items: end;
+    min-height: 0;
+    padding: 11px 0;
+  }
+  .strip.small {
+    padding: 7px 0;
+  }
+  .strip > :nth-child(2) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .value {
+    font-size: 32px;
+  }
+  .value small {
+    font-size: 17px;
+  }
+  .chart {
+    min-width: 680px;
+  }
+  .memory [data-every='1'] {
+    display: none;
+  }
+  .memory [data-every='4'] {
+    display: block;
+  }
+  .wait {
+    grid-template-columns: 58px minmax(0, 1fr) 56px;
+    gap: 10px;
+  }
+  .wait b {
+    font-size: 16px;
+  }
+  .wait .value {
+    font-size: 21px;
+  }
+  .set {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 16px;
+  }
+  .set > :nth-child(2) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .set[aria-hidden] > :nth-child(2) {
+    grid-row: 1;
+  }
+  .set .track {
+    margin: 0 11px;
+  }
+  .bar {
+    grid-template-columns: 118px minmax(0, 1fr) 62px;
+    gap: 10px;
+  }
+  .bar b {
+    font-size: 15px;
+  }
+}

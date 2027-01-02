@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation'
 import { CopyPage } from '@/components/CopyButton'
 import { Frame } from '@/components/Frame'
 import { mdxComponents } from '@/components/mdx'
+import { Neighbors } from '@/components/Neighbors'
+import { Sidebar } from '@/components/Sidebar'
 import { Title } from '@/components/Title'
 import { Toc } from '@/components/Toc'
 import { markdownUrl, source } from '@/lib/source'
@@ -30,10 +32,9 @@ export default async function DocsPage(props: Props) {
   const { body: Body, toc } = await page.data.load()
   const hue = hueOf(page)
   const isApi = page.url.startsWith('/docs/api/')
-  const { previous, next } = neighborsOf(page)
   const file = MADE_FROM[page.url] ?? (isApi ? undefined : `apps/site/content/docs/${page.path}`)
   return (
-    <Frame hue={hue} topics={TOPICS} here={page.url}>
+    <Frame hue={hue} section="docs" sidebar={<Sidebar topics={TOPICS} here={page.url} />}>
       <main className="docs">
         <header className="page-head">
           <Title
@@ -48,22 +49,7 @@ export default async function DocsPage(props: Props) {
         <article className="prose">
           <Body components={mdxComponents} />
         </article>
-        <nav className="neighbors" aria-label="Pages around this one">
-          {previous ? (
-            <a href={previous.url}>
-              <span>Previous</span>
-              <b>{previous.title}</b>
-            </a>
-          ) : (
-            <i />
-          )}
-          {next && (
-            <a href={next.url}>
-              <span>Next</span>
-              <b>{next.title}</b>
-            </a>
-          )}
-        </nav>
+        <Neighbors {...neighborsOf(page)} />
       </main>
       <Toc items={toc.map(({ url, depth, title }) => ({ id: url.slice(1), depth, title }))}>
         <CopyPage url={markdownUrl(page)} />
