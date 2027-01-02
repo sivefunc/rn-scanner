@@ -1,0 +1,537 @@
+/* The home page: the desk, and a mosaic of flat colors and photos. It is the same by day and at night. */
+
+.home {
+  color: #101114;
+  font-size: 18px;
+  line-height: 1.5;
+}
+.home :is(h1, h2, strong) {
+  font-weight: 780;
+  font-stretch: 78%;
+  letter-spacing: -0.033em;
+  line-height: 0.95;
+  text-wrap: balance;
+}
+.home h1 {
+  font-size: clamp(54px, 7.7vw, 124px);
+  line-height: 0.92;
+}
+.home h2 {
+  font-size: clamp(30px, 2.9vw, 48px);
+}
+
+.home-header {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  z-index: 40;
+  display: flex;
+  gap: 26px;
+  align-items: center;
+  width: min(1000px, calc(100vw - 32px));
+  height: 52px;
+  padding: 0 8px 0 20px;
+  border-radius: 26px;
+  color: #101114;
+  font-size: 15px;
+  font-weight: 550;
+  translate: -50% 0;
+}
+.home-header[data-past='true'] {
+  background: rgb(255 255 255 / 0.74);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.9),
+    0 1px 2px rgb(20 20 30 / 0.12),
+    0 12px 34px -12px rgb(20 20 30 / 0.28);
+}
+.home-header .brand {
+  margin-right: auto;
+  font-size: 17px;
+}
+.home-header nav {
+  display: flex;
+  gap: 22px;
+}
+.home-header nav a {
+  text-decoration: none;
+}
+.home-header nav a:hover {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.github {
+  display: grid;
+  place-items: center;
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 18px;
+  background: #101114;
+  color: #fff;
+  text-decoration: none;
+}
+
+.hero {
+  position: relative;
+  height: 100svh;
+  min-height: 680px;
+  overflow: hidden;
+  background: var(--c0);
+  color: #fff;
+  /* A finger over the desk still scrolls the page. */
+  touch-action: pan-y;
+}
+.hero > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.hero-copy {
+  position: absolute;
+  top: 50%;
+  left: clamp(20px, 5.2vw, 84px);
+  z-index: 4;
+  width: min(580px, calc(100vw - 40px));
+  translate: 0 -50%;
+}
+.hero-copy p {
+  max-width: 42ch;
+  margin-top: 24px;
+  font-size: clamp(17px, 1.4vw, 21px);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 30px;
+}
+.button,
+.glass-button {
+  display: inline-grid;
+  place-items: center;
+  height: 50px;
+  padding: 0 24px;
+  border-radius: 25px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.button {
+  background: #fff;
+  color: var(--c0);
+}
+.button:hover {
+  background: #101114;
+  color: #fff;
+}
+.line-button {
+  background: none;
+  box-shadow: inset 0 0 0 2px #fff;
+  color: #fff;
+}
+/* Its glass is drawn with the desk. Until then, and without it, it has a color of its own. */
+.glass-button {
+  color: #101114;
+  font-size: 13.5px;
+}
+.hero:not([data-ready]) :is(.glass-button, .hero-tray) {
+  background: rgb(255 255 255 / 0.82);
+}
+.hero:not([data-ready]) .hero-tray {
+  visibility: hidden;
+}
+.hero-outline {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  opacity: 0;
+  pointer-events: none;
+}
+.hero-outline * {
+  stroke: #fff;
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+}
+.hero-outline polygon {
+  fill: rgb(255 255 255 / 0.14);
+}
+.hero-outline circle {
+  fill: var(--c0);
+}
+.hero-flying {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+.hero-flying canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  box-shadow: 0 20px 50px -10px rgb(0 0 0 / 0.45);
+  transform-origin: 0 0;
+}
+.hero-tray {
+  position: absolute;
+  right: clamp(20px, 5.2vw, 84px);
+  bottom: 58px;
+  z-index: 5;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  width: 400px;
+  height: 72px;
+  padding: 0 20px 0 12px;
+  border-radius: 22px;
+  color: #101114;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.2;
+}
+.hero-tray b {
+  display: block;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 19px;
+  font-weight: 500;
+}
+.hero-slots {
+  display: flex;
+  gap: 5px;
+}
+.hero-slots span {
+  overflow: hidden;
+  width: 36px;
+  height: 50px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1.5px rgb(20 20 30 / 0.28);
+}
+.hero-slots canvas {
+  width: 100%;
+  height: 100%;
+}
+
+/* The mosaic: twelve columns, edge to edge, without gaps. */
+.mosaic {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-rows: minmax(8.4vw, auto);
+  padding: 0;
+  container-type: normal;
+}
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: clamp(20px, 2.1vw, 34px);
+}
+.tile p {
+  max-width: 36ch;
+  font-size: 19px;
+}
+.photo-tile {
+  justify-content: flex-end;
+  background: var(--c0);
+  color: #fff;
+}
+.photo-tile > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.photo-tile > :not(canvas) {
+  position: relative;
+}
+.tile-pipeline {
+  grid-row: span 5;
+  grid-column: span 7;
+  min-height: 600px;
+}
+.tile-pipeline .step {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: baseline;
+  max-width: none;
+  font-size: 20px;
+}
+.tile-pipeline strong {
+  font-size: clamp(48px, 5.4vw, 90px);
+}
+.tile-time {
+  grid-row: span 2;
+  grid-column: span 5;
+  background: var(--c1);
+  color: #2c1000;
+}
+.tile-time strong {
+  margin-left: -0.04em;
+  font-size: clamp(90px, 13.4vw, 224px);
+  line-height: 0.78;
+  white-space: nowrap;
+}
+.tile .code-block {
+  border-radius: 0;
+  background: none;
+}
+.tile .code-block pre {
+  padding: 0;
+  font-size: clamp(11px, 0.93vw, 14px);
+}
+.tile .copy {
+  top: 0;
+  right: 0;
+}
+.tile-view {
+  --ink: #fff;
+  --soft: #c9bcff;
+  --accent: var(--c2);
+  grid-row: span 3;
+  grid-column: span 5;
+  background: var(--c0);
+  color: #e9e2ff;
+}
+.tile-view .code-block {
+  --string: #ffb454;
+  --comment: #b3a4ee;
+}
+.tile-hooks {
+  --ink: var(--c0);
+  --soft: #5a4699;
+  --accent: #5226e0;
+  grid-row: span 4;
+  grid-column: span 5;
+  background: var(--c3);
+  color: var(--c0);
+}
+.tile-hooks .code-block {
+  --string: #a3133f;
+  --comment: #5a4699;
+}
+.tile-core {
+  grid-row: span 4;
+  grid-column: span 7;
+  background: var(--c0);
+  color: #fff;
+}
+.word canvas {
+  max-width: none;
+  margin: 0 auto;
+  image-rendering: pixelated;
+}
+.word h2 {
+  font-size: clamp(90px, 20vw, 320px);
+}
+.tile-pictures {
+  grid-row: span 4;
+  grid-column: span 5;
+}
+.tile-pictures strong {
+  font-size: clamp(48px, 6vw, 100px);
+}
+.tile-chart {
+  grid-row: span 4;
+  grid-column: span 7;
+  background: var(--c3);
+  color: var(--c0);
+}
+.tile-chart p {
+  max-width: 48ch;
+}
+.tile-chart > a {
+  font-weight: 650;
+  text-underline-offset: 4px;
+}
+.tile-chart div a {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) 64px 74px;
+  gap: 16px;
+  align-items: center;
+  height: 52px;
+  text-decoration: none;
+}
+.tile-chart div a:hover b {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.tile-chart div strong {
+  font-size: 24px;
+}
+.tile-chart .range {
+  position: relative;
+  height: 100%;
+  border-left: 2px solid #8fbaf5;
+}
+.tile-chart u {
+  position: absolute;
+  top: 50%;
+  height: 6px;
+  margin-top: -3px;
+  background: var(--c2);
+}
+.tile-chart i {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin: -8px;
+  background: var(--c0);
+}
+.tile-models {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  scroll-margin-top: 0;
+}
+.tile-models > a {
+  display: grid;
+  text-decoration: none;
+}
+.tile-models > a:focus-visible {
+  z-index: 1;
+}
+.tile-models .tile {
+  gap: 6px;
+  min-height: 34vw;
+}
+.tile-models p {
+  font-size: 17px;
+  line-height: 1.35;
+}
+.tile-models strong {
+  font-size: clamp(44px, 5vw, 84px);
+}
+.tile:is(.tile-iphone, .tile-android, .tile-web) {
+  grid-row: span 2;
+  grid-column: span 4;
+}
+.tile-iphone {
+  background: #101114;
+  color: #fff;
+}
+.tile-android {
+  background: var(--c2);
+  color: var(--c0);
+}
+.tile-web {
+  background: var(--c3);
+  color: var(--c0);
+}
+.tile-end {
+  grid-row: span 6;
+  grid-column: 1 / -1;
+  min-height: 90vh;
+}
+.tile-end h2 {
+  font-size: clamp(64px, 12vw, 200px);
+}
+.tile-end p {
+  margin-top: 20px;
+  font-size: 22px;
+}
+.tile-end footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  margin-top: 50px;
+  font-weight: 550;
+}
+.tile-end footer a {
+  text-decoration: none;
+}
+.tile-end footer a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 860px) {
+  .home-header nav a[href^='#'] {
+    display: none;
+  }
+  .home-header {
+    gap: 16px;
+  }
+  .hero {
+    min-height: 860px;
+  }
+  .hero-copy {
+    top: 92px;
+    right: 20px;
+    width: auto;
+    translate: none;
+  }
+  .home h1 {
+    font-size: clamp(46px, 13vw, 64px);
+  }
+  .hero-copy p {
+    margin-top: 14px;
+    font-size: 17px;
+  }
+  .hero .actions {
+    margin-top: 18px;
+  }
+  .glass-button {
+    padding: 0 16px;
+    font-size: 12px;
+  }
+  .hero-tray {
+    right: 16px;
+    bottom: 16px;
+    left: 16px;
+    width: auto;
+    height: 66px;
+  }
+  .hero-slots span {
+    width: 26px;
+    height: 36px;
+  }
+  .mosaic {
+    display: block;
+  }
+  .tile {
+    min-height: 260px;
+  }
+  .tile-pipeline {
+    min-height: 420px;
+  }
+  .tile-time strong {
+    font-size: 31vw;
+  }
+  .tile .code-block pre {
+    font-size: 12px;
+  }
+  .tile:is(.tile-iphone, .tile-android, .tile-web) {
+    min-height: 190px;
+  }
+  .tile-models {
+    grid-template-columns: 1fr 1fr;
+  }
+  .tile-models > a:first-child {
+    grid-column: span 2;
+  }
+  .tile-models .tile {
+    min-height: 300px;
+  }
+  .tile-chart div a {
+    grid-template-columns: 104px minmax(0, 1fr) 50px;
+    gap: 10px;
+  }
+  .tile-chart b {
+    font-size: 15.5px;
+    white-space: nowrap;
+  }
+  .tile-end {
+    min-height: 90vh;
+  }
+  .tile-chart small {
+    display: none;
+  }
+}
