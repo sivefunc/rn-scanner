@@ -1,0 +1,27 @@
+---
+title: Still images
+description: 'A file goes in, a straight page comes out.'
+---
+
+```ts
+import { Images } from 'react-native-nitro-image'
+import { loadDetector } from '@sivefunc/react-native-scanner'
+import manifest from '@sivefunc/react-native-scanner/models/docaligner-fastvit-t8'
+
+export async function findPage(modelPath: string, photoPath: string) {
+  const detector = await loadDetector(manifest, modelPath)
+  try {
+    const image = await Images.loadFromFileAsync(photoPath)
+    const result = await detector.detectImage(image)
+    if (!result.found || !result.quad) return null
+    const page = await detector.warpImage(image, result.quad, 'color') // RGBA pixels
+    return { quad: result.quad, confidence: result.confidence, page }
+  } finally {
+    detector.release()
+  }
+}
+```
+
+`detectImage` never rejects for a missing page: `found` is false and `quad` null. `warpImage`
+returns `{ buffer, width, height, timings }`; `pageFromImage` does the whole capture (search, warp, JPEG
+files) for an image that did not come from the camera.

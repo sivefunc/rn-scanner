@@ -1,0 +1,30 @@
+---
+title: Choose a model
+description: 'Five come ready. Pick one and the code changes.'
+---
+
+<Models />
+
+A model is a file that finds the page and a manifest that describes it. They all work the same way on the three platforms, so changing one is changing an import.
+
+## Which one
+
+- **Start with FastViT-T8.** It is the default, and it runs live on a budget phone.
+- **LCNet-100** finds more pages, mostly large ones, and its file is the smallest.
+- **DocQuadNet** is the one for pages that fill or leave the frame. It also sees pages where there are none.
+- **LCNet-050** is the fastest by far, and the least accurate.
+- **FastViT-SA24** is the most accurate, and too heavy for live video on a budget phone.
+
+Every number, by kind of picture: [Benchmarks](/benchmarks).
+
+## Use another one
+
+```sh
+npx @sivefunc/react-native-scanner model docaligner-lcnet100
+```
+
+```tsx
+import manifest from '@sivefunc/react-native-scanner/models/docaligner-lcnet100'
+```
+
+You can also add [a second model](/docs/fallback-model) for when the first finds nothing, or [bring your own](/docs/adding-a-model).

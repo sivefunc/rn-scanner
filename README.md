@@ -727,7 +727,7 @@ done
 ## Repository layout
 
 ```
-packages/react-native-scanner/     the library package
+packages/react-native-scanner/  the library package
   src/                   TypeScript: hooks, view, capture, detector wrappers
   src/logic/             decision layer
   src/web/               the WebAssembly core's wrapper, the web detector's pipeline and its worker
@@ -742,6 +742,8 @@ packages/react-native-scanner/     the library package
 packages/models/*/       one package per model: manifest and license (the .onnx is a release asset)
 tools/benchmark/         accuracy and speed benchmarks, `model:fetch` and `model:check`
 apps/example/            Expo example app (iOS, Android, Web)
+apps/site/               scanner.joan.engineer: Next.js and Fumadocs, exported to static files
+  content/docs/          the guides (MDX). The API's pages are made from the types when it is built
 tests/consumer/          an app that installs the packed library with npm, as users do
 docs/ADDING-A-MODEL.md   how to add a model package
 docs/superpowers/        design (specs/) and implementation plans (plans/)
@@ -761,7 +763,7 @@ bun run cpp:test                                                      # C++ core
 bun run native:test                                                   # native module's portable C++ (+ Apple Vision on macOS)
 bun run wasm:build && bun run wasm:test                               # C++ core as WebAssembly
 (cd packages/models/docaligner-fastvit-t8 && bun run fetch)          # model file, checked by sha256
-bun test packages/react-native-scanner/src/e2e.test.ts                          # photo → corners with the model
+bun test packages/react-native-scanner/src/e2e.test.ts                # photo → corners with the model
 bun run model:check packages/models/docaligner-fastvit-t8             # a model package's checks
 bun run web:build                                                     # the web detector's worker, one per build of ONNX Runtime
 (cd packages/models/docaligner-lcnet100 && bun run fetch)             # the second model the next command uses

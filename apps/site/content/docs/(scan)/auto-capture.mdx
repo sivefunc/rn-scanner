@@ -1,0 +1,35 @@
+---
+title: Automatic capture
+description: 'How long it waits before it takes the photo.'
+---
+
+<Hold />
+
+When nothing is left to fix, the page has to stay still for a moment. Move the slider to feel how long.
+
+## Set the wait
+
+```tsx
+<DocumentScannerView autoCapture={{ sensitivity: 0.7 }} />
+```
+
+`0` waits 2 seconds and `1` waits 0.6. The default is 0.7: about one second. To capture only with a button, pass `enabled: false` and call `capture()`.
+
+## Scan the next page
+
+After a page is taken the scanner pauses, so a page left in view is not taken twice. Tell it when the person is ready:
+
+```tsx
+const scanner = useRef<DocumentScannerViewRef>(null)
+
+<DocumentScannerView ref={scanner} onCapture={review} />
+<Button title="Next page" onPress={() => scanner.current?.rearm()} />
+```
+
+Or let it start again by itself:
+
+```tsx
+<DocumentScannerView autoCapture={{ rearmAfterMs: 1500 }} />
+```
+
+An automatic capture that fails is reported through `onError`, and the scanner starts again on its own.

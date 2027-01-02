@@ -1,0 +1,21 @@
+---
+title: Apple Vision
+description: "Apple's own detector instead of the model."
+---
+
+On iOS the detector can be Apple's `VNDetectDocumentSegmentationRequest` instead of the model:
+`<DocumentScannerView provider="apple-vision" />`, or `useAppleVisionDetector()` for the headless
+hook (pass its `detector` to `useDocumentScanner`). It needs no bundled model; `manifest` and
+`modelPath` are ignored. It is never the default, because its results differ from the model's, so
+a page does not scan the same on iOS as on Android and the web. It throws on Android and the web.
+
+What differs in its results: `confidence` is Vision's single score for the page (`peaks` repeats
+it), a page counts as found from `minConfidence` (default 0.8, `DEFAULT_MIN_CONFIDENCE`, a value of
+ours, measured on macOS: Apple documents no threshold). Like the built-in model, Vision names
+corners by their place in the image, so a page upside down in the image comes out upside down. Metrics, photometrics, the warp and
+capture are the same code as the model's. Pages get the `detectorId` `'apple-vision'`.
+
+The iOS simulator cannot show it working: there Vision's document request runs on the CPU only and
+answers the same outline (a band at the bottom of the image) for every image. Its code is checked
+on macOS instead, with the real Vision framework (`bun run native:test` on a Mac): still images,
+crops, and camera frames in each of the four orientations.

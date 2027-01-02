@@ -1,0 +1,367 @@
+/* The header, the sidebar and the index around a page, and its title. */
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: 1fr minmax(200px, 420px) 1fr;
+  gap: 20px;
+  align-items: center;
+  height: 64px;
+  padding: 0 26px;
+  background: color-mix(in srgb, var(--page) 88%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.brand {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+  text-decoration: none;
+}
+.header nav {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  justify-content: flex-end;
+  font-size: 15px;
+  font-weight: 550;
+}
+.header nav a {
+  text-decoration: none;
+}
+.header nav a:is(:hover, [aria-current]) {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+.search {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 10px 0 17px;
+  border-radius: 20px;
+  background: var(--wash);
+  color: var(--soft);
+  font-size: 15px;
+}
+.search:hover {
+  color: var(--ink);
+}
+kbd {
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font-size: 12px;
+}
+.theme {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, var(--ink) 50%, var(--page) 50%);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.menu {
+  display: none;
+  font-weight: 650;
+}
+
+/* The two sides have one width, so that what is between them is in the middle of the window. */
+.frame {
+  display: grid;
+  grid-template-columns: 272px minmax(0, 1fr) 272px;
+  align-items: start;
+}
+.sidebar,
+.toc {
+  position: sticky;
+  top: 64px;
+  max-height: calc(100vh - 64px);
+  overflow: auto;
+  padding: 30px 26px 60px;
+  font-size: 15.5px;
+  line-height: 1.4;
+  scrollbar-width: none;
+}
+.toc {
+  padding-top: 38px;
+}
+.sidebar summary {
+  padding: 8px 0;
+  font-size: 16.5px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+  list-style: none;
+  cursor: pointer;
+}
+.sidebar summary::-webkit-details-marker {
+  display: none;
+}
+.sidebar summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.sidebar details[open] {
+  padding-bottom: 12px;
+}
+.sidebar details[open] summary {
+  font-weight: 720;
+}
+.sidebar h2 {
+  margin: 18px 0 5px;
+  font-size: 13.5px;
+  font-weight: 620;
+}
+.sidebar a {
+  display: block;
+  margin: 0 -2px 1px -14px;
+  padding: 7px 14px;
+  border-radius: 10px;
+  color: var(--soft);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.sidebar a:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+.sidebar a[aria-current] {
+  background: var(--c1);
+  color: var(--on-c1);
+  font-weight: 620;
+}
+.toc h2 {
+  margin-bottom: 8px;
+  color: var(--soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+.toc nav a {
+  display: block;
+  padding: 5px 0;
+  color: var(--soft);
+  text-decoration: none;
+}
+.toc nav a[data-depth='3'] {
+  padding-left: 14px;
+}
+.toc nav a:hover {
+  color: var(--ink);
+}
+.toc nav a[aria-current] {
+  color: var(--ink);
+  font-weight: 680;
+}
+.page-tools {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  color: var(--soft);
+  font-size: 14.5px;
+}
+.toc nav + .page-tools {
+  margin-top: 26px;
+}
+.page-tools a {
+  text-decoration: none;
+}
+.page-tools :is(a, button):hover {
+  color: var(--ink);
+}
+
+main {
+  container-type: inline-size;
+  min-width: 0;
+  padding: clamp(40px, 6vh, 70px) 40px 120px;
+}
+.page-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  text-align: center;
+}
+.page-head p {
+  max-width: 34em;
+  margin: 30px auto 0;
+  font-size: clamp(20px, 1.55vw, 26px);
+  line-height: 1.36;
+  text-wrap: balance;
+}
+.title-box {
+  /* The letters take its width as the room they have. */
+  width: 100%;
+  min-height: 60px;
+}
+.title-box canvas {
+  max-width: none;
+  margin: 0 auto;
+  image-rendering: pixelated;
+}
+/* It has its size, which the painter needs, and takes no room under the text. */
+.title-box canvas.waiting {
+  position: absolute;
+  visibility: hidden;
+}
+.title {
+  font-size: clamp(50px, 6vw, 110px);
+  font-weight: 800;
+  font-stretch: 75%;
+  letter-spacing: -0.04em;
+  line-height: 0.92;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.neighbors {
+  display: flex;
+  gap: 30px;
+  justify-content: space-between;
+  max-width: 760px;
+  margin: 70px auto 0;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.neighbors a {
+  min-width: 0;
+  color: var(--soft);
+  font-size: 15px;
+  text-decoration: none;
+}
+.neighbors a:last-child {
+  text-align: right;
+}
+.neighbors b {
+  display: block;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.neighbors a:hover b {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.search-dialog {
+  width: min(660px, calc(100vw - 32px));
+  margin: 12vh auto auto;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow:
+    0 40px 100px -20px rgb(0 0 0 / 0.5),
+    0 0 0 1px var(--line);
+}
+[data-theme='dark'] .search-dialog {
+  background: #16171d;
+}
+.search-dialog::backdrop {
+  background: rgb(10 10 14 / 0.5);
+}
+.search-dialog input {
+  width: 100%;
+  height: 66px;
+  padding: 0 24px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  outline: 0;
+  background: none;
+  color: inherit;
+  font:
+    600 21px 'Mona Sans Variable',
+    sans-serif;
+}
+.search-dialog ul {
+  max-height: 56vh;
+  padding: 8px;
+  overflow: auto;
+  list-style: none;
+}
+.search-dialog li a {
+  display: block;
+  padding: 9px 16px 9px 34px;
+  border-radius: 11px;
+  color: var(--soft);
+  font-size: 15.5px;
+  line-height: 1.4;
+  text-decoration: none;
+}
+.search-dialog li a[data-type='page'] {
+  padding-left: 16px;
+  color: var(--ink);
+  font-size: 17.5px;
+  font-weight: 680;
+}
+.search-dialog li a[data-type='heading'] {
+  color: var(--ink);
+}
+.search-dialog li a:is(:hover, [aria-current]) {
+  background: var(--c1);
+  color: var(--on-c1);
+}
+.search-dialog p {
+  padding: 16px 24px 22px;
+}
+
+@media (max-width: 1240px) {
+  .frame {
+    grid-template-columns: 250px minmax(0, 1fr);
+  }
+  .toc {
+    display: none;
+  }
+}
+@media (max-width: 860px) {
+  body {
+    font-size: 17px;
+  }
+  .header {
+    grid-template-columns: auto 1fr auto;
+    gap: 12px;
+    padding: 0 14px;
+  }
+  .header nav {
+    gap: 14px;
+  }
+  .header nav a,
+  .brand span,
+  .search kbd {
+    display: none;
+  }
+  .menu {
+    display: block;
+  }
+  .frame {
+    display: block;
+  }
+  .sidebar {
+    display: none;
+    position: fixed;
+    inset: 64px 0 0;
+    z-index: 15;
+    max-height: none;
+    background: var(--page);
+    font-size: 18px;
+  }
+  [data-menu] .sidebar {
+    display: block;
+  }
+  [data-menu] body {
+    overflow: hidden;
+  }
+  main {
+    padding: 26px 18px 80px;
+  }
+  .page-head p {
+    margin-top: 22px;
+    font-size: 20px;
+  }
+  .neighbors b {
+    font-size: 17px;
+  }
+}

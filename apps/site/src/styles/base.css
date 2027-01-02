@@ -1,0 +1,176 @@
+/* Colors, fonts and what every page of the site shares. */
+
+/* Five tones of each color, dark to light: the same as TONES in src/photos/catalog.ts. */
+[data-hue='pink'] {
+  --c0: #5e0035;
+  --c1: #d9127a;
+  --c2: #ff7fbe;
+  --c3: #ffc9e4;
+  --c4: #fff3f9;
+}
+[data-hue='green'] {
+  --c0: #00382a;
+  --c1: #0a8f5a;
+  --c2: #4fcf94;
+  --c3: #b9f0d4;
+  --c4: #f2faf5;
+}
+[data-hue='orange'] {
+  --c0: #5c2300;
+  --c1: #ee6c00;
+  --c2: #ffab4a;
+  --c3: #ffdcab;
+  --c4: #fff7ec;
+  /* White text is hard to read on orange. */
+  --on-c1: #2c1000;
+}
+[data-hue='blue'] {
+  --c0: #001f5c;
+  --c1: #1560ea;
+  --c2: #68a8ff;
+  --c3: #c2dcff;
+  --c4: #f2f7ff;
+}
+[data-hue='violet'] {
+  --c0: #23086f;
+  --c1: #6a3dff;
+  --c2: #a78dff;
+  --c3: #dbd1ff;
+  --c4: #f7f4ff;
+}
+[data-hue='ink'] {
+  --c0: #101114;
+  --c1: #16171c;
+  --c2: #9a9da7;
+  --c3: #e3e4e8;
+  --c4: #ffffff;
+}
+[data-hue]:not([data-hue='orange']) {
+  --on-c1: #fff;
+}
+[data-theme='dark'] [data-hue='ink'] {
+  --c1: #e9eaee;
+  --on-c1: #111;
+}
+
+/* A page takes the color of its topic: pale by day, deep at night. */
+.page {
+  --page: color-mix(in srgb, var(--c3) 34%, #fff);
+  --ink: #111217;
+  --soft: color-mix(in srgb, var(--c0) 74%, #fff);
+  --line: color-mix(in srgb, var(--c0) 15%, var(--page));
+  --wash: rgb(255 255 255 / 0.75);
+  --box: #fff;
+  --accent: color-mix(in srgb, var(--c1) 80%, #000);
+  min-height: 100vh;
+  background: var(--page);
+  color: var(--ink);
+}
+.page[data-hue='ink'] {
+  --page: #fff;
+  --soft: #5b5e69;
+  --line: #e4e5ea;
+  --wash: #f3f4f6;
+  --box: #f4f4f7;
+}
+[data-theme='dark'] .page {
+  --page: color-mix(in srgb, var(--c0) 44%, #08090c);
+  --ink: #eff0f4;
+  --soft: color-mix(in srgb, var(--c3) 74%, var(--page));
+  --line: color-mix(in srgb, var(--c2) 20%, var(--page));
+  --wash: rgb(255 255 255 / 0.08);
+  --box: rgb(0 0 0 / 0.34);
+  --accent: var(--c2);
+}
+[data-theme='dark'] .page[data-hue='ink'] {
+  --page: #101115;
+  --soft: #a5a9b6;
+  --line: #292b33;
+  --wash: #1a1c22;
+  --box: #181a20;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  color-scheme: light;
+  scroll-padding-top: 90px;
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+html[data-theme='dark'] {
+  color-scheme: dark;
+  background: #08090c;
+}
+body {
+  margin: 0;
+  font-family: 'Mona Sans Variable', system-ui, sans-serif;
+  font-size: 17.5px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1,
+h2,
+h3,
+h4,
+p,
+pre,
+ul,
+ol,
+figure,
+table {
+  margin: 0;
+  padding: 0;
+}
+a {
+  color: inherit;
+}
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+canvas,
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+[hidden] {
+  display: none !important;
+}
+code,
+pre,
+kbd {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+}
+pre {
+  overflow-x: auto;
+  white-space: pre;
+  tab-size: 2;
+}
+:focus-visible {
+  outline: 3px solid var(--c1, #d9127a);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+/* Only for screen readers. */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

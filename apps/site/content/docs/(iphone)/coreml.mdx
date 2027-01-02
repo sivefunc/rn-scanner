@@ -1,0 +1,21 @@
+---
+title: CoreML
+description: 'The same model on the GPU, if you turn it on.'
+---
+
+`<DocumentScannerView coreML />`, or `coreML: true` in the options of `useDocumentDetector` and
+`loadDetector`, runs the model with Apple's CoreML, on the GPU when CoreML picks it, instead of on the CPU. It is
+the same model and gives the same corners. **It has not been measured on an iPhone**, so it is off by
+default. On a Mac (M1 Pro, one frame every 100 ms, `tools/benchmark/results/native-mac.json`):
+
+| Default model    | Inference p50 | CPU time per frame | Peak memory | Load   |
+| ---------------- | ------------- | ------------------ | ----------- | ------ |
+| CPU (by default) | 31.0 ms       | 73.5 ms            | 82 MB       | 34 ms  |
+| CoreML           | 11.3 ms       | 7.1 ms             | 128 MB      | 444 ms |
+
+- Use it with the default model. The other packages gain nothing: the two LCNets were slower with
+  CoreML than on the CPU, and CoreML refuses `makeacopy-docquad`.
+- A model CoreML refuses runs on the CPU, with a line in the device's log. The detector's
+  `usesCoreML` says which one it was.
+- The fallback model always runs on the CPU. Android and the web ignore the option.
+- The example app's Self-test tab runs both ways on iOS and shows both timings.

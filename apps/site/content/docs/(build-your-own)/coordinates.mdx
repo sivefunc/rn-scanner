@@ -1,0 +1,33 @@
+---
+title: Coordinates
+description: 'Where the corners are, and how to draw them.'
+---
+
+<Corners />
+
+Drag the corners and watch the page straighten with them.
+
+## Four points, from 0 to 1
+
+```ts
+const [topLeft, topRight, bottomRight, bottomLeft] = result.quad
+
+topLeft.x * frame.width // in pixels of the upright frame
+```
+
+They are always in that order and always relative to the upright image, on iPhone, Android and the web.
+
+## Draw them on your screen
+
+```tsx
+const { state } = useDocumentScanner(detector, {
+  view: { width, height, mode: 'cover' },
+})
+
+state.viewQuad // in pixels of your view, smoothed
+```
+
+Give it the size of your view and it does the conversion. Two things to know:
+
+- The camera needs `orientationSource="interface"`, so the frames come upright.
+- If the preview's shape is not 4:3, pass its size as `view.preview`, or the outline is offset.

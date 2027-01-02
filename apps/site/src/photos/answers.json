@@ -1,0 +1,88 @@
+{
+  "letter": {
+    "says": "glare",
+    "quad": [
+      [0.3397, 0.3085],
+      [0.7462, 0.348],
+      [0.8715, 0.8713],
+      [0.2151, 0.863]
+    ],
+    "brightness": 0.8,
+    "glare": 0.141,
+    "sharpness": 4770,
+    "angle": 23
+  },
+  "punch-card": {
+    "says": "ready",
+    "quad": [
+      [0.1364, 0.2306],
+      [0.8711, 0.223],
+      [0.926, 0.6912],
+      [0.082, 0.6989]
+    ],
+    "brightness": 0.83,
+    "glare": 0.01,
+    "sharpness": 22582,
+    "angle": 10
+  },
+  "cafe": {
+    "says": "no-document",
+    "quad": null,
+    "brightness": 0.41,
+    "glare": 0.005,
+    "sharpness": 4466,
+    "angle": null
+  },
+  "card-angle": {
+    "says": "bad-angle",
+    "quad": [
+      [0.3165, 0.34],
+      [0.6911, 0.3402],
+      [0.9573, 0.7622],
+      [0.0588, 0.7618]
+    ],
+    "brightness": 0.77,
+    "glare": 0.007,
+    "sharpness": 17374,
+    "angle": 41
+  },
+  "card-dark": {
+    "says": "too-dark",
+    "quad": [
+      [0.1368, 0.2307],
+      [0.8707, 0.2302],
+      [0.9256, 0.684],
+      [0.0823, 0.6917]
+    ],
+    "brightness": 0.2,
+    "glare": 0,
+    "sharpness": 1030,
+    "angle": 10
+  },
+  "card-glare": {
+    "says": "glare",
+    "quad": [
+      [0.1293, 0.2306],
+      [0.8714, 0.223],
+      [0.9332, 0.6915],
+      [0.0818, 0.6991]
+    ],
+    "brightness": 0.85,
+    "glare": 0.061,
+    "sharpness": 12286,
+    "angle": 10
+  },
+  "card-blurred": {
+    "says": "blurred",
+    "quad": [
+      [0.1293, 0.2307],
+      [0.8786, 0.223],
+      [0.9334, 0.6915],
+      [0.0818, 0.699]
+    ],
+    "brightness": 0.83,
+    "glare": 0,
+    "sharpness": 26,
+    "angle": 9
+  }
+}

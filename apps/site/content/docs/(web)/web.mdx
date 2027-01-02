@@ -1,0 +1,30 @@
+---
+title: On the web
+description: 'The same API, with a few more files.'
+---
+
+The API is the one of iOS and Android, with these differences:
+
+- `modelPath` is the model's URL, and the detector needs the URLs of its files, passed as `web`
+  (`DetectorOptions`, `useDocumentDetector`, and the `web` prop of `DocumentScannerView`). In an Expo app they
+  come ready, with `wasm`, `onnx` and `txt` in `resolver.assetExts` of `metro.config.js`:
+
+  ```ts
+  import { webFiles } from '@sivefunc/react-native-scanner/expo' // undefined on iOS and Android
+  ```
+
+  Elsewhere, serve the seven files of `WebFiles` and pass their URLs: `wasm/core.wasm` and three
+  `wasm/worker*.js.txt` of this package, and three builds of ONNX Runtime from `onnxruntime-web`, listed in
+  [First download and offline](/docs/web-offline).
+
+- The worker's script is a prebuilt file, one for each build of ONNX Runtime. The detector downloads the one
+  it needs, so none of it is in the app's bundle, and starts it from a `blob:` URL. A Content Security Policy
+  must allow `worker-src blob:`.
+- ONNX Runtime Web uses WebGPU when the browser has it, else WebAssembly, on one thread by default
+  ([Threads on the web](/docs/web-threads)). The detector picks the smallest build that uses what the browser has, and the browser downloads
+  only that one.
+- `useDocumentDetector` returns `frameOutput` as a ref for a `<video>` that plays a camera stream;
+  `DocumentScannerView` opens the camera itself (`getUserMedia`). The camera needs HTTPS or
+  localhost.
+- `detectImage` and replay sources take an `ImageBitmap` or an `<img>`. Captured pages are JPEG
+  object URLs (`blob:`).

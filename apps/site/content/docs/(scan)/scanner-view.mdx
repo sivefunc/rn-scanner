@@ -1,0 +1,60 @@
+---
+title: The scanner view
+description: 'DocumentScannerView and every prop it takes.'
+---
+
+`DocumentScannerView` opens the back camera, draws the page's outline, tells the user what to fix,
+and captures on its own when the page has been held steady. Every capture gives a `Page`: the
+straightened page and the whole photo as JPEG files, and the page's corners in the photo. It
+needs camera permission (VisionCamera's `useCameraPermission`).
+
+```tsx
+import { useAssets } from 'expo-asset'
+import { DocumentScannerView, type Page } from '@sivefunc/react-native-scanner'
+import { webFiles } from '@sivefunc/react-native-scanner/expo' // undefined on iOS and Android
+import manifest from '@sivefunc/react-native-scanner/models/docaligner-fastvit-t8'
+
+const MODEL = require('./assets/models/docaligner-fastvit-t8.onnx')
+
+export function Scan({ onPage }: { onPage: (page: Page) => void }) {
+  const [assets] = useAssets(MODEL)
+  return (
+    <DocumentScannerView
+      style={{ flex: 1 }}
+      manifest={manifest}
+      modelPath={assets?.[0]?.localUri}
+      web={webFiles}
+      onCapture={onPage}
+      onError={(e) => console.warn(e.message)}
+    />
+  )
+}
+```
+
+`modelPath` is the model's file: a path or a `file://` URI, as expo-asset gives it, and a URL on the web. While it is
+still undefined the camera is shown and the detector waits.
+
+Its `ref` (`DocumentScannerViewRef`) has `capture()` for a capture button, `rearm()` and
+`setTorch(on)`. After a page is taken, automatically or with `capture()`, auto-capture is paused
+(`state.autoCapture.state` is `'paused'`) so a page left in view is not taken twice: call
+`rearm()` when the user is ready for the next page, or set `autoCapture.rearmAfterMs` to re-arm by
+itself that long after each capture. An automatic capture that fails is reported through `onError`
+and re-arms by itself. `capture()` works while paused. Without the view, `useDocumentScanner`
+returns `pause()` for a page the app takes itself, and `reset()` to re-arm.
+
+| Prop                                  | Default                                                                              | What it does                                                                                                                                                                                                                   |
+| ------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `manifest`, `modelPath`               | required for the model                                                               | The model's `manifest.json` and the path of its `.onnx` file (on the web, its URL)                                                                                                                                             |
+| `provider`                            | `'model'`                                                                            | `'apple-vision'`: Apple Vision instead of the model, iOS only; see [Apple Vision](/docs/apple-vision)                                                                                                                          |
+| `coreML`                              | `false`                                                                              | iOS only: runs the model with CoreML instead of on the CPU; see [CoreML](/docs/coreml)                                                                                                                                         |
+| `threads`                             | `2`, on the web `1`                                                                  | Threads the model runs on; for more than one on the web see [below](/docs/web-threads)                                                                                                                                         |
+| `source`                              | `'camera'`                                                                           | `{ replay: images }`: still images instead of the camera, no permission (simulator, tests, demos); headless: `useReplaySource`                                                                                                 |
+| `autoCapture`                         | `{ enabled: true, sensitivity: 0.7 }`                                                | Sensitivity 0..1: the page must be held 2000 ms at 0, 600 ms at 1; `rearmAfterMs`: see above                                                                                                                                   |
+| `quality`                             | `'balanced'`                                                                         | `'strict'`, `'permissive'`, or your own limits (`QualityThresholds`); a page is also blurred next to its sharpest view (`minSharpnessShare`)                                                                                   |
+| `refocus`                             | `true`                                                                               | When the camera is asked to focus: `true` before a page is captured (Android: while it is held still; web: as the camera opens, Chrome only) and when it stays blurred; `'blurred'` only then, as `true` on iOS; `false` never |
+| `filter`                              | `'color'`                                                                            | The look of the page: `'color'`, `'gray'`, `'bw'`                                                                                                                                                                              |
+| `capture`                             | `{ redetect: 'around-live', margin: 0.2, photoSize: 'document', webSource: 'auto' }` | How a capture finds the page on the photo; see below                                                                                                                                                                           |
+| `overlay`, `renderOverlay`            | the built-in overlay                                                                 | Colors and guidance texts of the built-in overlay, or a function that draws your own                                                                                                                                           |
+| `onDetection`, `onCapture`, `onError` |                                                                                      | Every scanner state; every auto-captured page; model, camera, torch and capture errors                                                                                                                                         |
+| `isActive`                            | `true`                                                                               | `false` stops the camera, for example while the app shows a page                                                                                                                                                               |
+| `web`                                 |                                                                                      | Web only, required there: the WebAssembly files' URLs                                                                                                                                                                          |

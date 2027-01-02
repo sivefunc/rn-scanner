@@ -1,0 +1,67 @@
+---
+title: Quick start
+description: 'A working scanner in five steps.'
+---
+
+<ScannerView />
+
+## Install it
+
+```sh
+npm install @sivefunc/react-native-scanner
+```
+
+It needs React Native's New Architecture and an app with native code of its own: in Expo, a development build, not Expo Go. [Installation](/docs/installation) lists the other packages it uses.
+
+## Download the model
+
+```sh
+npx @sivefunc/react-native-scanner model
+```
+
+The model is the file that finds the page: 6.7 MB, into `assets/models`. The app carries it, so nothing is downloaded while it runs.
+
+## Let Metro bundle it
+
+Metro has to copy these files as they are, and not read them as code.
+
+```js
+// metro.config.js
+config.resolver.assetExts.push('onnx', 'wasm', 'txt')
+```
+
+## Show the scanner
+
+```tsx
+import { useAssets } from 'expo-asset'
+import { DocumentScannerView, type Page } from '@sivefunc/react-native-scanner'
+import manifest from '@sivefunc/react-native-scanner/models/docaligner-fastvit-t8'
+
+const MODEL = require('./assets/models/docaligner-fastvit-t8.onnx')
+
+export function Scan({ onPage }: { onPage: (page: Page) => void }) {
+  const [assets] = useAssets(MODEL)
+  return (
+    <DocumentScannerView
+      style={{ flex: 1 }}
+      manifest={manifest}
+      modelPath={assets?.[0]?.localUri}
+      onCapture={onPage}
+    />
+  )
+}
+```
+
+Ask for the camera before you show it, with VisionCamera's `useCameraPermission`. On the web it takes one more prop: [On the web](/docs/web).
+
+## Use the page
+
+This is what `onCapture` receives.
+
+```ts
+page.croppedUri // the straightened page, JPEG
+page.originalUri // the whole photo, JPEG
+page.quad // its four corners in the photo
+```
+
+Next: choose [your own words](/docs/guidance), [how long it waits](/docs/auto-capture), or [draw your own screen](/docs/headless).

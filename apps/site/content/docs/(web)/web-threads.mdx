@@ -1,0 +1,31 @@
+---
+title: Threads on the web
+description: 'When more than one helps, and the two headers it needs.'
+---
+
+On iOS and Android the model runs on two threads; in the browser, on one, unless the app sets
+`threads`. More threads change nothing where the browser has WebGPU, which goes first. Without it,
+measure on the phones you care about: on a budget phone with two fast cores and six slow ones a photo took
+either half the time or three times as long, when Chrome put one of the two threads on a slow core
+([measurements](https://github.com/sivefunc/rn-scanner/pull/44)).
+
+The browser allows it only on a cross-origin isolated page, one whose server sends these two headers
+with the HTML:
+
+```
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: credentialless
+```
+
+Without them, or in a browser that does not know them, the model runs on one thread whatever `threads`
+says, with the same corners. `crossOriginIsolated` in the browser's console says which. They change
+how the page treats other sites, so try the whole app with them:
+
+- With `credentialless`, images and scripts of other sites load, but are asked for without cookies.
+  Chrome 96 and Firefox 119 (desktop) know it; Safari and Firefox for Android do not, and stay on one
+  thread.
+- With `require-corp` instead, Safari 16.4, Firefox for Android and Chrome from 87 also use the
+  threads, but every image, script or font of another site is blocked unless that site allows it
+  (CORS or `Cross-Origin-Resource-Policy`).
+- With either, an `<iframe>` of another site is blocked unless that site sends the headers too, and a
+  window the page opens on another site (a login popup, for example) has no `window.opener`.

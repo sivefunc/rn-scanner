@@ -1,0 +1,53 @@
+---
+title: Inside the repository
+description: 'Where everything is, and how to work on it.'
+---
+
+## Layout
+
+```
+packages/react-native-scanner/  the library package
+  src/                   TypeScript: hooks, view, capture, detector wrappers
+  src/logic/             decision layer
+  src/web/               the WebAssembly core's wrapper, the web detector's pipeline and its worker
+  cpp/                   the native module (Nitro HybridObjects, ONNX Runtime session, frame thread)
+  cpp/core/              C++20 core, standard library only (tests use doctest)
+    include/rnscanner/   public headers: types, preprocess, decode, geometry, luma, imageops
+    wasm/                C ABI and the WebAssembly build
+    tools/               parity fixture generator
+  android/, ios/         platform builds (Gradle with CMake; podspec, Apple Vision runner)
+  wasm/                  build output: core.{js,wasm} and the worker script (`*.d.ts` are committed)
+  fixtures/              test photos (CC0) and their annotations
+packages/models/*/       one package per model: manifest and license (the .onnx is a release asset)
+tools/benchmark/         accuracy and speed benchmarks, `model:fetch` and `model:check`
+apps/example/            Expo example app (iOS, Android, Web)
+apps/site/               scanner.joan.engineer: Next.js and Fumadocs, exported to static files
+  content/docs/          the guides (MDX). The API's pages are made from the types when it is built
+tests/consumer/          an app that installs the packed library with npm, as users do
+docs/ADDING-A-MODEL.md   how to add a model package
+docs/superpowers/        design (specs/) and implementation plans (plans/)
+```
+
+## Development
+
+Requirements: [Bun](https://bun.com) 1.5.0, CMake ≥ 3.21, Ninja, a C++20 compiler, and
+[Emscripten](https://emscripten.org) 7.0.5 for the WebAssembly build.
+
+```sh
+bun install
+bun run fmt:check && bun run lint && bun run check && bun run test   # what CI's js job runs
+bun run providers:report --check                                      # docs/PROVIDERS.md matches the results (`test` checks it)
+bun run bench                                                         # accuracy of every model on 1,000 public pictures
+bun run cpp:test                                                      # C++ core, native
+bun run native:test                                                   # native module's portable C++ (+ Apple Vision on macOS)
+bun run wasm:build && bun run wasm:test                               # C++ core as WebAssembly
+(cd packages/models/docaligner-fastvit-t8 && bun run fetch)          # model file, checked by sha256
+bun test packages/react-native-scanner/src/e2e.test.ts                # photo → corners with the model
+bun run model:check packages/models/docaligner-fastvit-t8             # a model package's checks
+bun run web:build                                                     # the web detector's worker, one per build of ONNX Runtime
+(cd packages/models/docaligner-lcnet100 && bun run fetch)             # the second model the next command uses
+bun run web:check [--webgpu] <browser binary>...                      # that worker in real browsers, headless
+bun run pack && bun run consumer                                      # the package for npm, installed in an app of its own
+```
+
+Contributions go through pull requests; read [AGENTS.md](https://github.com/sivefunc/rn-scanner/blob/main/AGENTS.md) first.

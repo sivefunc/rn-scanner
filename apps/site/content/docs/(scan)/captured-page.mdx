@@ -1,0 +1,49 @@
+---
+title: The captured page
+description: 'What you receive, and how to change it.'
+---
+
+<Looks />
+
+A capture takes a photo, finds the page on it again, straightens it and saves both images.
+
+## Choose its look
+
+```tsx
+<DocumentScannerView filter="bw" onCapture={save} />
+```
+
+`'color'` is the default. The library made the three pages of the figure from one photo.
+
+## What you receive
+
+```ts
+page.croppedUri // the straightened page, JPEG
+page.originalUri // the whole photo, JPEG
+page.quad // corners in the photo, from 0 to 1
+page.quadSource // what found them
+page.timings // how long each step took
+```
+
+Every field is in [`Page`](/docs/api/Page).
+
+## How it looks for the page
+
+```tsx
+<DocumentScannerView
+  capture={{
+    redetect: 'around-live',
+    margin: 0.2,
+    photoSize: 'document',
+  }}
+/>
+```
+
+|             | Options                                       | Default         |
+| ----------- | --------------------------------------------- | --------------- |
+| `redetect`  | `'around-live'`, `'whole-photo'`, `'off'`     | `'around-live'` |
+| `margin`    | How much to add around the live outline       | 0.2             |
+| `photoSize` | `'document'` (about 5 MP), `'max'`, or a size | `'document'`    |
+| `webSource` | On the web: `'auto'`, `'photo'`, `'video'`    | `'auto'`        |
+
+A page is small in a large photo, so by default the model looks only around where it just was. If it finds nothing there it tries the whole photo, and then keeps the live outline. `page.quadSource` says which one it was.

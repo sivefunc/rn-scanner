@@ -1,0 +1,4 @@
+{
+  "title": "Scan",
+  "pages": ["scanner-view", "guidance", "auto-capture", "captured-page"]
+}

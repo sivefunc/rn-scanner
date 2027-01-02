@@ -13,6 +13,7 @@ reviews:
     - '!bun.lock'
     - '!skills-lock.json'
     - '!packages/react-native-scanner/nitrogen/generated/**'
+    - '!apps/site/public/**'
   path_instructions:
     - path: 'packages/react-native-scanner/cpp/core/**'
       instructions: |
@@ -74,6 +75,12 @@ reviews:
           upstream preprocessing line it comes from, in the package README or the PR. A passing
           model:check does not prove the channel order.
         - No model file (*.onnx or any other weights) is committed.
+    - path: 'apps/site/**'
+      instructions: |
+        - Exported to static files (`output: 'export'`): nothing may need a server.
+        - A number about a model or a measurement is read from tools/benchmark/results, not written in the site.
+        - A figure with an answer of the library uses src/photos/answers.json, never invented values.
+        - Everything works with the keyboard, with reduced motion and without WebGL2.
     - path: 'apps/example/**'
       instructions: |
         - Example app only: it shows the public API and is never imported by the library.

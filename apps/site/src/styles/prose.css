@@ -1,0 +1,182 @@
+/* The text of a docs page, its code and its tables. */
+
+/* Three columns: the text in the middle one, and a figure across all of them when there is room. */
+.prose {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(760px, 100%) minmax(0, 1fr);
+  margin-top: 46px;
+}
+.prose > * {
+  grid-column: 2;
+  min-width: 0;
+  margin-bottom: 20px;
+}
+.prose > .figure {
+  margin-bottom: 46px;
+}
+@container (min-width: 980px) {
+  .prose > .figure:not(:has(.sheet)) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: min(1100px, 100%);
+  }
+}
+
+.prose h2 {
+  margin: 64px 0 16px;
+  font-size: 38px;
+  font-weight: 780;
+  font-stretch: 80%;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.prose h3 {
+  margin: 40px 0 12px;
+  font-size: 23px;
+  font-weight: 720;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+.prose h4 {
+  margin: 28px 0 10px;
+  font-size: 18px;
+}
+.prose :is(h2, h3, h4) > a {
+  color: inherit;
+  font-weight: inherit;
+  text-decoration: none;
+}
+.prose a {
+  color: var(--accent);
+  font-weight: 550;
+  text-underline-offset: 3px;
+}
+.prose :is(ul, ol) {
+  padding-left: 22px;
+}
+.prose li {
+  margin: 8px 0;
+}
+.prose li::marker {
+  color: var(--accent);
+}
+.prose li > :is(p, ul, .code-block, .table-box) {
+  margin: 8px 0;
+}
+.prose :not(pre) > code {
+  padding: 0.13em 0.38em;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--c1) 15%, transparent);
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+.prose a code {
+  color: inherit;
+}
+
+.code-block {
+  /* The names of the highlighter's theme (src/lib/codeTheme.ts). One color for the words of the language, one for
+     texts, and the rest as text. */
+  --shiki-foreground: var(--ink);
+  --string: #a3355b;
+  --comment: #6f727e;
+  position: relative;
+  border-radius: 14px;
+  background: var(--box);
+}
+[data-theme='dark'] .code-block {
+  --string: #ffb0c8;
+  --comment: #8b8f9b;
+}
+.code-block pre {
+  padding: 20px 24px;
+  font-size: 14.5px;
+  line-height: 1.7;
+}
+.code-block span[style*='keyword'],
+.code-block span[style*='tag'] {
+  color: var(--accent) !important;
+  font-weight: 650;
+}
+.code-block span:is([style*='number'], [style*='constant'], [style*='boolean']) {
+  color: var(--accent) !important;
+}
+.code-block span[style*='string'] {
+  color: var(--string) !important;
+}
+.code-block span[style*='comment'] {
+  color: var(--comment) !important;
+}
+.code-block span[style*='punctuation'] {
+  color: var(--soft) !important;
+}
+.copy {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 4px 12px;
+  border-radius: 14px;
+  background: var(--c3);
+  color: #111;
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.code-block:hover .copy,
+.copy:focus-visible {
+  opacity: 1;
+}
+/* Without a pointer that hovers, the button is always there. */
+@media (hover: none) {
+  .copy {
+    opacity: 1;
+  }
+}
+
+.table-box {
+  overflow-x: auto;
+}
+.table-box table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.table-box th {
+  padding: 8px 18px 8px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--soft);
+  font-size: 14.5px;
+  font-weight: 650;
+  text-align: left;
+  white-space: nowrap;
+}
+.table-box td {
+  padding: 12px 18px 12px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.table-box :is(th, td):last-child {
+  padding-right: 0;
+}
+.table-box td:first-child {
+  font-weight: 600;
+}
+.prose .table-box td:first-child code {
+  white-space: nowrap;
+}
+
+@media (max-width: 860px) {
+  .prose {
+    margin-top: 30px;
+  }
+  .prose h2 {
+    margin-top: 48px;
+    font-size: 31px;
+  }
+  .code-block pre {
+    padding: 16px;
+    font-size: 13px;
+  }
+}
