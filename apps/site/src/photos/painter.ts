@@ -121,8 +121,9 @@ export class Painter {
   readonly #photos = new Map<string, Promise<void> | { texture: WebGLTexture; size: Size }>()
   readonly #letters = new WeakMap<HTMLCanvasElement, WebGLTexture>()
 
-  /** Throws without WebGL2. */
-  constructor() {
+  /** Throws without WebGL2. `onLost` is called if the browser takes the context away: then it has to be a new one. */
+  constructor(onLost: () => void) {
+    this.#canvas.addEventListener('webglcontextlost', onLost, { once: true })
     const gl = this.#canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })
     if (!gl) throw new Error('this browser has no WebGL2')
     this.#gl = gl

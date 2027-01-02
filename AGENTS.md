@@ -113,7 +113,8 @@ writes `out/` and fails on a link that goes nowhere. Both first make the API's p
 - The photos are listed with source and license in `public/photos/README.md`: CC0 or public domain, and never a person, a
   name or somebody's document.
 - All pictures are drawn by one WebGL2 context (`src/photos/painter.ts`), because a browser allows few. A new picture uses
-  `useScene`, not a context of its own.
+  `useScene`, not a context of its own. Only the home page's desk (`src/home/desk.ts`) has another, which it gives back. A
+  browser can take a context away, as a phone's does in the background: both start again when that happens.
 - The script that sets the theme is the first thing in the body. In a `<head>` written in the layout, React sometimes
   failed to take the page over and drew it again without the theme (error 418, React 19.3, only under load).
 - Look at a change in Chrome, Firefox and Safari: Firefox rounds the width of each letter in a canvas, and the titles came

@@ -16,7 +16,8 @@ let painter: Painter | null | undefined
 function shared() {
   if (painter === undefined) {
     try {
-      painter = new Painter()
+      // On a phone it happens with the page in the background: the next frame starts again.
+      painter = new Painter(() => (painter = undefined))
     } catch {
       painter = null
     }
@@ -59,12 +60,12 @@ export function useScene(
   const onFrame = useEffectEvent(draw)
   useEffect(() => {
     const canvas = ref.current
-    const brush = shared()
-    if (!canvas || !brush) return
+    if (!canvas || !shared()) return
     const stopped = wantsStill()
-    pictures.set(canvas, (time, passed) =>
-      onFrame(brush, canvas, stopped ? still : time, stopped ? 0 : passed),
-    )
+    pictures.set(canvas, (time, passed) => {
+      const brush = shared()
+      if (brush) onFrame(brush, canvas, stopped ? still : time, stopped ? 0 : passed)
+    })
     if (!running) {
       running = true
       requestAnimationFrame(loop)
