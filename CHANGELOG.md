@@ -14,7 +14,7 @@ On npm since 0.2.0, as `rn-scanner` until 0.2.1.
 ### Added
 
 - **A site, [scanner.joan.engineer](https://scanner.joan.engineer):** the documentation, with a page for every function and type, and the benchmarks
-  of every model. Each page is also Markdown for agents, at its address plus `.md`.
+  of every model. Each page of the documentation is also Markdown for agents, at its address plus `.md`.
 
 ### Changed
 
