@@ -11,7 +11,7 @@ import { metadataOf } from '@/lib/pages'
 import { markdownUrl, source } from '@/lib/source'
 import { hueOf, neighborsOf, photosOf, TOPICS } from '@/lib/topics'
 
-const REPOSITORY = 'https://github.com/sivefunc/rn-scanner/blob/main'
+const REPOSITORY = 'https://github.com/sivefunc/react-native-scanner/blob/main'
 /** Pages made from a file of the repository when the site is built, and that file. */
 const MADE_FROM: Record<string, string> = {
   '/docs/changelog': 'CHANGELOG.md',

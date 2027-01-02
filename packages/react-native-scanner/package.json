@@ -1,15 +1,15 @@
 {
   "name": "@sivefunc/react-native-scanner",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Document scanner for React Native and the web, with an on-device corner model.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sivefunc/rn-scanner.git",
+    "url": "git+https://github.com/sivefunc/react-native-scanner.git",
     "directory": "packages/react-native-scanner"
   },
   "homepage": "https://scanner.joan.engineer",
-  "bugs": "https://github.com/sivefunc/rn-scanner/issues",
+  "bugs": "https://github.com/sivefunc/react-native-scanner/issues",
   "keywords": [
     "react-native",
     "expo",

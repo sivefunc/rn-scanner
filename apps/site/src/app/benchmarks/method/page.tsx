@@ -60,7 +60,7 @@ const PICTURES = [
   },
   {
     name: 'Synthetic',
-    url: 'https://github.com/sivefunc/rn-scanner/tree/main/tools/benchmark',
+    url: 'https://github.com/sivefunc/react-native-scanner/tree/main/tools/benchmark',
     count: 250,
     what: 'Scenes drawn by a program of this repository, 50 of them with no page',
     license: 'MIT',
@@ -92,7 +92,7 @@ export default function Method() {
           title: 'Run it yourself',
           says: 'It downloads only the pictures it needs, checks each one by its sha256, and writes the same files these pages read.',
           body: (
-            <Code lang="sh">{`git clone https://github.com/sivefunc/rn-scanner
+            <Code lang="sh">{`git clone https://github.com/sivefunc/react-native-scanner
 bun install && bun run wasm:build
 
 # one model, or all of them

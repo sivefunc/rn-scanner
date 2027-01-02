@@ -34,7 +34,7 @@ export function HomeHeader() {
         <Link href="/benchmarks">Benchmarks</Link>
         <Link href="/docs">Docs</Link>
       </nav>
-      <a className="github" href="https://github.com/sivefunc/rn-scanner">
+      <a className="github" href="https://github.com/sivefunc/react-native-scanner">
         GitHub
       </a>
     </header>

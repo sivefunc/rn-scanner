@@ -55,7 +55,8 @@ changing it.
 - A release: bump the version in `packages/react-native-scanner/package.json` and
   `packages/react-native-scanner/cpp/core/include/rnscanner/version.hpp` (the same number), turn `CHANGELOG.md`'s
   Unreleased section into its own, run the 30-minute soak on a budget Android phone
-  (`tools/benchmark/README.md`, "Device speed and memory") with the release's code, merge, then tag
+  (`tools/benchmark/README.md`, "Device speed and memory") with the release's code (a release that changes only names or
+  docs since the last run may skip it, and its changelog says so), merge, then tag
   `v<version>` on `main`. The tag runs every CI job; when all pass, `release` publishes to npm and creates
   the GitHub release. A candidate (`0.2.0-rc.1`) goes the same way without the soak, as npm's `next`, and
   its notes are the Unreleased section.
@@ -106,8 +107,11 @@ them on the PR. Its `js`, `cpp` and `wasm` jobs run `fmt:check` and the rows bel
 writes `out/` and fails on a link that goes nowhere. Both first make the API's pages from the library's types.
 
 - Every exported function and type needs a doc comment: without one the site does not build.
-- `bun run deploy` builds it and publishes it to scanner.joan.engineer (Cloudflare, `wrangler.jsonc`). Only the maintainer
-  decides when. `bunx wrangler dev` serves `out/` as Cloudflare does, with its addresses and headers.
+- A push to `main` publishes it at scanner.joan.engineer: Cloudflare Workers Builds is connected to this repository, and
+  the commit's check is `Workers Builds: react-native-scanner`. Never deploy by hand. `bun run deploy:check` builds the
+  site and rehearses the deploy; `bunx wrangler dev` serves `out/` as Cloudflare does, with its addresses and headers.
+- The connection's settings: root directory `apps/site`, build command `bun install --frozen-lockfile && bun run build`,
+  deploy command `npx wrangler@4.177.0 deploy`, variables `SKIP_DEPENDENCY_INSTALL=1` and `BUN_VERSION=1.5.0`.
 - A page is listed once in `src/lib/pages.ts`, which gives its entry in `sitemap.xml` and its social image; one that is not
   there stops the build.
 - The figures show the library's real answers for the photos in `public/photos`. After a change of the default model, of

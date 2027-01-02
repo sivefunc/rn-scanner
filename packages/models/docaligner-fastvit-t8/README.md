@@ -17,7 +17,7 @@ constants of its own.
 ## The model file
 
 The `.onnx` file is not in git. It is published as an asset of the GitHub release
-[`models-docaligner-fastvit-t8-v2`](https://github.com/sivefunc/rn-scanner/releases/tag/models-docaligner-fastvit-t8-v2)
+[`models-docaligner-fastvit-t8-v2`](https://github.com/sivefunc/react-native-scanner/releases/tag/models-docaligner-fastvit-t8-v2)
 (the manifest's `url`) and downloaded by
 
 ```sh
@@ -33,7 +33,7 @@ repository's shared one, `tools/benchmark/src/fetch.ts`.
 The same weights as version 1.0.0 (DocAligner's file as published, 13.2 MB), not retrained, in half
 the space and in a form CoreML can run whole. The script, what it changes and the accuracy before
 and after are in the react-native-scanner repository:
-[packages/models/docaligner-fastvit-t8/scripts/optimize](https://github.com/sivefunc/rn-scanner/blob/main/packages/models/docaligner-fastvit-t8/scripts/optimize/README.md).
+[packages/models/docaligner-fastvit-t8/scripts/optimize](https://github.com/sivefunc/react-native-scanner/blob/main/packages/models/docaligner-fastvit-t8/scripts/optimize/README.md).
 
 ## Licenses
 
