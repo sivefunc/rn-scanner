@@ -349,7 +349,7 @@ view, except in the last one: a small printed card in view, which the model take
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `SM-A075M-docaligner-fastvit-t8.json`              | 120 s, 2026-12-14: version 2.0.0 of the model file, ONNX Runtime's threads sleep between operators |
 | `SM-A075M-docaligner-fastvit-t8-before-2.0.0.json` | 120 s, the same hour: the app as of 2026-12-02, version 1.0.0 of the model file, threads spinning  |
-| `SM-A075M-docaligner-fastvit-t8-soak30.json`       | 30 minutes, 2026-12-14, version 2.0.0, threads sleeping: no crash, same PID                        |
+| `SM-A075M-docaligner-fastvit-t8-soak30.json`       | 30 minutes, 2027-01-02, the code of 0.2.1: no crash, same PID                                      |
 | `SM-A075M-docaligner-fastvit-t8-page-soak30.json`  | 30 minutes, 2027-01-01, the code of 0.2.0, a printed card in view all the time: no crash, same PID |
 
 - The two 120 s runs differ in CPU time, not reliably in speed: in three runs of each, taking turns,
@@ -358,9 +358,8 @@ view, except in the last one: a small printed card in view, which the model take
 - Detections per second stay at 5 in both. The camera seems to have given about 10 frames a second
   (the lighter models also stop at 10), probably for the dark scene, and a detection that takes over
   100 ms then misses every second frame.
-- The soak ended with the phone at 40.6 °C and the detection rate it began with. Memory rose by
-  about 7 MB between its third and its last minutes, in a sawtooth, as in the soak of version 1.0.0
-  (2026-12-02, in the git history).
+- The soak ended with the phone at 40.4 °C. Memory rose by about 6 MB between its fourth and its last
+  minute, to 192 MB, as in the ones of 2026-12-02 and 2026-12-14 (in the git history).
 - The soak with a card in view found it in every detection of its first two minutes, 6.6 times a second. The phone
   went from 34.5 to 43.2 °C and its battery from 54 to 45 %. Memory rose evenly by about 16 MB between its
   fourth and its last minute, to 211 MB. In two earlier ones (in the git history) it rose by about 19 MB, to
