@@ -1,7 +1,7 @@
 // The model packages the example depends on, for the screens that switch models (Live, Replay).
 
 import { useEffect, useState } from 'react'
-import type { ModelManifest } from 'rn-scanner'
+import type { ModelManifest } from '@sivefunc/react-native-scanner'
 import { assetPath } from './assets'
 
 /** A model package: its manifest and its bundled `.onnx` (an asset module). */
@@ -16,20 +16,20 @@ export interface ModelChoice {
  */
 export const MODELS: readonly ModelChoice[] = [
   {
-    manifest: require('rn-scanner-model-docaligner-fastvit-t8/manifest.json'),
-    model: require('rn-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp16_weights.onnx'),
+    manifest: require('react-native-scanner-model-docaligner-fastvit-t8/manifest.json'),
+    model: require('react-native-scanner-model-docaligner-fastvit-t8/fastvit_t8_h_e_bifpn_256_fp16_weights.onnx'),
   },
   {
-    manifest: require('rn-scanner-model-docaligner-lcnet050/manifest.json'),
-    model: require('rn-scanner-model-docaligner-lcnet050/lcnet050_p_multi_decoder_l3_d64_256_fp32.onnx'),
+    manifest: require('react-native-scanner-model-docaligner-lcnet050/manifest.json'),
+    model: require('react-native-scanner-model-docaligner-lcnet050/lcnet050_p_multi_decoder_l3_d64_256_fp32.onnx'),
   },
   {
-    manifest: require('rn-scanner-model-docaligner-lcnet100/manifest.json'),
-    model: require('rn-scanner-model-docaligner-lcnet100/lcnet100_h_e_bifpn_256_fp32.onnx'),
+    manifest: require('react-native-scanner-model-docaligner-lcnet100/manifest.json'),
+    model: require('react-native-scanner-model-docaligner-lcnet100/lcnet100_h_e_bifpn_256_fp32.onnx'),
   },
   {
-    manifest: require('rn-scanner-model-makeacopy-docquad/manifest.json'),
-    model: require('rn-scanner-model-makeacopy-docquad/docquadnet256.onnx'),
+    manifest: require('react-native-scanner-model-makeacopy-docquad/manifest.json'),
+    model: require('react-native-scanner-model-makeacopy-docquad/docquadnet256.onnx'),
   },
 ]
 

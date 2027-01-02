@@ -11,14 +11,14 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-const app = process.argv[2] ?? (await mkdtemp(join(tmpdir(), 'rn-scanner-consumer-')))
+const app = process.argv[2] ?? (await mkdtemp(join(tmpdir(), 'react-native-scanner-consumer-')))
 
 await cp(join(root, 'tests/consumer'), app, { recursive: true })
 const [packed, ...others] = (await readdir(join(root, 'dist'))).filter((n) => n.endsWith('.tgz'))
 if (!packed || others.length > 0) throw new Error('dist/ has not the one package: bun run pack')
 await Bun.$`npm install --no-audit --no-fund ${join(root, 'dist', packed)}`.cwd(app)
 // The README's second command: the default model, from its link.
-await Bun.$`npx rn-scanner model`.cwd(app)
+await Bun.$`npx @sivefunc/react-native-scanner model`.cwd(app)
 await Bun.$`npx tsc --noEmit`.cwd(app)
 await Bun.$`npx expo export --platform web --output-dir web-build`.cwd(app)
 

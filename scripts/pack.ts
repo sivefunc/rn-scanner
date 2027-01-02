@@ -1,4 +1,4 @@
-// Packs what goes to npm into `dist/rn-scanner-<version>.tgz`. Run: bun run pack
+// Packs what goes to npm into `dist/sivefunc-react-native-scanner-<version>.tgz`. Run: bun run pack
 //
 // `npm pack` leaves out a file it does not find and says nothing, and half of what an app needs is built
 // (WebAssembly, the worker's scripts, the compiled code). So the contents of the package are checked here.
@@ -13,7 +13,7 @@ const dist = join(root, 'dist')
 
 /** Files an app would miss, one for each part of the package. */
 const NEEDS = [
-  'bin/rn-scanner.js',
+  'bin/react-native-scanner.js',
   'lib/index.js',
   'lib/detector.web.js',
   'lib/webEntry.js',
@@ -44,12 +44,12 @@ const NEEDS = [
 const UNWANTED = /\.test\.|(^|\/)(tests|tools|fixtures|scripts)\/|e2e\.expected|core_tests|\.onnx$/
 
 const text = (path: string) => Bun.file(join(root, path)).text()
-if ((await text('packages/rn-scanner/LICENSE')) !== (await text('LICENSE'))) {
-  throw new Error('packages/rn-scanner/LICENSE is not the LICENSE of the repository')
+if ((await text('packages/react-native-scanner/LICENSE')) !== (await text('LICENSE'))) {
+  throw new Error('packages/react-native-scanner/LICENSE is not the LICENSE of the repository')
 }
 
-const { version } = JSON.parse(await text('packages/rn-scanner/package.json'))
-const header = 'packages/rn-scanner/cpp/core/include/rnscanner/version.hpp'
+const { version } = JSON.parse(await text('packages/react-native-scanner/package.json'))
+const header = 'packages/react-native-scanner/cpp/core/include/rnscanner/version.hpp'
 if (!(await text(header)).includes(`"${version}"`)) {
   throw new Error(`${header} does not say ${version}`)
 }
@@ -58,7 +58,7 @@ await rm(dist, { recursive: true, force: true })
 await mkdir(dist)
 await Bun.$`bun run lib:build && bun run web:build`.cwd(root)
 const packed = await Bun.$`npm pack --json --pack-destination ${dist}`
-  .cwd(join(root, 'packages/rn-scanner'))
+  .cwd(join(root, 'packages/react-native-scanner'))
   .text()
 // npm 11 gives a list, npm 12 an object by package name.
 const [info] = Object.values(JSON.parse(packed)) as [

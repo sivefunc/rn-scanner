@@ -5,11 +5,11 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import jpeg from 'jpeg-js'
-import { detectorModel } from 'rn-scanner/src/detectorModel'
-import type { ModelManifest } from 'rn-scanner/src/manifest'
-import type { Quad } from 'rn-scanner/src/types'
-import { createEngine } from 'rn-scanner/src/web/engine'
-import { loadCore } from 'rn-scanner/src/web/loadCore'
+import { detectorModel } from '@sivefunc/react-native-scanner/src/detectorModel'
+import type { ModelManifest } from '@sivefunc/react-native-scanner/src/manifest'
+import type { Quad } from '@sivefunc/react-native-scanner/src/types'
+import { createEngine } from '@sivefunc/react-native-scanner/src/web/engine'
+import { loadCore } from '@sivefunc/react-native-scanner/src/web/loadCore'
 import type { Pixels } from './pipeline'
 
 /** A page counts as readable when at most this share of its letters is wrong. */
@@ -56,7 +56,7 @@ export interface Reader {
 /** A reader on the library's own warp. `manifest` is any valid one: no model is run. */
 export async function createReader(manifest: ModelManifest): Promise<Reader> {
   const engine = createEngine(await loadCore(), detectorModel(manifest), async () => ({}))
-  const dir = mkdtempSync(join(tmpdir(), 'rn-scanner-reading-'))
+  const dir = mkdtempSync(join(tmpdir(), 'react-native-scanner-reading-'))
   const file = join(dir, 'page.jpg')
   return {
     read(image, quad) {

@@ -9,7 +9,7 @@ person or personal data.
 | `page-rotated.png`     | The same script: the page rotated                                                            | MIT                                             |
 | `page-tilted.png`      | The same script: the page seen with perspective                                              | MIT                                             |
 | `page-small.png`       | The same script: a smaller page, rotated                                                     | MIT                                             |
-| `notebook-on-desk.jpg` | Not copied here: the app loads `packages/rn-scanner/fixtures/notebook-on-desk.jpg`           | CC0 1.0, see the fixtures README for the source |
+| `notebook-on-desk.jpg` | Not copied here: the app loads `packages/react-native-scanner/fixtures/notebook-on-desk.jpg` | CC0 1.0, see the fixtures README for the source |
 
 The synthetic frames are 768x1024 PNGs (the size and aspect of the camera frames) of an A4-shaped
 page with a made-up layout (bars for a title, a picture and lines of text, no readable text) over

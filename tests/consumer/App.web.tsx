@@ -1,8 +1,8 @@
 // The README's own camera screen for the web.
 import { Asset } from 'expo-asset'
 import { useCallback, useEffect, useState } from 'react'
-import { webFiles } from 'rn-scanner/expo'
-import manifest from 'rn-scanner/models/docaligner-fastvit-t8'
+import { webFiles } from '@sivefunc/react-native-scanner/expo'
+import manifest from '@sivefunc/react-native-scanner/models/docaligner-fastvit-t8'
 import {
   focusAgain,
   type Guidance,
@@ -11,7 +11,7 @@ import {
   useDocumentDetector,
   useDocumentScanner,
   useRefocus,
-} from 'rn-scanner/web'
+} from '@sivefunc/react-native-scanner/web'
 
 const MODEL = Asset.fromModule(require('./assets/models/docaligner-fastvit-t8.onnx')).uri
 

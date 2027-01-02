@@ -1,13 +1,13 @@
 {
-  "name": "rn-scanner-benchmark",
+  "name": "react-native-scanner-benchmark",
   "version": "0.0.0",
   "private": true,
-  "description": "Accuracy benchmark of rn-scanner's detector providers on five public photo sets and a synthetic set.",
+  "description": "Accuracy benchmark of react-native-scanner's detector providers on five public photo sets and a synthetic set.",
   "license": "MIT",
   "type": "module",
   "devDependencies": {
     "jpeg-js": "0.4.4",
     "onnxruntime-web": "1.31.1",
-    "rn-scanner": "workspace:*"
+    "@sivefunc/react-native-scanner": "workspace:*"
   }
 }

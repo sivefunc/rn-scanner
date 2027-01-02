@@ -2,7 +2,7 @@
 
 import { Asset } from 'expo-asset'
 import { useCallback, useEffect, useState } from 'react'
-import type { WebImage } from 'rn-scanner'
+import type { WebImage } from '@sivefunc/react-native-scanner'
 
 /** A still image `detectImage` takes on this platform. */
 export type StillImage = WebImage

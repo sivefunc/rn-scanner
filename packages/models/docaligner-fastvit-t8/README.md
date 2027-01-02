@@ -1,6 +1,6 @@
-# rn-scanner-model-docaligner-fastvit-t8
+# react-native-scanner-model-docaligner-fastvit-t8
 
-The DocAligner FastViT-T8 document corner model for rn-scanner: an ONNX file (6.7 MB) and its
+The DocAligner FastViT-T8 document corner model for react-native-scanner: an ONNX file (6.7 MB) and its
 manifest.
 
 |                   |                                                                                                                                                        |
@@ -11,7 +11,7 @@ manifest.
 | Output            | `heatmap`, 1x4x128x128, one sigmoid heatmap per corner (TL, TR, BR, BL)                                                                                |
 | Decoder threshold | 0.15                                                                                                                                                   |
 
-All of this is in `manifest.json`; rn-scanner reads it from there and has no model-specific
+All of this is in `manifest.json`; react-native-scanner reads it from there and has no model-specific
 constants of its own.
 
 ## The model file
@@ -32,11 +32,11 @@ repository's shared one, `tools/benchmark/src/fetch.ts`.
 
 The same weights as version 1.0.0 (DocAligner's file as published, 13.2 MB), not retrained, in half
 the space and in a form CoreML can run whole. The script, what it changes and the accuracy before
-and after are in the rn-scanner repository:
+and after are in the react-native-scanner repository:
 [packages/models/docaligner-fastvit-t8/scripts/optimize](https://github.com/sivefunc/rn-scanner/blob/main/packages/models/docaligner-fastvit-t8/scripts/optimize/README.md).
 
 ## Licenses
 
 The weights are Apache-2.0 (`LICENSE`, `NOTICE`). The training data named in `manifest.json` is
 listed as published by the DocAligner authors and is not covered by the weights license. The
-manifest, this README and `package.json` are part of rn-scanner (MIT).
+manifest, this README and `package.json` are part of react-native-scanner (MIT).

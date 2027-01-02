@@ -1,6 +1,6 @@
-# rn-scanner-model-docaligner-lcnet050
+# react-native-scanner-model-docaligner-lcnet050
 
-DocAligner's point-regression model PReg-LC050-XAtt (an LCNet050 backbone) for rn-scanner: an ONNX
+DocAligner's point-regression model PReg-LC050-XAtt (an LCNet050 backbone) for react-native-scanner: an ONNX
 file (4.9 MB) and its manifest. It outputs the four corners directly (output kind `coords`). An
 optional provider: the default stays [DocAligner FastViT-T8](../docaligner-fastvit-t8).
 
@@ -16,7 +16,7 @@ model on the same backbone, which its authors list separately, with a SmartDoc 2
 | Output          | `points`, 1x8: x, y of TL, TR, BR, BL, normalized to the input; `has_obj`, 1x1, 0..1                        |
 | Found when      | `has_obj` at least 0.5 and the four corners inside the input and a valid quad                               |
 
-All of this is in `manifest.json`; rn-scanner reads it from there and has no model-specific
+All of this is in `manifest.json`; react-native-scanner reads it from there and has no model-specific
 constants of its own.
 
 ## Where each value comes from
@@ -30,7 +30,7 @@ constants of its own.
   height) and `has_obj`, and keeps the corners only when `has_obj > 0.5`. In the ONNX graph,
   `has_obj` is the output of a `Sigmoid` node, so it is already a probability (0..1) and the
   threshold applies to it as is. `points` comes from a linear layer with no activation, so a corner
-  may fall outside 0..1; rn-scanner then reports no page.
+  may fall outside 0..1; react-native-scanner then reports no page.
 - **Corner order.** Not stated upstream. Read by running the model on the synthetic set of
   `tools/benchmark` (seed 7, and the easy pages of `model:check`): the first corner is the one at
   the image's top left and the others follow clockwise, also for pages turned upside down in the
@@ -43,7 +43,7 @@ at 0.22 GFLOPs, against 0.9906 at 1.7 GFLOPs for FastViT-T8 (their numbers, from
 [docsaid.org/en/docs/docaligner/benchmark](https://docsaid.org/en/docs/docaligner/benchmark),
 where the model is named PReg-LC050-XAtt). DocAligner lists SmartDoc 2015 in its training data.
 
-rn-scanner's own measurement, with `bun run bench` (see `tools/benchmark/README.md`), is in
+react-native-scanner's own measurement, with `bun run bench` (see `tools/benchmark/README.md`), is in
 `tools/benchmark/results/docaligner-lcnet050-smartdoc15-ch1.json` (every 10th frame, `--every 10`) and
 `tools/benchmark/results/docaligner-lcnet050-synthetic.json`.
 
@@ -64,4 +64,4 @@ which checks the SHA-256 in `manifest.json` and does nothing when the file is al
 
 The weights are Apache-2.0 (`LICENSE`, `NOTICE`). The training data named in `manifest.json` is
 listed as published by the DocAligner authors and is not covered by the weights license. The
-manifest, this README and `package.json` are part of rn-scanner (MIT).
+manifest, this README and `package.json` are part of react-native-scanner (MIT).

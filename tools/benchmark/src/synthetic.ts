@@ -9,7 +9,7 @@
 // camera: blur, exposure, sensor noise and a JPEG round trip.
 
 import jpeg from 'jpeg-js'
-import type { Pixels } from 'rn-scanner/src/web/engine'
+import type { Pixels } from '@sivefunc/react-native-scanner/src/web/engine'
 import type { Quad4 } from './metrics'
 import { type PageKind, pageTexture, type Texture } from './paper'
 import {

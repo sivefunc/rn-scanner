@@ -1,8 +1,8 @@
 {
-  "name": "rn-scanner-model-docaligner-lcnet100",
+  "name": "react-native-scanner-model-docaligner-lcnet100",
   "version": "1.0.0",
   "private": true,
-  "description": "DocAligner LCNet-100 document corner model (ONNX) and its manifest, for rn-scanner.",
+  "description": "DocAligner LCNet-100 document corner model (ONNX) and its manifest, for react-native-scanner.",
   "license": "(MIT AND Apache-2.0)",
   "type": "module",
   "files": [

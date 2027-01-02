@@ -1,4 +1,4 @@
-rn-scanner-model-docaligner-lcnet050
+react-native-scanner-model-docaligner-lcnet050
 
 This package redistributes the model file lcnet050_p_multi_decoder_l3_d64_256_fp32.onnx from
 DocAligner by DocsaidLab (https://github.com/DocsaidLab/DocAligner), licensed under the Apache
@@ -12,5 +12,5 @@ from the download link in docaligner/point_reg/infer.py of the DocAligner reposi
 The training datasets listed in manifest.json (trainingData) are named as published by the
 DocAligner authors. Their own terms are not covered by the license of the weights.
 
-manifest.json, README.md and package.json are part of rn-scanner and licensed under the MIT License
-(see the LICENSE file at the root of the rn-scanner repository).
+manifest.json, README.md and package.json are part of react-native-scanner and licensed under the MIT License
+(see the LICENSE file at the root of the react-native-scanner repository).

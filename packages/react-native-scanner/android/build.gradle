@@ -1,0 +1,150 @@
+// Android library of react-native-scanner: libRnScanner.so (Nitro module + C++ core) and its package class.
+// Follows the Nitro module template (react-native-nitro-modules 0.37.2).
+
+def reactNativeArchitectures() {
+  def value = rootProject.getProperties().get("reactNativeArchitectures")
+  return value ? value.split(",") : ["armeabi-v7a", "x86", "x86_64", "arm64-v8a"]
+}
+
+apply plugin: "com.android.library"
+apply plugin: "org.jetbrains.kotlin.android"
+apply from: "../nitrogen/generated/android/RnScanner+autolinking.gradle"
+
+// The app's root `ext` wins; android/gradle.properties holds the fallback.
+def getExtOrDefault(name) {
+  return rootProject.ext.has(name) ? rootProject.ext.get(name) : project.properties["RnScanner_" + name]
+}
+
+def getExtOrIntegerDefault(name) {
+  return getExtOrDefault(name).toInteger()
+}
+
+// ONNX Runtime for Android, pinned by version and by the sha256 of its AAR (Maven Central): a
+// different file fails the build instead of being used. Keep the version equal to onnxruntime-web
+// and to the iOS package (see AGENTS.md).
+def ortVersion = "1.31.1"
+def ortAarSha256 = "d4d50660300ed2c4f38ffdfd5ab5bfa3a22f995f282dda24f42ea3ea55467b49"
+def ortDir = layout.buildDirectory.dir("onnxruntime").get().asFile
+
+// ONNX Runtime's telemetry, off unless the app sets `RnScanner_enableOrtTelemetry=true` in its
+// gradle.properties (or `-P` on the command line). It is a build-time switch, so an app's choice
+// cannot change at run time. Read with findProperty: the app's root gradle.properties and `ext`
+// are visible from this project. Its value reaches the C++ code as RNSCANNER_ORT_TELEMETRY
+// (CMakeLists.txt, OrtSession.cpp) and picks the manifest below. iOS: the Podfile's
+// `$RnScannerEnableOrtTelemetry` (RnScanner.podspec). Pattern of react-native-vision-camera 4's
+// `VisionCamera_enableFrameProcessors`.
+def enableOrtTelemetry =
+  Boolean.parseBoolean("${project.findProperty("RnScanner_enableOrtTelemetry") ?: false}")
+if (enableOrtTelemetry) {
+  logger.warn("[react-native-scanner] RnScanner_enableOrtTelemetry is true: " +
+    "ONNX Runtime's telemetry is left on.")
+}
+
+configurations {
+  // The AAR file itself, unpacked by `extractOrt` for CMake.
+  onnxruntimeAar
+}
+
+android {
+  namespace "com.margelo.nitro.rnscanner"
+
+  ndkVersion getExtOrDefault("ndkVersion")
+  compileSdkVersion getExtOrIntegerDefault("compileSdkVersion")
+
+  defaultConfig {
+    minSdkVersion getExtOrIntegerDefault("minSdkVersion")
+
+    externalNativeBuild {
+      cmake {
+        cppFlags "-frtti -fexceptions -Wall -Wextra"
+        // c++_shared: one C++ runtime shared with React Native and NitroModules.
+        // Flexible page sizes: 16 KB aligned ELF segments, required by Android 15+ devices with
+        // 16 KB pages (https://developer.android.com/guide/practices/page-sizes).
+        arguments "-DANDROID_STL=c++_shared", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
+          "-DRNSCANNER_ORT_DIR=${ortDir}",
+          "-DRNSCANNER_ORT_TELEMETRY=${enableOrtTelemetry ? "ON" : "OFF"}"
+        abiFilters(*reactNativeArchitectures())
+      }
+    }
+  }
+
+  externalNativeBuild {
+    cmake {
+      path "CMakeLists.txt"
+    }
+  }
+
+  // Shared libraries of React Native, NitroModules and ONNX Runtime: the app packages one copy of
+  // each, from their own dependencies.
+  packagingOptions {
+    excludes = [
+      "META-INF",
+      "META-INF/**",
+      "**/libc++_shared.so",
+      "**/libonnxruntime.so",
+      "**/libNitroModules.so",
+      "**/libfbjni.so",
+      "**/libjsi.so",
+      "**/libreactnative.so"
+    ]
+  }
+
+  sourceSets {
+    main {
+      // The main manifest removes ONNX Runtime's telemetry provider; with telemetry on, a manifest
+      // without that marker keeps the AAR's provider as it is.
+      if (enableOrtTelemetry) {
+        manifest.srcFile "src/ortTelemetry/AndroidManifest.xml"
+      }
+    }
+  }
+
+  buildFeatures {
+    // Consumes the fbjni, ReactAndroid and NitroModules prefabs.
+    prefab true
+  }
+}
+
+dependencies {
+  //noinspection GradleDynamicVersion
+  implementation "com.facebook.react:react-native:+"
+  implementation project(":react-native-nitro-modules")
+  implementation project(":react-native-nitro-image")
+  implementation project(":react-native-vision-camera")
+  // Packages libonnxruntime.so into the app. Strictly this version: the library that ships is the
+  // one whose AAR was hash-checked and compiled against (extractOrt). Another dependency of the app
+  // that asks for a different version (onnxruntime-react-native, for instance) makes Gradle fail
+  // the resolution instead of silently replacing it; with the same version there is one copy.
+  implementation("com.microsoft.onnxruntime:onnxruntime-android") {
+    version { strictly ortVersion }
+  }
+  onnxruntimeAar "com.microsoft.onnxruntime:onnxruntime-android:${ortVersion}@aar"
+}
+
+// Checks the AAR's sha256, then extracts its C/C++ headers and libonnxruntime.so per ABI into
+// build/onnxruntime for CMake (RNSCANNER_ORT_DIR). The AAR has no prefab.
+def extractOrt = tasks.register("extractOrt", Sync) {
+  def aar = configurations.onnxruntimeAar
+  inputs.files(aar)
+  from({ zipTree(aar.singleFile) }) {
+    include "headers/*.h", "jni/*/libonnxruntime.so"
+  }
+  into ortDir
+  doFirst {
+    def file = aar.singleFile
+    def digest = java.security.MessageDigest.getInstance("SHA-256")
+    file.eachByte(1 << 16) { buffer, length -> digest.update(buffer, 0, length) }
+    def sha256 = digest.digest().encodeHex().toString()
+    if (sha256 != ortAarSha256) {
+      throw new GradleException("react-native-scanner: ${file.name} has sha256 ${sha256}, expected " +
+        "${ortAarSha256}. The ONNX Runtime AAR is pinned by hash; a different file is not used.")
+    }
+  }
+}
+
+// CMake configures and links against the extracted files.
+tasks.configureEach { task ->
+  if (task.name.startsWith("configureCMake") || task.name.startsWith("buildCMake")) {
+    task.dependsOn(extractOrt)
+  }
+}

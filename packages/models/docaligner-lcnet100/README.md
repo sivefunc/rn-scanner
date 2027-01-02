@@ -1,8 +1,8 @@
-# rn-scanner-model-docaligner-lcnet100
+# react-native-scanner-model-docaligner-lcnet100
 
-The DocAligner LCNet-100 document corner model for rn-scanner: an ONNX file (4.8 MB) and its
+The DocAligner LCNet-100 document corner model for react-native-scanner: an ONNX file (4.8 MB) and its
 manifest. An optional provider: the default model is DocAligner FastViT-T8
-(`rn-scanner-model-docaligner-fastvit-t8`). LCNet-100 has the same output and preprocessing, with
+(`react-native-scanner-model-docaligner-fastvit-t8`). LCNet-100 has the same output and preprocessing, with
 a lighter backbone; its authors report a SmartDoc 2015 Jaccard index of 0.9892 against 0.9906 for
 FastViT-T8, at 1.6 GFLOPs against 1.7 (their numbers).
 
@@ -14,7 +14,7 @@ FastViT-T8, at 1.6 GFLOPs against 1.7 (their numbers).
 | Output            | `heatmap`, 1x4x128x128, one sigmoid heatmap per corner (TL, TR, BR, BL)                                |
 | Decoder threshold | 0.15, as for FastViT-T8                                                                                |
 
-All of this is in `manifest.json`; rn-scanner reads it from there and has no model-specific
+All of this is in `manifest.json`; react-native-scanner reads it from there and has no model-specific
 constants of its own.
 
 The input comes from upstream `docaligner/heatmap_reg/infer.py` at commit
@@ -45,4 +45,4 @@ and `docaligner-lcnet100-synthetic.json`. SmartDoc 2015 is in the model's traini
 
 The weights are Apache-2.0 (`LICENSE`, `NOTICE`). The training data named in `manifest.json` is
 listed as published by the DocAligner authors and is not covered by the weights license. The
-manifest, this README and `package.json` are part of rn-scanner (MIT).
+manifest, this README and `package.json` are part of react-native-scanner (MIT).

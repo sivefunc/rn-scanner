@@ -12,9 +12,9 @@ reviews:
     - '!.agents/skills/**'
     - '!bun.lock'
     - '!skills-lock.json'
-    - '!packages/rn-scanner/nitrogen/generated/**'
+    - '!packages/react-native-scanner/nitrogen/generated/**'
   path_instructions:
-    - path: 'packages/rn-scanner/cpp/core/**'
+    - path: 'packages/react-native-scanner/cpp/core/**'
       instructions: |
         - No heap allocation inside per-frame functions (preprocess, decode*, measureLuma).
         - No exceptions thrown from per-frame paths.
@@ -25,7 +25,7 @@ reviews:
         - Every exported symbol has a doc comment.
         - Coordinates are normalized to the upright frame, ordered TL, TR, BR, BL.
         - No new dependency without a stated reason in the PR description.
-    - path: 'packages/rn-scanner/cpp/**'
+    - path: 'packages/react-native-scanner/cpp/**'
       instructions: |
         - Native module (Nitro HybridObjects, ONNX Runtime session, frame thread), shared by iOS and
           Android: behavior must not differ by platform.
@@ -37,7 +37,7 @@ reviews:
           app's build-time opt-in). Keep that order and that single define.
         - Inside margelo::nitro::rnscanner the core is ::rnscanner::.
         - Quads are normalized to the upright image, ordered TL, TR, BR, BL.
-    - path: 'packages/rn-scanner/android/**'
+    - path: 'packages/react-native-scanner/android/**'
       instructions: |
         - onnxruntime-android is pinned by version and by the sha256 of its AAR, checked in
           build.gradle before use; a version change updates both, and the ORT version matches
@@ -48,7 +48,7 @@ reviews:
           $RnScannerEnableOrtTelemetry.
         - Native libraries keep 16 KB aligned ELF segments
           (ANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON).
-    - path: 'packages/rn-scanner/ios/**'
+    - path: 'packages/react-native-scanner/ios/**'
       instructions: |
         - ios/onnxruntime.rb downloads Microsoft.ML.OnnxRuntime from NuGet, pinned by version and
           by the .nupkg's sha256; a mismatch must fail, never fall back. ios/onnxruntime/ is
@@ -57,7 +57,7 @@ reviews:
           the detector itself is C++ sharing the native module's code.
         - macOS file systems ignore case: a core header must not share its name with a Nitro
           generated header (photometrics.hpp was shadowed by Photometrics.hpp, hence luma.hpp).
-    - path: 'packages/rn-scanner/RnScanner.podspec'
+    - path: 'packages/react-native-scanner/RnScanner.podspec'
       instructions: |
         - ONNX Runtime comes from ios/onnxruntime.rb (NuGet, sha256-pinned), never from a pod that
           downloads unpinned.

@@ -21,7 +21,7 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { type ModelManifest, parseManifest } from 'rn-scanner/src/manifest'
+import { type ModelManifest, parseManifest } from '@sivefunc/react-native-scanner/src/manifest'
 import { cornerErrorByPlacePct, percentile, type Quad4 } from './metrics'
 import { type BenchPipeline, loadBenchPipeline } from './pipeline'
 import { drawScene, EMPTY_SEEDS, HEIGHT, renderScene, WIDTH } from './synthetic'
@@ -297,7 +297,7 @@ export async function checkModelPackage(dir: string, options: CheckOptions = {})
   if (options.smartdoc === undefined) {
     line(null, 6, 'smartdoc', 'no --smartdoc given')
   } else {
-    const out = mkdtempSync(join(tmpdir(), 'rn-scanner-bench-'))
+    const out = mkdtempSync(join(tmpdir(), 'react-native-scanner-bench-'))
     const every = String(options.every ?? 1)
     // SmartDoc may be sampled with --every; the synthetic set always runs whole, because
     // docs/PROVIDERS.md counts false positives over all of its empty scenes.

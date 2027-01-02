@@ -19,8 +19,8 @@ import {
   type Page,
   type Quad,
   type ScannerState,
-} from 'rn-scanner'
-import { webFiles } from 'rn-scanner/expo'
+} from '@sivefunc/react-native-scanner'
+import { webFiles } from '@sivefunc/react-native-scanner/expo'
 import { MODELS, useModelPath } from './models'
 import { loadImage, type StillImage } from './platform'
 
@@ -30,7 +30,7 @@ const FRAMES = [
   require('../assets/replay/page-rotated.png'),
   require('../assets/replay/page-tilted.png'),
   require('../assets/replay/page-small.png'),
-  require('rn-scanner/fixtures/notebook-on-desk.jpg'),
+  require('@sivefunc/react-native-scanner/fixtures/notebook-on-desk.jpg'),
 ]
 
 /** How long a frame stays before the next one, in ms: long enough for auto-capture to fire. */

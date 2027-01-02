@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "rn-scanner example",
-    "slug": "rn-scanner-example",
+    "name": "react-native-scanner example",
+    "slug": "react-native-scanner-example",
     "version": "0.0.0",
     "orientation": "portrait",
     "android": {

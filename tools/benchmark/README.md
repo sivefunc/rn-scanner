@@ -18,7 +18,7 @@ At the repository root:
 
 ```sh
 bun install
-bun run wasm:build                                     # the core, packages/rn-scanner/wasm/core.wasm
+bun run wasm:build                                     # the core, packages/react-native-scanner/wasm/core.wasm
 (cd packages/models/docaligner-fastvit-t8 && bun run fetch)   # the model, sha256 checked
 ```
 
@@ -243,7 +243,7 @@ bun tools/benchmark/src/speed.ts --name mac
 ## Speed on the native runtime (macOS)
 
 `src/native.ts` runs model files on Microsoft's ONNX Runtime for macOS through the native module's own
-session code (`native/ort_bench.cpp`, `packages/rn-scanner/cpp/OrtSession.cpp`), on the CPU with two
+session code (`native/ort_bench.cpp`, `packages/react-native-scanner/cpp/OrtSession.cpp`), on the CPU with two
 threads as the apps do, or with CoreML. It is for the before and after of a change to a model file
 or to the session: load time, inference p50 and p95, CPU time per frame, peak memory, and the
 largest difference between each run's heatmaps and the first run's. The runs take turns over

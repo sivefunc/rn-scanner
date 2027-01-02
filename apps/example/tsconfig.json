@@ -4,10 +4,10 @@
     "strict": true,
     // The library's sources, also the ones the package does not export. Metro follows this too.
     "paths": {
-      "rn-scanner": ["../../packages/rn-scanner/src/index.ts"],
-      "rn-scanner/web": ["../../packages/rn-scanner/src/webEntry.ts"],
-      "rn-scanner/expo": ["../../packages/rn-scanner/src/expo.ts"],
-      "rn-scanner/src/*": ["../../packages/rn-scanner/src/*"]
+      "@sivefunc/react-native-scanner": ["../../packages/react-native-scanner/src/index.ts"],
+      "@sivefunc/react-native-scanner/web": ["../../packages/react-native-scanner/src/webEntry.ts"],
+      "@sivefunc/react-native-scanner/expo": ["../../packages/react-native-scanner/src/expo.ts"],
+      "@sivefunc/react-native-scanner/src/*": ["../../packages/react-native-scanner/src/*"]
     }
   },
   // Bun scripts and tests, checked with the root tsconfig.

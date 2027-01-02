@@ -3,7 +3,7 @@
 // Plain TypeScript, no React Native: tested with `bun test`.
 
 // By path: the package's index would bring React Native into the root type check, which covers this file.
-import type { DetectionTimings } from 'rn-scanner/src/types'
+import type { DetectionTimings } from '@sivefunc/react-native-scanner/src/types'
 
 /**
  * The steps of a camera frame, in the order they happen; `totalMs` covers `copyMs` to `waitMs`.

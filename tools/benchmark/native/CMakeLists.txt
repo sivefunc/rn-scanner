@@ -1,5 +1,5 @@
 # ort_bench: one model on the official ONNX Runtime for macOS, through the native module's own
-# session wrapper (packages/rn-scanner/cpp/OrtSession.cpp). Built and run by
+# session wrapper (packages/react-native-scanner/cpp/OrtSession.cpp). Built and run by
 # tools/benchmark/src/native.ts.
 cmake_minimum_required(VERSION 3.21)
 project(rnscanner_ort_bench LANGUAGES CXX)
@@ -22,7 +22,7 @@ FetchContent_Declare(
   SOURCE_SUBDIR no-cmake-project)
 FetchContent_MakeAvailable(onnxruntime)
 
-set(MODULE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../packages/rn-scanner/cpp)
+set(MODULE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../packages/react-native-scanner/cpp)
 add_executable(ort_bench ort_bench.cpp ${MODULE_DIR}/OrtSession.cpp)
 target_include_directories(ort_bench PRIVATE ${MODULE_DIR})
 target_include_directories(ort_bench SYSTEM PRIVATE ${onnxruntime_SOURCE_DIR}/include)

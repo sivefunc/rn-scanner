@@ -1,6 +1,6 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# rn-scanner
+# react-native-scanner
 
 An open-source document scanner for React Native (iOS, Android and Web). It detects a document in
 the camera preview with a swappable detector, applies one shared decision layer (stability, quality
@@ -29,27 +29,30 @@ photo and compares its corners with the ones the web pipeline gives on desktop (
 ## Install
 
 ```sh
-npm install rn-scanner
-npx rn-scanner model # the default model, into assets/models
+npm install @sivefunc/react-native-scanner
+npx @sivefunc/react-native-scanner model # the default model, into assets/models
 ```
 
 The second command downloads the model that finds the page (6.7 MB), checks its sha256 and puts it in the app's folder,
 with its license: commit it, or run the command in `postinstall`. The app bundles it, so nothing is downloaded from here
-while it runs. `npx rn-scanner models` lists the others, and [Models](#models) compares them. The library needs
-React Native's New Architecture, and an app with native code of its own: a development build in Expo, not
-Expo Go.
+while it runs. `npx @sivefunc/react-native-scanner models` lists the others, and [Models](#models) compares them. Write
+the name with its scope: `react-native-scanner` alone is another package on npm. Until version 0.2.1 this library was
+`rn-scanner` ([changelog](CHANGELOG.md)).
+
+The library needs React Native's New Architecture, and an app with native code of its own: a development build in Expo,
+not Expo Go.
 
 1. What the app also needs, with the versions the library is developed and tested with. In an Expo app,
    `npx expo install` picks the ones of its SDK:
 
-   | Package                                                                   | Version                         | For                                    |
-   | ------------------------------------------------------------------------- | ------------------------------- | -------------------------------------- |
-   | `react-native-vision-camera`                                              | 5.2.5                           | camera, frames, photos (iOS, Android)  |
-   | `react-native-vision-camera-worklets`, `react-native-worklets`            | 5.2.5, 0.13.3                   | VisionCamera's frame output            |
-   | `react-native-nitro-modules`, `react-native-nitro-image`                  | 0.37.2, 0.15.2                  | the native module and its still images |
-   | `react-native-svg`                                                        | 15.16.0                         | the view's default overlay             |
-   | `expo-asset`                                                              | 58.0.21                         | the model as a file, `rn-scanner/expo` |
-   | `onnxruntime-web`, `react-native-web`, `react-dom`, `@expo/metro-runtime` | 1.31.1, 0.21.4, 19.3.0, 58.0.19 | web only                               |
+   | Package                                                                   | Version                         | For                                                        |
+   | ------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------- |
+   | `react-native-vision-camera`                                              | 5.2.5                           | camera, frames, photos (iOS, Android)                      |
+   | `react-native-vision-camera-worklets`, `react-native-worklets`            | 5.2.5, 0.13.3                   | VisionCamera's frame output                                |
+   | `react-native-nitro-modules`, `react-native-nitro-image`                  | 0.37.2, 0.15.2                  | the native module and its still images                     |
+   | `react-native-svg`                                                        | 15.16.0                         | the view's default overlay                                 |
+   | `expo-asset`                                                              | 58.0.21                         | the model as a file, `@sivefunc/react-native-scanner/expo` |
+   | `onnxruntime-web`, `react-native-web`, `react-dom`, `@expo/metro-runtime` | 1.31.1, 0.21.4, 19.3.0, 58.0.19 | web only                                                   |
 
    `onnxruntime-web` has to be exactly 1.31.1: the web worker is built for it.
 
@@ -67,7 +70,7 @@ Expo Go.
    then imports the library only from `.web` files:
 
    ```json
-   { "expo": { "autolinking": { "exclude": ["rn-scanner"] } } }
+   { "expo": { "autolinking": { "exclude": ["@sivefunc/react-native-scanner"] } } }
    ```
 
 4. Per platform:
@@ -76,7 +79,7 @@ Expo Go.
      `CAMERA` permission.
    - **iOS:** `pod install` runs `RnScanner.podspec`, which downloads ONNX Runtime 1.31.1 for iOS
      once (the NuGet package `Microsoft.ML.OnnxRuntime`, 160 MB) into
-     `~/Library/Caches/rn-scanner` (or `$RNSCANNER_CACHE_DIR`), checks its sha256, and links it
+     `~/Library/Caches/react-native-scanner` (or `$RNSCANNER_CACHE_DIR`), checks its sha256, and links it
      statically. The app needs `NSCameraUsageDescription`.
    - **Web:** see [Web](#web).
 
@@ -97,9 +100,9 @@ needs camera permission (VisionCamera's `useCameraPermission`).
 
 ```tsx
 import { useAssets } from 'expo-asset'
-import { DocumentScannerView, type Page } from 'rn-scanner'
-import { webFiles } from 'rn-scanner/expo' // undefined on iOS and Android
-import manifest from 'rn-scanner/models/docaligner-fastvit-t8'
+import { DocumentScannerView, type Page } from '@sivefunc/react-native-scanner'
+import { webFiles } from '@sivefunc/react-native-scanner/expo' // undefined on iOS and Android
+import manifest from '@sivefunc/react-native-scanner/models/docaligner-fastvit-t8'
 
 const MODEL = require('./assets/models/docaligner-fastvit-t8.onnx')
 
@@ -265,8 +268,8 @@ import {
   photoResolution,
   useDocumentDetector,
   useDocumentScanner,
-} from 'rn-scanner'
-import manifest from 'rn-scanner/models/docaligner-fastvit-t8'
+} from '@sivefunc/react-native-scanner'
+import manifest from '@sivefunc/react-native-scanner/models/docaligner-fastvit-t8'
 
 export function MyScanner({ modelPath, onPage }: { modelPath: string; onPage: (p: Page) => void }) {
   const { detector, frameOutput, result, error } = useDocumentDetector({
@@ -325,14 +328,19 @@ export function MyScanner({ modelPath, onPage }: { modelPath: string; onPage: (p
 - `useRefocus(state, focusAt)` asks your camera to focus when a page held still stays blurred, as the view
   does.
 
-On the web the same two hooks run on your own `<video>`. Import them from `rn-scanner/web`, which is the same
-code with the web's types, and only in web files:
+On the web the same two hooks run on your own `<video>`. Import them from `@sivefunc/react-native-scanner/web`, which
+is the same code with the web's types, and only in web files:
 
 ```tsx
 import { useCallback, useState } from 'react'
-import { webFiles } from 'rn-scanner/expo'
-import { focusAgain, useDocumentDetector, useDocumentScanner, useRefocus } from 'rn-scanner/web'
-import manifest from 'rn-scanner/models/docaligner-fastvit-t8'
+import { webFiles } from '@sivefunc/react-native-scanner/expo'
+import {
+  focusAgain,
+  useDocumentDetector,
+  useDocumentScanner,
+  useRefocus,
+} from '@sivefunc/react-native-scanner/web'
+import manifest from '@sivefunc/react-native-scanner/models/docaligner-fastvit-t8'
 
 export function MyWebScanner({ modelPath, stream }: { modelPath: string; stream: MediaStream }) {
   const { detector, frameOutput, error } = useDocumentDetector({
@@ -366,8 +374,8 @@ export function MyWebScanner({ modelPath, stream }: { modelPath: string; stream:
 
 ```ts
 import { Images } from 'react-native-nitro-image'
-import { loadDetector } from 'rn-scanner'
-import manifest from 'rn-scanner/models/docaligner-fastvit-t8'
+import { loadDetector } from '@sivefunc/react-native-scanner'
+import manifest from '@sivefunc/react-native-scanner/models/docaligner-fastvit-t8'
 
 export async function findPage(modelPath: string, photoPath: string) {
   const detector = await loadDetector(manifest, modelPath)
@@ -393,7 +401,7 @@ Add one listener when the app starts, and send what it gets to your logs or your
 sends nothing anywhere:
 
 ```ts
-import { addDiagnosticsListener } from 'rn-scanner'
+import { addDiagnosticsListener } from '@sivefunc/react-native-scanner'
 
 addDiagnosticsListener((event) => {
   if ('code' in event)
@@ -444,7 +452,7 @@ The API is the one of iOS and Android, with these differences:
   come ready, with `wasm`, `onnx` and `txt` in `resolver.assetExts` of `metro.config.js`:
 
   ```ts
-  import { webFiles } from 'rn-scanner/expo' // undefined on iOS and Android
+  import { webFiles } from '@sivefunc/react-native-scanner/expo' // undefined on iOS and Android
   ```
 
   Elsewhere, serve the seven files of `WebFiles` and pass their URLs: `wasm/core.wasm` and three
@@ -494,8 +502,8 @@ What the server sends decides how long that takes, and how the next visit goes:
 To have them before the camera opens, call `preloadDetector` on the screen before it:
 
 ```ts
-import { webFiles } from 'rn-scanner/expo'
-import { preloadDetector } from 'rn-scanner/web'
+import { webFiles } from '@sivefunc/react-native-scanner/expo'
+import { preloadDetector } from '@sivefunc/react-native-scanner/web'
 
 preloadDetector({ modelPath, web: webFiles }).catch(() => {}) // the camera asks again for what is missing
 ```
@@ -571,11 +579,11 @@ how the page treats other sites, so try the whole app with them:
 ## Models
 
 The library has the manifest of each model: its link, sha256 and license, and what it takes and gives.
-`npx rn-scanner model <name>` downloads the file into the app (`--to <folder>`, default `assets/models`), and
-`import manifest from 'rn-scanner/models/<name>'` is its manifest. The detector takes any of them, also one of your own
-with a manifest like these, and every one runs the same way on iOS, Android and the web. [docs/PROVIDERS.md](docs/PROVIDERS.md) compares them: accuracy on 1,000 public pictures
-(`bun run bench`), on SmartDoc 2015 and
-synthetic scenes (also with large pages and pages cut by the frame), speed and memory on a budget
+`npx @sivefunc/react-native-scanner model <name>` downloads the file into the app (`--to <folder>`, default
+`assets/models`), and `import manifest from '@sivefunc/react-native-scanner/models/<name>'` is its manifest. The detector
+takes any of them, also one of your own with a manifest like these, and every one runs the same way on iOS, Android and
+the web. [docs/PROVIDERS.md](docs/PROVIDERS.md) compares them: accuracy on 1,000 public pictures (`bun run bench`), on
+SmartDoc 2015 and synthetic scenes (also with large pages and pages cut by the frame), speed and memory on a budget
 Android phone, licenses and training data. It is generated from `tools/benchmark/results/` (see
 `tools/benchmark/README.md`).
 
@@ -588,7 +596,7 @@ Android phone, licenses and training data. It is generated from `tools/benchmark
 | [`makeacopy-docquad`](packages/models/makeacopy-docquad)             | `heatmap` | Optional                       |
 
 FastViT-T8 is the default: it finds the page in the one real photo of the tests
-(`packages/rn-scanner/fixtures/notebook-on-desk.jpg`, an open notebook) and LCNet-100 does not;
+(`packages/react-native-scanner/fixtures/notebook-on-desk.jpg`, an open notebook) and LCNet-100 does not;
 and on the budget Android phone of `tools/benchmark/results/device/`, LCNet-100's inference is
 slower (median 120 ms against 106 ms) and the app's memory (PSS) larger. On the synthetic set
 LCNet-100 finds more pages (934 of 1000 against 851), and on SmartDoc 2015 the two are level.
@@ -621,7 +629,7 @@ output the four corners as numbers with a presence score (`coords`, for example
   TypeScript decision layer. The core reads the camera's own YCbCr planes, as on iOS and Android, when the
   browser gives them upright, unscaled and in BT.601 colors (I420 or NV12); any other frame, or one whose
   planes cannot be read, is drawn on a canvas and read as RGBA.
-- ONNX Runtime's official builds for Android and iOS contain a telemetry client. rn-scanner turns
+- ONNX Runtime's official builds for Android and iOS contain a telemetry client. react-native-scanner turns
   it off unless the app opts in when it builds; see [ONNX Runtime telemetry](#onnx-runtime-telemetry).
 
 ## ONNX Runtime telemetry
@@ -635,7 +643,7 @@ created a database under the app's `Library/Application Support/Microsoft/Develo
 Android AAR also declares a component that starts with the app (`ai.onnxruntime.TelemetryInitializer`,
 a content provider).
 
-**By default rn-scanner turns it off:** it sets the environment variable `ORT_DISABLE_TELEMETRY=1`
+**By default react-native-scanner turns it off:** it sets the environment variable `ORT_DISABLE_TELEMETRY=1`
 before ONNX Runtime's first environment exists (for the whole app, so other ONNX Runtime users in
 the same app are covered too, and an app's own value of that variable is overwritten), calls
 `DisableTelemetryEvents`, and on Android removes the AAR's component from the app's manifest.
@@ -665,7 +673,7 @@ setting, so it cannot change at run time. Leaving it unset is the same as off.
 | Android  | the app's `android/gradle.properties` | `RnScanner_enableOrtTelemetry=true`   | `RnScanner_enableOrtTelemetry=false`   |
 | iOS      | the top of the app's `ios/Podfile`    | `$RnScannerEnableOrtTelemetry = true` | `$RnScannerEnableOrtTelemetry = false` |
 
-Then rebuild (Android) or run `pod install` again and rebuild (iOS). With the switch on, rn-scanner
+Then rebuild (Android) or run `pod install` again and rebuild (iOS). With the switch on, react-native-scanner
 compiles without the two calls above (the C++ define `RNSCANNER_ORT_TELEMETRY`) and keeps the
 AAR's component, so ONNX Runtime behaves as its own default. The build prints a line saying
 telemetry is left on.
@@ -706,11 +714,11 @@ for m in docaligner-fastvit-t8 docaligner-lcnet050 docaligner-lcnet100 makeacopy
 done
 ```
 
-| Platform                      | Run (from `apps/example`)                                                                                                                                      | Needs                                                                |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Android (emulator or a phone) | `npx expo run:android` (`--device <name>` picks one)                                                                                                           | Android SDK, Java 17 (as CI)                                         |
-| iOS simulator                 | `bunx expo run:ios`, or `bunx expo prebuild --platform ios`, `pod install` in `ios/`, then build `ios/rnscannerexample.xcworkspace` with Xcode or `xcodebuild` | macOS, Xcode, CocoaPods; the first `pod install` downloads 160 MB    |
-| Web                           | `bunx expo start --web`, then open the printed URL                                                                                                             | `bun run wasm:build` and `bun run web:build` first (repository root) |
+| Platform                      | Run (from `apps/example`)                                                                                                                                               | Needs                                                                |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Android (emulator or a phone) | `npx expo run:android` (`--device <name>` picks one)                                                                                                                    | Android SDK, Java 17 (as CI)                                         |
+| iOS simulator                 | `bunx expo run:ios`, or `bunx expo prebuild --platform ios`, `pod install` in `ios/`, then build `ios/reactnativescannerexample.xcworkspace` with Xcode or `xcodebuild` | macOS, Xcode, CocoaPods; the first `pod install` downloads 160 MB    |
+| Web                           | `bunx expo start --web`, then open the printed URL                                                                                                                      | `bun run wasm:build` and `bun run web:build` first (repository root) |
 
 - The iOS simulator and the Android emulator without a camera: use the Self-test and Replay tabs.
 - `bunx expo export --platform web` writes a static web build to `apps/example/dist`.
@@ -719,7 +727,7 @@ done
 ## Repository layout
 
 ```
-packages/rn-scanner/     the library package
+packages/react-native-scanner/     the library package
   src/                   TypeScript: hooks, view, capture, detector wrappers
   src/logic/             decision layer
   src/web/               the WebAssembly core's wrapper, the web detector's pipeline and its worker
@@ -753,7 +761,7 @@ bun run cpp:test                                                      # C++ core
 bun run native:test                                                   # native module's portable C++ (+ Apple Vision on macOS)
 bun run wasm:build && bun run wasm:test                               # C++ core as WebAssembly
 (cd packages/models/docaligner-fastvit-t8 && bun run fetch)          # model file, checked by sha256
-bun test packages/rn-scanner/src/e2e.test.ts                          # photo → corners with the model
+bun test packages/react-native-scanner/src/e2e.test.ts                          # photo → corners with the model
 bun run model:check packages/models/docaligner-fastvit-t8             # a model package's checks
 bun run web:build                                                     # the web detector's worker, one per build of ONNX Runtime
 (cd packages/models/docaligner-lcnet100 && bun run fetch)             # the second model the next command uses

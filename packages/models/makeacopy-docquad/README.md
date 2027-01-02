@@ -1,8 +1,8 @@
-# rn-scanner-model-makeacopy-docquad
+# react-native-scanner-model-makeacopy-docquad
 
-MakeACopy's DocQuadNet-256 document corner model for rn-scanner, converted from NCNN to ONNX: an
+MakeACopy's DocQuadNet-256 document corner model for react-native-scanner, converted from NCNN to ONNX: an
 ONNX file (13 MB) and its manifest. An optional provider: the default model is DocAligner
-FastViT-T8 (`rn-scanner-model-docaligner-fastvit-t8`).
+FastViT-T8 (`react-native-scanner-model-docaligner-fastvit-t8`).
 
 |                   |                                                                                                                       |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -12,11 +12,11 @@ FastViT-T8 (`rn-scanner-model-docaligner-fastvit-t8`).
 | Output            | `heatmap`, 1x4x64x64, one heatmap per corner (TL, TR, BR, BL), the sigmoid of MakeACopy's `out0`                      |
 | Decoder threshold | 0.1, MakeACopy's live threshold                                                                                       |
 
-All of this is in `manifest.json`; rn-scanner reads it from there and has no model-specific
+All of this is in `manifest.json`; react-native-scanner reads it from there and has no model-specific
 constants of its own.
 
 MakeACopy ships the model only in the NCNN format. `docquadnet256.onnx` was rebuilt from those
-files by `packages/models/makeacopy-docquad/scripts/convert/convert.py` of the rn-scanner
+files by `packages/models/makeacopy-docquad/scripts/convert/convert.py` of the react-native-scanner
 repository, which also appends the `Sigmoid` and leaves out the mask head; `check.py` beside it
 checked that it computes what NCNN computes (largest difference 9.16e-05 on 20 SmartDoc frames,
 limit 1e-4). The source commit, the upstream line behind every input field, the corner order, the
@@ -54,4 +54,4 @@ weights contain no DTD images, but whether a model trained with them may be used
 for each user to judge. The other datasets: UVDoc (MIT), SmartDoc 2015 and CORD (CC BY 4.0), per
 MakeACopy's `NOTICE`, item 10.
 
-The manifest, this README, `package.json` and `scripts/convert` are part of rn-scanner (MIT).
+The manifest, this README, `package.json` and `scripts/convert` are part of react-native-scanner (MIT).

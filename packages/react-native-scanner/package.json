@@ -1,0 +1,126 @@
+{
+  "name": "@sivefunc/react-native-scanner",
+  "version": "0.2.1",
+  "description": "Document scanner for React Native and the web, with an on-device corner model.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sivefunc/rn-scanner.git",
+    "directory": "packages/react-native-scanner"
+  },
+  "homepage": "https://github.com/sivefunc/rn-scanner#readme",
+  "bugs": "https://github.com/sivefunc/rn-scanner/issues",
+  "keywords": [
+    "react-native",
+    "expo",
+    "document-scanner",
+    "document-detection",
+    "camera",
+    "onnx",
+    "nitro",
+    "web"
+  ],
+  "type": "module",
+  "main": "./lib/index.js",
+  "types": "./types/native/index.d.ts",
+  "bin": {
+    "react-native-scanner": "./bin/react-native-scanner.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./types/native/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./web": {
+      "types": "./types/web/webEntry.d.ts",
+      "default": "./lib/webEntry.js"
+    },
+    "./expo": {
+      "types": "./types/native/expo.d.ts",
+      "default": "./lib/expo.js"
+    },
+    "./models/*": {
+      "types": "./models/*.d.ts",
+      "default": "./models/*.js"
+    },
+    "./wasm/*": "./wasm/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "types",
+    "models",
+    "src",
+    "cpp",
+    "wasm/core.wasm",
+    "wasm/worker.js.txt",
+    "wasm/worker-jspi.js.txt",
+    "wasm/worker-cpu.js.txt",
+    "nitro.json",
+    "nitrogen/generated",
+    "android/build.gradle",
+    "android/gradle.properties",
+    "android/CMakeLists.txt",
+    "android/src",
+    "RnScanner.podspec",
+    "ios/onnxruntime.rb",
+    "ios/HybridAppleVisionDetector.hpp",
+    "ios/HybridAppleVisionDetector.cpp",
+    "ios/visionRunner.hpp",
+    "ios/visionRunner.mm",
+    "THIRD_PARTY_NOTICES",
+    "!**/*.test.*",
+    "!src/**/fixtures",
+    "!src/e2e.expected.ts",
+    "!cpp/tests",
+    "!cpp/core/tests",
+    "!cpp/core/tools",
+    "!cpp/core/wasm"
+  ],
+  "scripts": {
+    "specs": "nitrogen"
+  },
+  "peerDependencies": {
+    "expo-asset": "*",
+    "onnxruntime-web": "1.31.1",
+    "react": "*",
+    "react-native": "*",
+    "react-native-nitro-image": "^0.15.0",
+    "react-native-nitro-modules": ">=0.37.2",
+    "react-native-svg": "^15.0.0",
+    "react-native-vision-camera": "^5.2.0",
+    "react-native-vision-camera-worklets": "^5.2.0",
+    "react-native-worklets": ">=0.13.0"
+  },
+  "peerDependenciesMeta": {
+    "expo-asset": {
+      "optional": true
+    },
+    "onnxruntime-web": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "expo-asset": "58.0.21",
+    "jpeg-js": "0.4.4",
+    "nitrogen": "0.37.2",
+    "onnxruntime-web": "1.31.1",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-nitro-image": "0.15.2",
+    "react-native-nitro-modules": "0.37.2",
+    "react-native-svg": "15.16.0",
+    "react-native-vision-camera": "5.2.5",
+    "react-native-vision-camera-worklets": "5.2.5",
+    "react-native-worklets": "0.13.3",
+    "typescript": "6.0.3"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

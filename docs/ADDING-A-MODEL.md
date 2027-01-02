@@ -1,6 +1,6 @@
 # Adding a model
 
-A detector model in rn-scanner is a package in `packages/models/<id>/`: a `manifest.json` that
+A detector model in react-native-scanner is a package in `packages/models/<id>/`: a `manifest.json` that
 says everything the pipeline needs (input, preprocessing, output, threshold, licenses, where the
 file is downloaded from), plus `LICENSE`, `NOTICE`, `README.md` and `package.json`. The `.onnx`
 file is never committed: it is downloaded from the manifest's `url` and checked against its
@@ -126,15 +126,15 @@ corner named by its place in the image (TL is the one nearest the image's top le
   gives logits, append one, as for heatmaps (step 2).
 
 A model whose output is something else (a document mask) needs a decoder in the C++ core
-(`packages/rn-scanner/cpp/core/src/decode.cpp`), its WebAssembly export, the manifest type and the native detector
+(`packages/react-native-scanner/cpp/core/src/decode.cpp`), its WebAssembly export, the manifest type and the native detector
 before its package can work. Open an issue first; that is code, not a model package. The commit
 `feat: coords output kind, DocAligner LC050 provider` (the point-regression model PReg-LC050-XAtt) is the worked example of adding a kind:
-`decodeCoords` in the core and its tests, the export in `packages/rn-scanner/cpp/core/wasm/exports.cpp`,
+`decodeCoords` in the core and its tests, the export in `packages/react-native-scanner/cpp/core/wasm/exports.cpp`,
 `Core.decodeCoords`, `parseManifest`, the web engine and the native detector
 (`HybridDocumentDetector.cpp`, `OrtSession.cpp`).
 
 Every field of `manifest.json` (validated by `parseManifest` in
-`packages/rn-scanner/src/manifest.ts`, which refuses a manifest with a missing or invalid field):
+`packages/react-native-scanner/src/manifest.ts`, which refuses a manifest with a missing or invalid field):
 
 | Field               | Meaning                                                                                                                                                 |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -160,8 +160,9 @@ Every field of `manifest.json` (validated by `parseManifest` in
 The other files, copied from the T8 package and edited:
 
 - `package.json`, for the repository's own tools and example (it is not published: npm gets the manifest and the
-  license inside `rn-scanner`, and `npx rn-scanner model <id>` downloads the file): name `rn-scanner-model-<id>`, `private`, `files` and `exports` listing the
-  manifest and the `.onnx`, and the `fetch` and `prepack` scripts (`bun ../../../tools/benchmark/src/fetch.ts .`).
+  license inside `@sivefunc/react-native-scanner`, and `npx @sivefunc/react-native-scanner model <id>` downloads the
+  file): name `react-native-scanner-model-<id>`, `private`, `files` and `exports` listing the manifest and the `.onnx`,
+  and the `fetch` and `prepack` scripts (`bun ../../../tools/benchmark/src/fetch.ts .`).
 - `LICENSE`: the weights license text.
 - `NOTICE`: who made the model, where the file comes from (URL and upstream commit), whether it
   was modified (converted, a `Sigmoid` appended), and that the training data's terms are the

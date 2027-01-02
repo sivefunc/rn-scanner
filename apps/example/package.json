@@ -1,5 +1,5 @@
 {
-  "name": "rn-scanner-example",
+  "name": "react-native-scanner-example",
   "version": "0.0.0",
   "private": true,
   "main": "index.ts",
@@ -24,11 +24,11 @@
     "react-native-vision-camera-worklets": "5.2.5",
     "react-native-web": "0.21.4",
     "react-native-worklets": "0.13.3",
-    "rn-scanner": "workspace:*",
-    "rn-scanner-model-docaligner-fastvit-t8": "workspace:*",
-    "rn-scanner-model-docaligner-lcnet050": "workspace:*",
-    "rn-scanner-model-docaligner-lcnet100": "workspace:*",
-    "rn-scanner-model-makeacopy-docquad": "workspace:*"
+    "@sivefunc/react-native-scanner": "workspace:*",
+    "react-native-scanner-model-docaligner-fastvit-t8": "workspace:*",
+    "react-native-scanner-model-docaligner-lcnet050": "workspace:*",
+    "react-native-scanner-model-docaligner-lcnet100": "workspace:*",
+    "react-native-scanner-model-makeacopy-docquad": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "19.3.4",
