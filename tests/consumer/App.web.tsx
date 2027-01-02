@@ -1,4 +1,4 @@
-// The README's own camera screen for the web.
+// The guide's own camera screen for the web (apps/site/content/docs/(web)/web-own-video.mdx).
 import { Asset } from 'expo-asset'
 import { useCallback, useEffect, useState } from 'react'
 import { webFiles } from '@sivefunc/react-native-scanner/expo'

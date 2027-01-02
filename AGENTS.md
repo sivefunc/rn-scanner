@@ -64,8 +64,8 @@ changing it.
   manifests, and `npx @sivefunc/react-native-scanner model` downloads a file from its link and checks it.
 - `.coderabbit.yaml` holds the review rules per path; keep it in sync with this file.
 - Docs move with the code: the last task of every plan, and any PR that adds a command, a package
-  or a workflow rule, updates `README.md` (what works, layout, commands) and this file. A PR that changes what the
-  library does also changes its guide in `apps/site/content/docs`. Three pages of the site are files of the repository
+  or a workflow rule, updates this file, the guides in `apps/site/content/docs` (`repository.mdx` has the layout and the
+  commands) and, if it is about what works, `README.md`. Three pages of the site are files of the repository
   (`CHANGELOG.md`, `docs/ADDING-A-MODEL.md`, `docs/PROVIDERS.md`): edit the file.
 - When a block of work is merged and pushed, delete `node_modules` and build output in that
   checkout (`build*/`, `tools/benchmark/pictures/`, the generated `apps/example/android` and `apps/example/ios`,
@@ -106,6 +106,10 @@ them on the PR. Its `js`, `cpp` and `wasm` jobs run `fmt:check` and the rows bel
 writes `out/` and fails on a link that goes nowhere. Both first make the API's pages from the library's types.
 
 - Every exported function and type needs a doc comment: without one the site does not build.
+- `bun run deploy` builds it and publishes it to scanner.joan.engineer (Cloudflare, `wrangler.jsonc`). Only the maintainer
+  decides when. `bunx wrangler dev` serves `out/` as Cloudflare does, with its addresses and headers.
+- A page is listed once in `src/lib/pages.ts`, which gives its entry in `sitemap.xml` and its social image; one that is not
+  there stops the build.
 - The figures show the library's real answers for the photos in `public/photos`. After a change of the default model, of
   the quality limits or of a photo, run `bun apps/site/scripts/answers.ts` (its header says what it needs).
 - The benchmarks' pages read `tools/benchmark/results` when they are built. A new model also needs its name and color in
@@ -122,11 +126,11 @@ writes `out/` and fails on a link that goes nowhere. Both first make the API's p
 
 ### Example app and devices
 
-| Platform      | Command (in `apps/example`, after `bun install` and the four models' fetch, README "The example app") |
-| ------------- | ----------------------------------------------------------------------------------------------------- |
-| Android       | `npx expo run:android` (`--device <name>` picks the emulator or phone)                                |
-| iOS simulator | `bunx expo run:ios`, or prebuild, `pod install` and `xcodebuild` (see the iOS gotcha below)           |
-| Web           | `bunx expo start --web`, after `bun run wasm:build` and `bun run web:build` at the root               |
+| Platform      | Command (in `apps/example`, after `bun install` and the four models' fetch, the site's "The example app") |
+| ------------- | --------------------------------------------------------------------------------------------------------- |
+| Android       | `npx expo run:android` (`--device <name>` picks the emulator or phone)                                    |
+| iOS simulator | `bunx expo run:ios`, or prebuild, `pod install` and `xcodebuild` (see the iOS gotcha below)               |
+| Web           | `bunx expo start --web`, after `bun run wasm:build` and `bun run web:build` at the root                   |
 
 - Builds for a device or an emulator are local (`expo run:*`, Gradle, Xcode), never a cloud build
   service such as EAS.
@@ -221,11 +225,11 @@ Gotchas:
   CPU-only build of our own from that source is less than half the size on Android, but would have to
   be hosted, trusted by the library's users and rebuilt for every version.
   Both native builds contain Microsoft's 1DS telemetry client, which the library turns off by default
-  (README, "ONNX Runtime telemetry"): `OrtSession` sets `ORT_DISABLE_TELEMETRY=1` before the first
+  (the site's guide "Telemetry and privacy"): `OrtSession` sets `ORT_DISABLE_TELEMETRY=1` before the first
   `Ort::Env` (`DisableTelemetryEvents` alone comes too late), and the library's Android manifest
   removes the AAR's telemetry provider. Keep the two build switches that turn it on
   (`RnScanner_enableOrtTelemetry`, `$RnScannerEnableOrtTelemetry`) with the same meaning and in step
-  with the README's table. Recheck all of this on a version bump, and the system libraries the iOS
+  with that guide's table. Recheck all of this on a version bump, and the system libraries the iOS
   static library needs (podspec).
 - **Expo decides the native versions.** React Native, React, `react-native-worklets`,
   `react-native-svg`, `react-native-web` and TypeScript stay at what the installed Expo SDK expects,

@@ -1,17 +1,13 @@
-import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Memory, SquareList, Waits } from '@/benchmarks/charts'
 import { BenchmarksPage } from '@/benchmarks/Page'
 import { Squares } from '@/benchmarks/Squares'
 import { CAPTURE, INSIDE, MODELS, SOAK, type Step, STEPS } from '@/lib/benchmarks'
+import { metadataOf } from '@/lib/pages'
 
 const description =
   'A Galaxy A07, a budget phone with Android 16. Here every square is a real measure: one millisecond, or 5 MiB.'
-export const metadata: Metadata = {
-  title: 'Benchmarks on the phone',
-  description,
-  alternates: { canonical: '/benchmarks/phone' },
-}
+export const metadata = metadataOf('/benchmarks/phone', 'Benchmarks on the phone', description)
 
 const ROWS = 3
 const timed = MODELS.flatMap(({ steps, ...model }) => (steps ? [{ ...model, steps }] : [])).sort(

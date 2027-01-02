@@ -18,7 +18,7 @@ const USAGE = `Usage:
   npx @sivefunc/react-native-scanner models
       List the models
 
-How they compare: https://github.com/sivefunc/rn-scanner/blob/main/docs/PROVIDERS.md`
+How they compare: https://scanner.joan.engineer/benchmarks`
 
 const models = new URL('../models/', import.meta.url)
 const ids = JSON.parse(await readFile(new URL('ids.json', models), 'utf8'))

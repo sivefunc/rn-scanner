@@ -27,6 +27,7 @@ packages/react-native-scanner/ios/onnxruntime/
 # The site's build, and its pages made from the code and from files of this repository (apps/site/scripts).
 apps/site/.next/
 apps/site/out/
+apps/site/.wrangler/
 apps/site/next-env.d.ts
 apps/site/content/docs/api/
 apps/site/content/docs/(models)/adding-a-model.md

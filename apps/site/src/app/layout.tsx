@@ -14,7 +14,6 @@ import '@/styles/home.css'
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
   title: { default: 'react-native-scanner', template: '%s · react-native-scanner' },
-  description: 'Open-source document scanner for React Native: iOS, Android and web.',
 }
 
 export default function RootLayout({ children }: { children: ReactNode }) {

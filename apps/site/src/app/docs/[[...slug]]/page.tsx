@@ -7,6 +7,7 @@ import { Neighbors } from '@/components/Neighbors'
 import { Sidebar } from '@/components/Sidebar'
 import { Title } from '@/components/Title'
 import { Toc } from '@/components/Toc'
+import { metadataOf } from '@/lib/pages'
 import { markdownUrl, source } from '@/lib/source'
 import { hueOf, neighborsOf, photosOf, TOPICS } from '@/lib/topics'
 
@@ -67,5 +68,5 @@ export const generateStaticParams = () => source.generateParams()
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const page = await pageOf(props)
   const { title, description } = page.data
-  return { title, description, alternates: { canonical: page.url } }
+  return metadataOf(page.url, title, description)
 }

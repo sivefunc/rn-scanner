@@ -168,7 +168,7 @@ function inTurn<T>(f: () => Promise<T>): Promise<T> {
 
 /**
  * Threads for ONNX Runtime's WebAssembly: the `wanted` ones where the browser allows them, else one.
- * They share memory, which needs a cross-origin isolated page (two response headers, see the README),
+ * They share memory, which needs a cross-origin isolated page (two response headers, https://scanner.joan.engineer/docs/web-threads),
  * and this worker has to start them: Safari isolates pages since 15.2 but lets a worker start others
  * only since 16.4 (MDN).
  */

@@ -1,4 +1,3 @@
-import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Fragment, type ReactNode } from 'react'
 import { BenchmarksPage } from '@/benchmarks/Page'
@@ -14,14 +13,11 @@ import {
   SIZES,
   TILTS,
 } from '@/lib/benchmarks'
+import { metadataOf } from '@/lib/pages'
 
 const description =
   'The five models in one table. Every number comes from a file in the repository.'
-export const metadata: Metadata = {
-  title: 'Every benchmark number',
-  description,
-  alternates: { canonical: '/benchmarks/numbers' },
-}
+export const metadata = metadataOf('/benchmarks/numbers', 'Every benchmark number', description)
 
 interface Row {
   name: string

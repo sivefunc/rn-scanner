@@ -8,7 +8,7 @@
     "url": "git+https://github.com/sivefunc/rn-scanner.git",
     "directory": "packages/react-native-scanner"
   },
-  "homepage": "https://github.com/sivefunc/rn-scanner#readme",
+  "homepage": "https://scanner.joan.engineer",
   "bugs": "https://github.com/sivefunc/rn-scanner/issues",
   "keywords": [
     "react-native",
